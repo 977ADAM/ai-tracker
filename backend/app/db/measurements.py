@@ -2,7 +2,9 @@
 
 import json
 from collections import defaultdict
+from collections.abc import Iterable, Sequence
 from dataclasses import asdict
+from typing import cast
 from uuid import uuid4
 
 from app.core import database
@@ -14,12 +16,26 @@ from app.db.project_storage import (
     encode,
     stamp,
 )
+from app.domain.project_types import (
+    Aggregates,
+    Estimate,
+    MeasurementDraft,
+    MeasurementProgress,
+    MeasurementReport,
+    MeasurementSnapshot,
+    ModelReportRow,
+    Page,
+    RowsPage,
+    SearchReportRow,
+)
 from app.domain.projects import (
     comparison_key,
     mentions_project_brand,
     mentions_project_domain,
 )
-from app.domain.seo_answer import answer_from_dict
+from app.domain.search import SearchDocument
+from app.domain.sentiment import SentimentResult
+from app.domain.seo_answer import SeoAnswer, answer_from_dict
 
 # Version of the report calculation, independent of the snapshot comparison key.
 # Bump when changing the persisted aggregate structure or formulas.
@@ -28,7 +44,7 @@ SUMMARY_METRIC_VERSION = "project-metrics-v2"
 
 class MeasurementRepository(ProjectStorage):
     @staticmethod
-    def require(db, id):
+    def require(db: database.Connection, id: str) -> database.Row:
         lock = " FOR UPDATE" if db.writing else ""
         row = db.execute(
             "SELECT * FROM project_measurements WHERE id=?" + lock, (id,)
@@ -38,10 +54,10 @@ class MeasurementRepository(ProjectStorage):
         return row
 
     @classmethod
-    def active(cls, db, id):
+    def active(cls, db: database.Connection, id: str) -> bool:
         return cls.require(db, id)["status"] == "running"
 
-    def create(self, project_id, snapshot, estimate):
+    def create(self, project_id: str, snapshot: MeasurementSnapshot, estimate: Estimate) -> str:
         id = str(uuid4())
         try:
             with self.connection(True) as db:
@@ -82,7 +98,7 @@ class MeasurementRepository(ProjectStorage):
             raise RunConflict("Замер проекта уже выполняется") from exc
         return id
 
-    def mark_sent(self, id, kind, row_key):
+    def mark_sent(self, id: str, kind: str, row_key: tuple[int, str] | int) -> bool:
         with self.connection(True) as db:
             if not self.active(db, id):
                 return False
@@ -107,7 +123,13 @@ class MeasurementRepository(ProjectStorage):
                 ).rowcount
             )
 
-    def save_answer(self, id, row_key, answer, error=None):
+    def save_answer(
+        self,
+        id: str,
+        row_key: tuple[int, str],
+        answer: SeoAnswer | None,
+        error: str | None = None,
+    ) -> bool:
         with self.connection(True) as db:
             if not self.active(db, id):
                 return False
@@ -136,7 +158,13 @@ class MeasurementRepository(ProjectStorage):
                 ).rowcount
             )
 
-    def save_sentiment(self, id, row_key, result, error=None):
+    def save_sentiment(
+        self,
+        id: str,
+        row_key: tuple[int, str],
+        result: SentimentResult | None,
+        error: str | None = None,
+    ) -> bool:
         with self.connection(True) as db:
             if not self.active(db, id):
                 return False
@@ -154,7 +182,7 @@ class MeasurementRepository(ProjectStorage):
                 ).rowcount
             )
 
-    def save_search_operation(self, id, query_index, operation_id):
+    def save_search_operation(self, id: str, query_index: int, operation_id: str) -> bool:
         with self.connection(True) as db:
             if not self.active(db, id):
                 return False
@@ -165,7 +193,13 @@ class MeasurementRepository(ProjectStorage):
                 ).rowcount
             )
 
-    def save_search_result(self, id, query_index, documents, error=None):
+    def save_search_result(
+        self,
+        id: str,
+        query_index: int,
+        documents: Iterable[SearchDocument] | None,
+        error: str | None = None,
+    ) -> bool:
         with self.connection(True) as db:
             if not self.active(db, id):
                 return False
@@ -185,7 +219,7 @@ class MeasurementRepository(ProjectStorage):
             )
 
     @staticmethod
-    def _stop_rows(db, id, status):
+    def _stop_rows(db: database.Connection, id: str, status: str) -> None:
         db.execute(
             "UPDATE project_model_rows SET status=? WHERE measurement_id=? AND status IN ('pending','sent')",
             (status, id),
@@ -199,7 +233,7 @@ class MeasurementRepository(ProjectStorage):
             (status, id),
         )
 
-    def finish(self, id, status):
+    def finish(self, id: str, status: str) -> None:
         if status not in ("completed", "failed", "cancelled", "interrupted"):
             raise ValidationError("Неизвестное состояние замера")
         with self.connection(True) as db:
@@ -219,11 +253,11 @@ class MeasurementRepository(ProjectStorage):
                     row = self.require(db, id)
                     self._store_summary(db, row)
 
-    def cancel(self, id):
+    def cancel(self, id: str) -> MeasurementReport:
         self.finish(id, "cancelled")
         return self.get(id)
 
-    def recover_unfinished(self):
+    def recover_unfinished(self) -> None:
         with self.connection(True) as db:
             for row in db.execute(
                 "SELECT id FROM project_measurements WHERE status='running'"
@@ -235,7 +269,7 @@ class MeasurementRepository(ProjectStorage):
             )
 
     @staticmethod
-    def model_row(row, snapshot):
+    def model_row(row: database.Row, snapshot: MeasurementSnapshot) -> ModelReportRow:
         evidence = json.loads(row["evidence_json"]) if row["evidence_json"] else None
         if evidence:
             answer_from_dict(evidence)
@@ -268,7 +302,7 @@ class MeasurementRepository(ProjectStorage):
         }
 
     @staticmethod
-    def search_row(row, snapshot):
+    def search_row(row: database.Row, snapshot: MeasurementSnapshot) -> SearchReportRow:
         return {
             "query_index": row["query_index"],
             "query": snapshot["project"]["queries"][row["query_index"]]["text"],
@@ -279,7 +313,7 @@ class MeasurementRepository(ProjectStorage):
             "error": row["error"],
         }
 
-    def _snapshot(self, db, row):
+    def _snapshot(self, db: database.Connection, row: database.Row) -> MeasurementDraft:
         if row["status"] == "completed":
             cached = db.execute(
                 "SELECT aggregates FROM measurement_summaries WHERE measurement_id=? AND metric_version=?",
@@ -289,7 +323,7 @@ class MeasurementRepository(ProjectStorage):
                 return self._snapshot_from_aggregates(row, cached["aggregates"])
         return self._compute_snapshot(db, row)
 
-    def _compute_snapshot(self, db, row):
+    def _compute_snapshot(self, db: database.Connection, row: database.Row) -> MeasurementDraft:
         models = db.execute(
             "SELECT * FROM project_model_rows WHERE measurement_id=? ORDER BY query_index,connection_id",
             (row["id"],),
@@ -300,19 +334,28 @@ class MeasurementRepository(ProjectStorage):
         )
         return self._build_snapshot(row, models, searches)
 
-    def _build_snapshot(self, row, model_rows, search_rows):
+    def _build_snapshot(
+        self,
+        row: database.Row,
+        model_rows: Iterable[database.Row],
+        search_rows: Iterable[database.Row],
+    ) -> MeasurementDraft:
         from app.domain.measurement_report import build_measurement_report
 
-        snapshot = json.loads(row["snapshot_json"])
+        snapshot = cast(MeasurementSnapshot, json.loads(row["snapshot_json"]))
         models = [self.model_row(r, snapshot) for r in model_rows]
         searches = [self.search_row(r, snapshot) for r in search_rows]
         aggregates = build_measurement_report(snapshot, models, searches)
         return self._snapshot_from_aggregates(row, aggregates, snapshot)
 
     @staticmethod
-    def _snapshot_from_aggregates(row, aggregates, snapshot=None):
+    def _snapshot_from_aggregates(
+        row: database.Row,
+        aggregates: Aggregates,
+        snapshot: MeasurementSnapshot | None = None,
+    ) -> MeasurementDraft:
         if snapshot is None:
-            snapshot = json.loads(row["snapshot_json"])
+            snapshot = cast(MeasurementSnapshot, json.loads(row["snapshot_json"]))
         return {
             "id": row["id"],
             "project_id": row["project_id"],
@@ -328,7 +371,7 @@ class MeasurementRepository(ProjectStorage):
             "comparison": None,
         }
 
-    def _store_summary(self, db, row):
+    def _store_summary(self, db: database.Connection, row: database.Row) -> None:
         aggregates = self._compute_snapshot(db, row)["aggregates"]
         db.execute(
             """INSERT INTO measurement_summaries (measurement_id,metric_version,aggregates)
@@ -360,7 +403,7 @@ class MeasurementRepository(ProjectStorage):
                 self._store_summary(db, row)
             return len(rows)
 
-    def progress(self, id):
+    def progress(self, id: str) -> MeasurementProgress:
         """Read status and counters in one SQL snapshot, without evidence JSON."""
         with self.connection() as db:
             row = db.execute(
@@ -394,19 +437,20 @@ class MeasurementRepository(ProjectStorage):
             "id": row["id"],
             "status": row["status"],
             "progress": {
-                key: row[key]
-                for key in (
-                    "model_done", "model_total", "sentiment_done",
-                    "sentiment_total", "search_done", "search_total",
-                )
+                "model_done": row["model_done"],
+                "model_total": row["model_total"],
+                "sentiment_done": row["sentiment_done"],
+                "sentiment_total": row["sentiment_total"],
+                "search_done": row["search_done"],
+                "search_total": row["search_total"],
             },
         }
 
-    def get(self, id):
+    def get(self, id: str) -> MeasurementReport:
         with self.connection() as db:
             return self._get(db, id)
 
-    def _get(self, db, id):
+    def _get(self, db: database.Connection, id: str) -> MeasurementReport:
         """One measurement with its comparison, on the caller's connection.
 
         The history page builds a whole page of these, so the read takes the
@@ -423,15 +467,21 @@ class MeasurementRepository(ProjectStorage):
         )
 
     @staticmethod
-    def _with_comparison(result, previous):
+    def _with_comparison(
+        result: MeasurementDraft,
+        previous: MeasurementDraft | None,
+    ) -> MeasurementReport:
         from app.domain.measurement_report import compare_measurements
 
-        result["comparison"] = compare_measurements(result, previous)
+        comparison = compare_measurements(result, previous)
         if previous:
-            result["comparison"]["previous_id"] = previous["id"]
-        return result
+            comparison["previous_id"] = previous["id"]
+        return {**result, "comparison": comparison}
 
-    def dashboard_measurements(self, project_ids):
+    def dashboard_measurements(
+        self,
+        project_ids: Sequence[str],
+    ) -> dict[str, dict[str, MeasurementReport]]:
         """Load the latest completed and running reports for a page of projects.
 
         Preserve the full report contract and comparison identity. The number
@@ -462,12 +512,16 @@ class MeasurementRepository(ProjectStorage):
                 (list(project_ids), SUMMARY_METRIC_VERSION),
             ).fetchall()
             reports = self._reports_for_rows(db, selected)
-            result = {}
+            result: dict[str, dict[str, MeasurementReport]] = {}
             for report in reports:
                 result.setdefault(report["project_id"], {})[report["status"]] = report
             return result
 
-    def _reports_for_rows(self, db, selected):
+    def _reports_for_rows(
+        self,
+        db: database.Connection,
+        selected: Sequence[database.Row],
+    ) -> list[MeasurementReport]:
         """Build reports and their comparisons in batches on one connection.
 
         Each selected row supplies its current-version cache and the ID of its
@@ -498,8 +552,8 @@ class MeasurementRepository(ProjectStorage):
                     )
                 }
             )
-        model_rows = defaultdict(list)
-        search_rows = defaultdict(list)
+        model_rows: dict[str, list[database.Row]] = defaultdict(list)
+        search_rows: dict[str, list[database.Row]] = defaultdict(list)
         ids = [id for id, row in rows.items() if row["cached_aggregates"] is None]
         if ids:
             for row in db.execute(
@@ -521,12 +575,17 @@ class MeasurementRepository(ProjectStorage):
         # Do not attach comparison data to the shared source snapshots.
         return [
             self._with_comparison(
-                dict(snapshots[row["id"]]), snapshots.get(row["previous_id"])
+                snapshots[row["id"]], snapshots.get(row["previous_id"])
             )
             for row in selected
         ]
 
-    def list_page(self, project_id, cursor=None, limit=20):
+    def list_page(
+        self,
+        project_id: str,
+        cursor: str | None = None,
+        limit: int = 20,
+    ) -> Page[MeasurementReport]:
         if not 1 <= limit <= 100:
             raise ValidationError("Некорректный размер страницы")
         args = [project_id]
@@ -571,7 +630,13 @@ class MeasurementRepository(ProjectStorage):
             else None,
         }
 
-    def rows_page(self, id, kind, cursor=None, limit=50):
+    def rows_page(
+        self,
+        id: str,
+        kind: str,
+        cursor: str | None = None,
+        limit: int = 50,
+    ) -> RowsPage:
         if kind not in ("model", "search") or not 1 <= limit <= 100:
             raise ValidationError("Некорректная детализация замера")
         offset = cursor_decode(cursor) if cursor else 0
@@ -580,12 +645,12 @@ class MeasurementRepository(ProjectStorage):
         table = "project_model_rows" if kind == "model" else "project_search_rows"
         order = "query_index,connection_id" if kind == "model" else "query_index"
         with self.connection() as db:
-            snapshot = json.loads(self.require(db, id)["snapshot_json"])
+            snapshot = cast(MeasurementSnapshot, json.loads(self.require(db, id)["snapshot_json"]))
             rows = db.execute(
                 f"SELECT * FROM {table} WHERE measurement_id=? ORDER BY {order} LIMIT ? OFFSET ?",
                 (id, limit + 1, offset),
             ).fetchall()
-            items = [
+            items: list[ModelReportRow | SearchReportRow] = [
                 (self.model_row if kind == "model" else self.search_row)(r, snapshot)
                 for r in rows[:limit]
             ]
@@ -595,7 +660,7 @@ class MeasurementRepository(ProjectStorage):
             "cursor": cursor_encode(offset + limit) if len(rows) > limit else None,
         }
 
-    def delete(self, id):
+    def delete(self, id: str) -> None:
         with self.connection(True) as db:
             if self.active(db, id):
                 raise RunConflict("Сначала отмените или завершите замер")

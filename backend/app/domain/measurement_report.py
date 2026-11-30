@@ -1,6 +1,8 @@
 """Server-only aggregates from saved outcomes, never from model-written totals."""
 
+from collections.abc import Sequence
 from dataclasses import asdict
+from typing import cast
 
 from app.domain.answer_metrics import (
     ModelRowValue,
@@ -9,23 +11,43 @@ from app.domain.answer_metrics import (
     source_counts,
 )
 from app.domain.matching import mentions_phrase
+from app.domain.project_types import (
+    Aggregates,
+    ComparableMeasurement,
+    Comparison,
+    CompetitorMetric,
+    GroupMetric,
+    MeasurementSnapshot,
+    MetricValue,
+    ModelMetric,
+    ModelReportRow,
+    Progress,
+    QueryMetric,
+    SearchMetric,
+    SearchReportRow,
+    SentimentCounts,
+    Visibility,
+)
 from app.domain.projects import comparison_key, project_host_matches
 from app.domain.search import SearchDocument, first_matching_result, result_url_host
 from app.domain.seo_answer import answer_from_dict
 from app.domain.site_fetch import canonical_host
 
 
-def _metric(rows, brand, host, aliases=()):
+def _metric(
+    rows: Sequence[ModelReportRow], brand: str, host: str,
+    aliases: Sequence[str] = (),
+) -> Visibility:
     answered = [r for r in rows if r["status"] == "success"]
     n = len(answered)
 
-    def matched(row):
+    def matched(row: ModelReportRow) -> bool:
         return any(
             mentions_phrase(row.get("answer") or "", name) for name in (brand, *aliases)
         )
 
     mentions = sum(matched(r) for r in answered)
-    sentiment = {k: 0 for k in ("positive", "neutral", "negative", "unknown")}
+    sentiment: SentimentCounts = {"positive": 0, "neutral": 0, "negative": 0, "unknown": 0}
     for r in answered:
         if matched(r):
             sentiment[(r.get("sentiment") or {}).get("label", "unknown")] += 1
@@ -37,14 +59,15 @@ def _metric(rows, brand, host, aliases=()):
     }
 
 
-def build_measurement_report(snapshot, model_rows, search_rows):
+def build_measurement_report(
+    snapshot: MeasurementSnapshot,
+    model_rows: Sequence[ModelReportRow],
+    search_rows: Sequence[SearchReportRow],
+) -> Aggregates:
     p = snapshot["project"]
     host = canonical_host(p["site_url"])
     planned = len(p["queries"]) * len(snapshot["connections"])
-    result = {
-        **_metric(model_rows, p["brand"], host, p.get("brand_aliases", [])),
-        "planned": planned,
-    }
+    visibility = _metric(model_rows, p["brand"], host, p.get("brand_aliases", []))
     successful = [r for r in model_rows if r["status"] == "success"]
     values = [
         ModelRowValue(
@@ -58,18 +81,18 @@ def build_measurement_report(snapshot, model_rows, search_rows):
         )
         for r in successful
     ]
-    result["models"] = []
+    models: list[ModelMetric] = []
     for c in snapshot["connections"]:
         rows = [r for r in model_rows if r["connection_id"] == c["connection_id"]]
         metric = _metric(rows, p["brand"], host, p.get("brand_aliases", []))
-        result["models"].append(
+        models.append(
             {
                 **metric,
                 "connection_id": c["connection_id"],
                 "name": c["name"],
                 "planned": len(p["queries"]),
                 "position": {
-                    k: asdict(v)
+                    k: cast(MetricValue, asdict(v))
                     for k, v in brand_position_with_aliases(
                         values,
                         c["connection_id"],
@@ -87,17 +110,18 @@ def build_measurement_report(snapshot, model_rows, search_rows):
                         p.get("include_subdomains", True),
                     ).items()
                 },
-                "citation": asdict(
-                    citation_metric(
+                "citation": cast(
+                    MetricValue,
+                    asdict(citation_metric(
                         values,
                         c["connection_id"],
                         host,
                         p.get("include_subdomains", True),
-                    )
+                    )),
                 ),
             }
         )
-    result["queries"] = [
+    queries: list[QueryMetric] = [
         {
             "text": q["text"],
             "category": q.get("category"),
@@ -111,10 +135,10 @@ def build_measurement_report(snapshot, model_rows, search_rows):
         }
         for i, q in enumerate(p["queries"])
     ]
-    groups = {}
+    groups: dict[str, list[int]] = {}
     for i, q in enumerate(p["queries"]):
         groups.setdefault(q.get("group") or "Без группы", []).append(i)
-    result["groups"] = [
+    group_metrics: list[GroupMetric] = [
         {
             "name": name,
             **_metric(
@@ -126,40 +150,42 @@ def build_measurement_report(snapshot, model_rows, search_rows):
         }
         for name, indexes in groups.items()
     ]
-    result["sources"] = source_counts(values, host, p.get("include_subdomains", True))
-    result["competitors"] = [
-        {
-            "brand": c["brand"],
-            "site_url": c["site_url"],
-            **_metric(
-                model_rows,
-                c["brand"],
-                canonical_host(c["site_url"]) if c["site_url"] else "",
-            ),
-        }
-        for c in p["competitors"]
-    ]
-    # Competitor sentiment is not classified: only its visibility is available.
-    for c in result["competitors"]:
-        c.pop("sentiment")
-    result["model_errors"] = sum(
+    sources = source_counts(values, host, p.get("include_subdomains", True))
+    competitors: list[CompetitorMetric] = []
+    for c in p["competitors"]:
+        metric = _metric(
+            model_rows,
+            c["brand"],
+            canonical_host(c["site_url"]) if c["site_url"] else "",
+        )
+        # Competitor sentiment is not classified: only its visibility is available.
+        competitors.append(
+            {
+                "brand": c["brand"],
+                "site_url": c["site_url"],
+                "successful": metric["successful"],
+                "mentioned": metric["mentioned"],
+                "visibility": metric["visibility"],
+            }
+        )
+    model_errors = sum(
         r["status"] in ("error", "cancelled", "interrupted") for r in model_rows
     )
-    result["search_errors"] = sum(
+    search_errors = sum(
         r["status"] in ("error", "cancelled", "interrupted") for r in search_rows
     )
     terminal = ("success", "error", "cancelled", "interrupted")
-    result["progress"] = {
+    progress: Progress = {
         "model_done": sum(r["status"] in terminal for r in model_rows),
         "model_total": planned,
         "sentiment_done": sum(
             r.get("sentiment_status") in ("completed", "unknown") for r in model_rows
         ),
-        "sentiment_total": result["mentioned"],
+        "sentiment_total": visibility["mentioned"],
         "search_done": sum(r["status"] in terminal for r in search_rows),
         "search_total": len(search_rows),
     }
-    result["search"] = []
+    search: list[SearchMetric] = []
     if p["yandex_enabled"]:
         good = [r for r in search_rows if r["status"] == "success"]
         for site in [
@@ -188,7 +214,7 @@ def build_measurement_report(snapshot, model_rows, search_rows):
                     )
                 if match:
                     positions.append(match[0])
-            result["search"].append(
+            search.append(
                 {
                     **site,
                     "successful": len(good),
@@ -199,11 +225,25 @@ def build_measurement_report(snapshot, model_rows, search_rows):
                     else None,
                 }
             )
-    return result
+    return {
+        **visibility,
+        "planned": planned,
+        "models": models,
+        "queries": queries,
+        "groups": group_metrics,
+        "sources": sources,
+        "competitors": competitors,
+        "model_errors": model_errors,
+        "search_errors": search_errors,
+        "progress": progress,
+        "search": search,
+    }
 
 
-def compare_measurements(current, previous):
-    result = {
+def compare_measurements(
+    current: ComparableMeasurement, previous: ComparableMeasurement | None,
+) -> Comparison:
+    result: Comparison = {
         "visibility_delta": None,
         "mentioned_delta": None,
         "sentiment_delta": None,
@@ -228,8 +268,9 @@ def compare_measurements(current, previous):
     result["mentioned_delta"] = a["mentioned"] - b["mentioned"]
     if not a["sentiment"]["unknown"] and not b["sentiment"]["unknown"]:
         result["sentiment_delta"] = {
-            k: a["sentiment"][k] - b["sentiment"][k]
-            for k in ("positive", "neutral", "negative")
+            "positive": a["sentiment"]["positive"] - b["sentiment"]["positive"],
+            "neutral": a["sentiment"]["neutral"] - b["sentiment"]["neutral"],
+            "negative": a["sentiment"]["negative"] - b["sentiment"]["negative"],
         }
     else:
         result["reason"] = "Тональность части упоминаний не определена"

@@ -1,8 +1,10 @@
 """Project CRUD; snapshots belong to measurements, not mutable projects."""
 
 import json
+from typing import cast
 from uuid import uuid4
 
+from app.core.database import Row
 from app.core.errors import (
     ProjectRevisionConflict,
     RunConflict,
@@ -16,23 +18,28 @@ from app.db.project_storage import (
     encode,
     stamp,
 )
+from app.domain.project_types import Page, ProjectRecord, ProjectSettings
 
 
 class ProjectRepository(ProjectStorage):
     @staticmethod
-    def public(row):
-        return {
-            "include_subdomains": True,
-            "brand_description": "",
-            "brand_aliases": [],
-            **json.loads(row["input_json"]),
-            "id": row["id"],
-            "revision": row["revision"],
-            "created_at": row["created_at"],
-            "updated_at": row["updated_at"],
-        }
+    def public(row: Row) -> ProjectRecord:
+        # JSON is a storage boundary; keep legacy defaults and existing fields.
+        return cast(
+            ProjectRecord,
+            {
+                "include_subdomains": True,
+                "brand_description": "",
+                "brand_aliases": [],
+                **json.loads(row["input_json"]),
+                "id": row["id"],
+                "revision": row["revision"],
+                "created_at": row["created_at"],
+                "updated_at": row["updated_at"],
+            },
+        )
 
-    def create(self, input: dict) -> dict:
+    def create(self, input: ProjectSettings) -> ProjectRecord:
         id, now = str(uuid4()), stamp()
         with self.connection(True) as db:
             db.execute(
@@ -41,19 +48,24 @@ class ProjectRepository(ProjectStorage):
             )
         return self.get(id)
 
-    def get(self, id: str) -> dict:
+    def get(self, id: str) -> ProjectRecord:
         with self.connection() as db:
             row = db.execute("SELECT * FROM projects WHERE id=?", (id,)).fetchone()
             if row is None:
                 raise RunNotFound("Проект не найден")
             return self.public(row)
 
-    def update(self, id: str, input: dict, expected_revision: int | None = None) -> dict:
+    def update(
+        self,
+        id: str,
+        input: ProjectSettings,
+        expected_revision: int | None = None,
+    ) -> ProjectRecord:
         # Compare and update in one statement: PostgreSQL rechecks the revision
         # after waiting for a concurrent writer. RETURNING also avoids a race
         # with a subsequent update between committing and reading our response.
         sql = "UPDATE projects SET input_json=?,revision=revision+1,updated_at=? WHERE id=?"
-        args = (encode(input), stamp(), id)
+        args: tuple[str | int, ...] = (encode(input), stamp(), id)
         if expected_revision is not None:
             sql += " AND revision=?"
             args += (expected_revision,)
@@ -69,7 +81,7 @@ class ProjectRepository(ProjectStorage):
                 raise RunNotFound("Проект не найден")
             return self.public(row)
 
-    def list_page(self, cursor=None, limit=20):
+    def list_page(self, cursor: str | None = None, limit: int = 20) -> Page[ProjectRecord]:
         if not 1 <= limit <= 100:
             raise ValidationError("Некорректный размер страницы")
         args = []
@@ -97,7 +109,7 @@ class ProjectRepository(ProjectStorage):
             else None,
         }
 
-    def delete(self, id: str):
+    def delete(self, id: str) -> None:
         with self.connection(True) as db:
             # Serialize with measurement creation before checking active work.
             if not db.execute(

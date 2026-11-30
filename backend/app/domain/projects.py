@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from app.core.errors import ValidationError
 from app.domain.matching import mentions_host, normalize_text
+from app.domain.project_types import Competitor, ProjectQuery, ProjectSettings
 from app.domain.search import ALLOWED_SCHEMES, KNOWN_REGION_IDS
 from app.domain.seo_answer import normalize_source_url
 from app.domain.site_fetch import canonical_host
@@ -71,7 +72,7 @@ def _url(value):
     return value.strip()
 
 
-def normalize_project(payload: object) -> dict:
+def normalize_project(payload: object) -> ProjectSettings:
     fields = {
         "name",
         "brand",
@@ -93,7 +94,7 @@ def normalize_project(payload: object) -> dict:
     aliases = payload.get("brand_aliases", [])
     if not isinstance(aliases, list) or len(aliases) > 20:
         raise ValidationError("Добавьте не более 20 вариантов названия")
-    names = []
+    names: list[str] = []
     for alias in aliases:
         name = _text(alias, "Вариант названия")
         if normalize_text(name) not in {
@@ -103,7 +104,7 @@ def normalize_project(payload: object) -> dict:
     queries = payload.get("queries", [])
     if not isinstance(queries, list) or not 0 <= len(queries) <= 20:
         raise ValidationError("Добавьте не более 20 запросов")
-    normalized = []
+    normalized: list[ProjectQuery] = []
     seen = set()
     for q in queries:
         if not isinstance(q, dict) or set(q) - {"text", "category", "group"}:
@@ -136,11 +137,11 @@ def normalize_project(payload: object) -> dict:
     competitors = payload.get("competitors", [])
     if not isinstance(competitors, list) or len(competitors) > 10:
         raise ValidationError("Добавьте не более 10 конкурентов")
-    rivals = []
+    rivals: list[Competitor] = []
     for c in competitors:
         if not isinstance(c, dict) or set(c) != {"brand", "site_url"}:
             raise ValidationError("Укажите бренд и сайт конкурента")
-        rival = {
+        rival: Competitor = {
             "brand": _text(c.get("brand") or c.get("site_url"), "Бренд конкурента"),
             "site_url": _url(c.get("site_url")) if c.get("site_url") else "",
         }

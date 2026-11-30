@@ -16,6 +16,7 @@ from typing import Literal
 
 from app.domain.matching import mentions_host, mentions_phrase, normalize_text
 from app.domain.projects import mentions_project_domain
+from app.domain.project_types import SourceMetric
 from app.domain.seo_answer import SeoAnswer, normalize_source_url
 from app.domain.site_fetch import canonical_host, same_site_host
 
@@ -99,7 +100,7 @@ def _first_mention_paragraph(text: str, company_name: str, host: str) -> int | N
 
 def _source_counts(
     models: Sequence[ModelRowValue], host: str, include_subdomains: bool = True
-) -> list[dict]:
+) -> list[SourceMetric]:
     """The most cited external domains of the completed web searches.
 
     ``answers`` counts the rows that cited the domain at least once and
