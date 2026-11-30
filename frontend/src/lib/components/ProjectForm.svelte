@@ -11,7 +11,9 @@
     initial = null,
     providers = [],
   }: { initial?: Project | null; providers?: PublicProvider[] } = $props();
-  const draftProject = untrack(() => initial ? { id: initial.id, revision: initial.revision } : null);
+  const draftProject = untrack(() =>
+    initial ? { id: initial.id, revision: initial.revision } : null,
+  );
   let name = $state(untrack(() => initial?.name ?? ''));
   let brand = $state(untrack(() => initial?.brand ?? ''));
   let site = $state(untrack(() => initial?.site_url ?? ''));

@@ -51,11 +51,13 @@
     busy = true;
     error = '';
     try {
-      apply(await projectRequest<BudgetResponse>(path(), 'PUT', {
-        expected_revision: saved.revision,
-        monthly_limit_usd: enabled ? limit.trim() : null,
-        measurement_reserve_usd: enabled ? reserve.trim() : null,
-      }));
+      apply(
+        await projectRequest<BudgetResponse>(path(), 'PUT', {
+          expected_revision: saved.revision,
+          monthly_limit_usd: enabled ? limit.trim() : null,
+          measurement_reserve_usd: enabled ? reserve.trim() : null,
+        }),
+      );
     } catch (e) {
       error = e instanceof Error ? e.message : 'Не удалось сохранить бюджет';
       conflict = e instanceof ProjectRequestError && e.status === 409;
@@ -64,7 +66,8 @@
     }
   }
   // Preserve decimal strings, trimming only insignificant fractional zeros.
-  const usd = (value: string | null) => value === null ? '—' : '$' + value.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
+  const usd = (value: string | null) =>
+    value === null ? '—' : '$' + value.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
 </script>
 
 <section class="mt-6 rounded-xl border border-line bg-white p-4 sm:p-5" aria-label="Бюджет проекта">
@@ -78,34 +81,66 @@
     {#if busy && !saved}<p role="status" class="mt-3 text-sm text-muted">Загрузка бюджета…</p>{/if}
     {#if saved}
       <p class="mt-3 text-sm" role="status">{labels[saved.status]}</p>
-      <p class="mt-1 text-xs text-muted">Период: {saved.period_start.slice(0, 10)} — до {saved.period_end.slice(0, 10)} (UTC)</p>
+      <p class="mt-1 text-xs text-muted">
+        Период: {saved.period_start.slice(0, 10)} — до {saved.period_end.slice(0, 10)} (UTC)
+      </p>
       <div class="mt-3 grid gap-2 text-sm sm:grid-cols-3">
         <p>Известные расходы: <strong>{usd(saved.spent_usd)}</strong></p>
         <p>Остаток по известным расходам: <strong>{usd(saved.remaining_usd)}</strong></p>
         <p>Вызовы без стоимости: <strong>{saved.unknown_calls}</strong></p>
       </div>
-      <p class="mt-3 text-xs text-muted">Учтённая стоимость последнего завершённого замера: {usd(saved.last_measurement_cost_usd)}. Это ориентир, а не прогноз.</p>
+      <p class="mt-3 text-xs text-muted">
+        Учтённая стоимость последнего завершённого замера: {usd(saved.last_measurement_cost_usd)}.
+        Это ориентир, а не прогноз.
+      </p>
       <form class="mt-4 space-y-3" onsubmit={save}>
         <fieldset disabled={busy} class="space-y-3">
           <legend class="sr-only">Настройки бюджета</legend>
-          <label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={enabled} /> Ограничивать новые ручные и автоматические замеры</label>
+          <label class="flex items-center gap-2 text-sm"
+            ><input type="checkbox" bind:checked={enabled} /> Ограничивать новые ручные и автоматические
+            замеры</label
+          >
           {#if enabled}
             <div class="grid gap-3 sm:grid-cols-2">
-              <label class="text-sm">Месячный лимит, USD
-                <input class={field} inputmode="decimal" required maxlength="14" bind:value={limit} placeholder="50" />
+              <label class="text-sm"
+                >Месячный лимит, USD
+                <input
+                  class={field}
+                  inputmode="decimal"
+                  required
+                  maxlength="14"
+                  bind:value={limit}
+                  placeholder="50"
+                />
               </label>
-              <label class="text-sm">Резерв на один замер, USD
-                <input class={field} inputmode="decimal" required maxlength="14" bind:value={reserve} placeholder="2" />
+              <label class="text-sm"
+                >Резерв на один замер, USD
+                <input
+                  class={field}
+                  inputmode="decimal"
+                  required
+                  maxlength="14"
+                  bind:value={reserve}
+                  placeholder="2"
+                />
               </label>
             </div>
           {/if}
-          <p class="text-xs text-muted">Резерв — ваша оценка, а не гарантированная цена. Неизвестные расходы текущего месяца блокируют новые замеры при включённом лимите. Уже принятые замеры и генерация промптов не останавливаются.</p>
+          <p class="text-xs text-muted">
+            Резерв — ваша оценка, а не гарантированная цена. Неизвестные расходы текущего месяца
+            блокируют новые замеры при включённом лимите. Уже принятые замеры и генерация промптов
+            не останавливаются.
+          </p>
           <button type="submit" class={button} disabled={busy || conflict}>Сохранить бюджет</button>
         </fieldset>
       </form>
     {/if}
     {#if error}<p role="alert" class="mt-3 text-sm text-red-700">{error}</p>{/if}
-    {#if conflict}<p class="mt-2 text-sm text-muted">Загрузите сохранённые настройки перед повторным редактированием.</p>{/if}
-    <button type="button" class={'mt-3 ' + button} onclick={load} disabled={busy}>Обновить данные (сбросить черновик)</button>
+    {#if conflict}<p class="mt-2 text-sm text-muted">
+        Загрузите сохранённые настройки перед повторным редактированием.
+      </p>{/if}
+    <button type="button" class={'mt-3 ' + button} onclick={load} disabled={busy}
+      >Обновить данные (сбросить черновик)</button
+    >
   {/if}
 </section>

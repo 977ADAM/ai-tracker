@@ -14,11 +14,12 @@ const saved = {
   period_end: '2026-12-01T00:00:00Z',
   status: 'available',
 };
-const request = (method = 'GET', origin?: string) => new Request('http://localhost' + path, {
-  method,
-  headers: { 'content-type': 'application/json', ...(origin ? { origin } : {}) },
-  body: method === 'PUT' ? '{}' : undefined,
-});
+const request = (method = 'GET', origin?: string) =>
+  new Request('http://localhost' + path, {
+    method,
+    headers: { 'content-type': 'application/json', ...(origin ? { origin } : {}) },
+    body: method === 'PUT' ? '{}' : undefined,
+  });
 function upstream(value: unknown, status = 200) {
   const fetcher = vi.fn(async () => new Response(JSON.stringify(value), { status }));
   vi.stubGlobal('fetch', fetcher);
@@ -35,7 +36,10 @@ describe('budget BFF', () => {
     const fetcher = upstream(saved);
     expect(await (await proxyProjects(request(), path, 'GET')).json()).toEqual(saved);
     expect((await proxyProjects(request('PUT'), path, 'PUT')).status).toBe(200);
-    expect(fetcher).toHaveBeenLastCalledWith(expect.stringContaining(path), expect.objectContaining({ method: 'PUT', body: '{}' }));
+    expect(fetcher).toHaveBeenLastCalledWith(
+      expect.stringContaining(path),
+      expect.objectContaining({ method: 'PUT', body: '{}' }),
+    );
   });
   it('preserves conflicts and strips private fields', async () => {
     upstream({ detail: 'Бюджет изменён', secret: 'private' }, 409);
@@ -47,7 +51,9 @@ describe('budget BFF', () => {
     const fetcher = upstream(saved);
     expect((await proxyProjects(request('DELETE'), path, 'DELETE')).status).toBe(400);
     expect((await proxyProjects(request(), path + '?limit=1', 'GET')).status).toBe(400);
-    expect((await proxyProjects(request('PUT', 'https://other.example'), path, 'PUT')).status).toBe(403);
+    expect((await proxyProjects(request('PUT', 'https://other.example'), path, 'PUT')).status).toBe(
+      403,
+    );
     expect(fetcher).not.toHaveBeenCalled();
   });
 });

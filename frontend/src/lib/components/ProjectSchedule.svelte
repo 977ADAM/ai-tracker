@@ -176,19 +176,26 @@
   });
 </script>
 
-<section class="mt-6 rounded-xl border border-line bg-white p-4 sm:p-5" aria-label="Расписание замеров">
+<section
+  class="mt-6 rounded-xl border border-line bg-white p-4 sm:p-5"
+  aria-label="Расписание замеров"
+>
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h2 class="font-semibold">Расписание замеров</h2>
       {#if saved}
         <p class="mt-1 text-sm text-muted">
           {saved.schedule?.enabled ? 'Автоматические замеры включены' : 'Только ручные замеры'}
-          {#if !saved.scheduler_enabled} · Планировщик выключен на сервере{/if}
+          {#if !saved.scheduler_enabled}
+            · Планировщик выключен на сервере{/if}
         </p>
         {#if saved.schedule?.enabled && saved.schedule.next_run_at}
           <p class="mt-1 text-xs text-muted">
-            {saved.scheduler_enabled ? 'Следующий запланированный запуск' : 'Дата по сохранённому расписанию'}:
-            {scheduleDate(saved.schedule.next_run_at, saved.schedule.timezone)} · {saved.schedule.timezone}
+            {saved.scheduler_enabled
+              ? 'Следующий запланированный запуск'
+              : 'Дата по сохранённому расписанию'}:
+            {scheduleDate(saved.schedule.next_run_at, saved.schedule.timezone)} · {saved.schedule
+              .timezone}
           </p>
         {/if}
       {:else if busy}
@@ -197,7 +204,9 @@
     </div>
     <div class="flex flex-wrap gap-2">
       {#if saved && !changed && !conflict}
-        <button type="button" class={button} onclick={load} disabled={busy}>Обновить расписание</button>
+        <button type="button" class={button} onclick={load} disabled={busy}
+          >Обновить расписание</button
+        >
       {/if}
       <button type="button" class={button} aria-expanded={expanded} onclick={toggleExpanded}>
         {expanded ? 'Свернуть расписание' : 'Настроить расписание'}
@@ -211,7 +220,8 @@
   {#if expanded && saved}
     {#if !saved.scheduler_enabled}
       <p class="mt-4 rounded-lg bg-canvas p-3 text-sm text-muted">
-        Общий планировщик отключён. Настройки можно сохранить, но автоматические замеры не будут создаваться, пока он выключен.
+        Общий планировщик отключён. Настройки можно сохранить, но автоматические замеры не будут
+        создаваться, пока он выключен.
       </p>
     {/if}
     <form class="mt-4" onsubmit={save}>
@@ -221,19 +231,33 @@
           <input type="checkbox" bind:checked={draft.enabled} />Автоматические замеры
         </label>
         <div class="grid gap-4 sm:grid-cols-3">
-          <label class="text-sm font-medium">Периодичность
-            <select class={field} value={draft.frequency} onchange={(e) => changeFrequency(e.currentTarget.value as ScheduleFrequency)}>
+          <label class="text-sm font-medium"
+            >Периодичность
+            <select
+              class={field}
+              value={draft.frequency}
+              onchange={(e) => changeFrequency(e.currentTarget.value as ScheduleFrequency)}
+            >
               <option value="daily">Ежедневно</option>
               <option value="weekly">По дням недели</option>
               <option value="monthly">Ежемесячно</option>
               <option value="interval">Через интервал</option>
             </select>
           </label>
-          <label class="text-sm font-medium">Время запуска
+          <label class="text-sm font-medium"
+            >Время запуска
             <input type="time" required class={field} bind:value={draft.time} />
           </label>
-          <label class="text-sm font-medium">Часовой пояс (IANA)
-            <input required maxlength="128" class={field} bind:value={draft.timezone} list="schedule-zones" placeholder="Europe/Moscow" />
+          <label class="text-sm font-medium"
+            >Часовой пояс (IANA)
+            <input
+              required
+              maxlength="128"
+              class={field}
+              bind:value={draft.timezone}
+              list="schedule-zones"
+              placeholder="Europe/Moscow"
+            />
             <datalist id="schedule-zones">
               {#each zones as zone (zone)}<option value={zone}></option>{/each}
             </datalist>
@@ -244,44 +268,91 @@
             <legend class="text-sm font-medium">Дни недели</legend>
             <div class="mt-2 flex flex-wrap gap-2">
               {#each weekdays as day, i (day)}
-                <label class="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm">
-                  <input type="checkbox" checked={draft.weekdays?.includes(i + 1) ?? false} onchange={(e) => toggleDay(i + 1, e.currentTarget.checked)} />{day}
+                <label
+                  class="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={draft.weekdays?.includes(i + 1) ?? false}
+                    onchange={(e) => toggleDay(i + 1, e.currentTarget.checked)}
+                  />{day}
                 </label>
               {/each}
             </div>
           </fieldset>
         {:else if draft.frequency === 'monthly'}
-          <label class="block max-w-48 text-sm font-medium">День месяца (1–28)
-            <input type="number" min="1" max="28" step="1" required class={field} bind:value={draft.month_day} />
+          <label class="block max-w-48 text-sm font-medium"
+            >День месяца (1–28)
+            <input
+              type="number"
+              min="1"
+              max="28"
+              step="1"
+              required
+              class={field}
+              bind:value={draft.month_day}
+            />
           </label>
         {:else if draft.frequency === 'interval'}
           <div class="grid gap-4 sm:grid-cols-2">
-            <label class="text-sm font-medium">Интервал в днях (1–365)
-              <input type="number" min="1" max="365" step="1" required class={field} bind:value={draft.interval_days} />
+            <label class="text-sm font-medium"
+              >Интервал в днях (1–365)
+              <input
+                type="number"
+                min="1"
+                max="365"
+                step="1"
+                required
+                class={field}
+                bind:value={draft.interval_days}
+              />
             </label>
-            <label class="text-sm font-medium">Опорная дата
-              <input type="date" required class={field} value={draft.anchor_date ?? ''} onchange={(e) => (draft.anchor_date = e.currentTarget.value)} />
+            <label class="text-sm font-medium"
+              >Опорная дата
+              <input
+                type="date"
+                required
+                class={field}
+                value={draft.anchor_date ?? ''}
+                onchange={(e) => (draft.anchor_date = e.currentTarget.value)}
+              />
             </label>
           </div>
         {/if}
-        <p class="text-xs text-muted">Пропущенные во время простоя запуски не выполняются задним числом. Отключение расписания не отменяет уже созданные замеры.</p>
+        <p class="text-xs text-muted">
+          Пропущенные во время простоя запуски не выполняются задним числом. Отключение расписания
+          не отменяет уже созданные замеры.
+        </p>
         <div class="flex flex-wrap items-center gap-2">
-          <button type="submit" disabled={conflict || !changed} class="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-40">Сохранить расписание</button>
-          <button type="button" class={button} onclick={showPreview}>Предпросмотр 5 запусков</button>
+          <button
+            type="submit"
+            disabled={conflict || !changed}
+            class="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+            >Сохранить расписание</button
+          >
+          <button type="button" class={button} onclick={showPreview}>Предпросмотр 5 запусков</button
+          >
           {#if conflict}
-            <button type="button" class={button} onclick={load}>Загрузить актуальные настройки (сбросить правки)</button>
+            <button type="button" class={button} onclick={load}
+              >Загрузить актуальные настройки (сбросить правки)</button
+            >
           {/if}
         </div>
       </fieldset>
     </form>
     {#if conflict}
-      <p role="alert" class="mt-3 text-sm text-red-700">Расписание изменено другим сотрудником. Ваши правки сохранены в форме. Загрузите актуальные настройки перед повторным сохранением.</p>
+      <p role="alert" class="mt-3 text-sm text-red-700">
+        Расписание изменено другим сотрудником. Ваши правки сохранены в форме. Загрузите актуальные
+        настройки перед повторным сохранением.
+      </p>
     {/if}
     {#if error}<p role="alert" class="mt-3 text-sm text-red-700">{error}</p>{/if}
     {#if preview && preview.key === payloadKey}
       <div class="mt-4 rounded-lg border border-line p-3">
         <h3 class="text-sm font-semibold">Ближайшие запланированные даты</h3>
-        <p class="mt-1 text-xs text-muted">Предпросмотр настроек · {payload.timezone}. Не создаёт замеры.</p>
+        <p class="mt-1 text-xs text-muted">
+          Предпросмотр настроек · {payload.timezone}. Не создаёт замеры.
+        </p>
         <ol class="mt-2 space-y-1 text-sm">
           {#each preview.dates as date (date)}<li>{scheduleDate(date, payload.timezone)}</li>{/each}
         </ol>
@@ -290,23 +361,37 @@
     <div class="mt-5 border-t border-line pt-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="font-semibold">История автоматических запусков</h3>
-        <button type="button" class={button} disabled={historyBusy} onclick={() => loadHistory()}>Обновить историю</button>
+        <button type="button" class={button} disabled={historyBusy} onclick={() => loadHistory()}
+          >Обновить историю</button
+        >
       </div>
       {#if historyError}<p role="alert" class="mt-2 text-sm text-red-700">{historyError}</p>{/if}
       {#if historyBusy}<p role="status" class="mt-2 text-sm text-muted">Загрузка истории…</p>{/if}
-      {#if historyLoaded && !history.length}<p class="mt-2 text-sm text-muted">Автоматических запусков пока нет.</p>{/if}
+      {#if historyLoaded && !history.length}<p class="mt-2 text-sm text-muted">
+          Автоматических запусков пока нет.
+        </p>{/if}
       {#if history.length}
-        <p class="mt-2 text-xs text-muted">Время событий — UTC. Пропущенный период может быть представлен одной записью.</p>
+        <p class="mt-2 text-xs text-muted">
+          Время событий — UTC. Пропущенный период может быть представлен одной записью.
+        </p>
         <ul class="mt-2 divide-y divide-line">
           {#each history as run (run.scheduled_for)}
             <li class="flex flex-wrap justify-between gap-2 py-2 text-sm">
-              <div>{scheduleOutcomes[run.outcome]}<p class="text-xs text-muted">Версия расписания: {run.schedule_revision}</p></div>
+              <div>
+                {scheduleOutcomes[run.outcome]}
+                <p class="text-xs text-muted">Версия расписания: {run.schedule_revision}</p>
+              </div>
               <div class="text-xs text-muted">{scheduleDate(run.scheduled_for, 'UTC')} UTC</div>
             </li>
           {/each}
         </ul>
       {/if}
-      {#if cursor}<button type="button" class={button} disabled={historyBusy} onclick={() => loadHistory(true)}>Показать ещё запуски</button>{/if}
+      {#if cursor}<button
+          type="button"
+          class={button}
+          disabled={historyBusy}
+          onclick={() => loadHistory(true)}>Показать ещё запуски</button
+        >{/if}
     </div>
   {/if}
 </section>

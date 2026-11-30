@@ -13,11 +13,14 @@ it('requests the project API beneath the deployed base path', async () => {
   expect(await projectRequest('/api/projects/p1?cursor=next')).toEqual({ id: 'p1' });
 });
 
-
 it('detects changes to every progress counter', () => {
   const progress = {
-    model_done: 1, model_total: 3, sentiment_done: 0,
-    sentiment_total: 1, search_done: 0, search_total: 3,
+    model_done: 1,
+    model_total: 3,
+    sentiment_done: 0,
+    sentiment_total: 1,
+    search_done: 0,
+    search_total: 3,
   };
   expect(sameProgress(progress, { ...progress })).toBe(true);
   for (const key of Object.keys(progress) as (keyof typeof progress)[]) {
@@ -26,8 +29,13 @@ it('detects changes to every progress counter', () => {
 });
 
 it('exposes HTTP status for schedule conflicts while preserving the error message', async () => {
-  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ detail: 'Расписание изменено' }), { status: 409 }));
+  vi.stubGlobal(
+    'fetch',
+    async () => new Response(JSON.stringify({ detail: 'Расписание изменено' }), { status: 409 }),
+  );
   await expect(projectRequest('/api/projects/p1/schedule', 'PUT', {})).rejects.toMatchObject({
-    name: 'ProjectRequestError', status: 409, message: 'Расписание изменено',
+    name: 'ProjectRequestError',
+    status: 409,
+    message: 'Расписание изменено',
   });
 });

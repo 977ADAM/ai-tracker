@@ -1,6 +1,9 @@
 import type { Progress } from '$lib/project-types';
 export class ProjectRequestError extends Error {
-  constructor(message: string, public readonly status: number) {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
     super(message);
     this.name = 'ProjectRequestError';
   }
@@ -55,5 +58,4 @@ export function sameProgress(a: Progress, b: Progress): boolean {
   );
 }
 
-export const isActiveMeasurement = (status: string) =>
-  status === 'queued' || status === 'running';
+export const isActiveMeasurement = (status: string) => status === 'queued' || status === 'running';

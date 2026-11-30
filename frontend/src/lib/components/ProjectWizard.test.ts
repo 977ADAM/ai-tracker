@@ -143,19 +143,29 @@ it('prevents deleting competitors while regeneration can restore them', async ()
   );
 });
 
-
 it('uses the last saved revision and does not start a measurement on conflict', async () => {
-  const current = { ...project, queries: [{ text: 'Pizza?', category: null }], connection_ids: ['m1'] };
-  const fetcher = vi.fn()
+  const current = {
+    ...project,
+    queries: [{ text: 'Pizza?', category: null }],
+    connection_ids: ['m1'],
+  };
+  const fetcher = vi
+    .fn()
     .mockResolvedValueOnce(new Response(JSON.stringify({ ...current, revision: 2 })))
-    .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Проект уже изменён' }), { status: 409 }));
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: 'Проект уже изменён' }), { status: 409 }),
+    );
   vi.stubGlobal('fetch', fetcher);
   const { fireEvent } = await import('@testing-library/svelte');
   render(ProjectWizard, { initial: current, providers: [] });
   await fireEvent.click(screen.getByRole('button', { name: /Бренд и сайт/ }));
   await fireEvent.click(screen.getByRole('button', { name: '✓ Далее' }));
   await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect((screen.getByRole('button', { name: /Запуск/ }) as HTMLButtonElement).disabled).toBe(false));
+  await waitFor(() =>
+    expect((screen.getByRole('button', { name: /Запуск/ }) as HTMLButtonElement).disabled).toBe(
+      false,
+    ),
+  );
   await fireEvent.click(screen.getByRole('button', { name: /Запуск/ }));
   await fireEvent.click(screen.getByRole('button', { name: '↻ Сохранить и запустить проверку' }));
   expect((await screen.findByRole('alert')).textContent).toContain('Проект уже изменён');

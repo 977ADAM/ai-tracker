@@ -8,10 +8,19 @@
   import ProjectSchedule from '$lib/components/ProjectSchedule.svelte';
   import { onMount, untrack } from 'svelte';
   import type {
-    Project, Measurement, MeasurementProgress, ModelRow, SearchRow, Page,
+    Project,
+    Measurement,
+    MeasurementProgress,
+    ModelRow,
+    SearchRow,
+    Page,
   } from '$lib/project-types';
   import {
-    projectRequest, measurementLabels, percent, sameProgress, isActiveMeasurement,
+    projectRequest,
+    measurementLabels,
+    percent,
+    sameProgress,
+    isActiveMeasurement,
   } from '$lib/project-client';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import MeasurementReport from '$lib/components/MeasurementReport.svelte';
@@ -22,7 +31,9 @@
   let selected = $state<Measurement | null>(
     untrack(
       () =>
-        data.history.items.find((r) => isActiveMeasurement(r.status)) ?? data.history.items[0] ?? null,
+        data.history.items.find((r) => isActiveMeasurement(r.status)) ??
+        data.history.items[0] ??
+        null,
     ),
   );
   let modelRows = $state<ModelRow[]>([]),
@@ -209,7 +220,9 @@
       history = data.history.items;
       historyCursor = data.history.cursor;
       selected =
-        data.history.items.find((r) => isActiveMeasurement(r.status)) ?? data.history.items[0] ?? null;
+        data.history.items.find((r) => isActiveMeasurement(r.status)) ??
+        data.history.items[0] ??
+        null;
       modelRows = [];
       searchRows = [];
       if (selected) void rows(selected);

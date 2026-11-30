@@ -161,7 +161,8 @@
         <a
           href={resolve('/usage')}
           class="rounded-full px-4 py-2 text-ink transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >Расходы</a>
+          >Расходы</a
+        >
         <button
           type="button"
           class="rounded-full px-4 py-2 text-ink transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -321,7 +322,8 @@
               bind:this={pricingTab}
               onclick={() => (activeTab = 'pricing')}
               class={`inline-flex min-h-8 items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-shell-ink transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shell-accent sm:w-full ${activeTab === 'pricing' ? 'bg-shell-active' : ''}`}
-            >Тарифы</button>
+              >Тарифы</button
+            >
           </div>
 
           <div

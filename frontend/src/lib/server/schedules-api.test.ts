@@ -102,7 +102,9 @@ describe('schedule BFF', () => {
       ['/runs?cursor=a&cursor=b', 'GET'],
       ['/private', 'GET'],
     ]) {
-      expect((await proxyProjects(request(suffix, method), path + suffix, method)).status).toBe(400);
+      expect((await proxyProjects(request(suffix, method), path + suffix, method)).status).toBe(
+        400,
+      );
     }
     expect(
       (await proxyProjects(request('', 'PUT', {}, 'http://other.example'), path, 'PUT')).status,

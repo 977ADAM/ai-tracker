@@ -69,7 +69,10 @@ describe('settings dialog navigation', () => {
   });
 
   it('keeps Models as the default tab while making all four tabs reachable', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ items: [] }))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ items: [] }))),
+    );
     await openSettings();
     const tabs = screen.getByRole('tablist', { name: 'Разделы настроек' });
     const models = within(tabs).getByRole('tab', { name: 'Модели' });

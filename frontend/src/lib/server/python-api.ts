@@ -125,7 +125,13 @@ function validPath(path: ApiPath): boolean {
     path === '/api/seo/settings/test'
   )
     return true;
-  if (path === '/api/config' || path === '/api/version' || path === '/api/pricing' || path === '/api/usage/report') return true;
+  if (
+    path === '/api/config' ||
+    path === '/api/version' ||
+    path === '/api/pricing' ||
+    path === '/api/usage/report'
+  )
+    return true;
   if (path === '/api/providers' || path === '/api/providers/settings') return true;
   if (path === '/api/search/settings' || path === '/api/search/settings/credentials') return true;
   if (path.startsWith('/api/providers/settings/')) {
@@ -389,7 +395,11 @@ function publicPricing(value: unknown): PricingRecord {
       throw new Error('Invalid tariff');
     return raw;
   }
-  if (typeof item.revision !== 'number' || !Number.isSafeInteger(item.revision) || item.revision < 1)
+  if (
+    typeof item.revision !== 'number' ||
+    !Number.isSafeInteger(item.revision) ||
+    item.revision < 1
+  )
     throw new Error('Invalid tariff revision');
   if (typeof item.model !== 'string') throw new Error('Invalid tariff model');
   return {

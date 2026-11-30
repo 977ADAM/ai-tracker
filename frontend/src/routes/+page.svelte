@@ -53,9 +53,9 @@
       const updates = new Map<string, MeasurementProgress>();
       for (let i = 0; i < ids.length; i += 5) {
         const batch = await Promise.allSettled(
-          ids.slice(i, i + 5).map((id) =>
-            projectRequest<MeasurementProgress>(`/api/measurements/${id}/progress`),
-          ),
+          ids
+            .slice(i, i + 5)
+            .map((id) => projectRequest<MeasurementProgress>(`/api/measurements/${id}/progress`)),
         );
         if (disposed || ticket !== generation) return;
         for (const result of batch) {
@@ -72,7 +72,10 @@
         const active = p.active_measurement;
         const update = active && updates.get(active.id);
         return active && update
-          ? { ...p, active_measurement: { ...active, status: update.status, progress: update.progress } }
+          ? {
+              ...p,
+              active_measurement: { ...active, status: update.status, progress: update.progress },
+            }
           : p;
       });
       pollingError = '';

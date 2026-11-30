@@ -16,7 +16,9 @@ export function localDate(now: Date, timezone: string): string {
     month: '2-digit',
     day: '2-digit',
   }).formatToParts(now);
-  return ['year', 'month', 'day'].map((type) => parts.find((p) => p.type === type)?.value).join('-');
+  return ['year', 'month', 'day']
+    .map((type) => parts.find((p) => p.type === type)?.value)
+    .join('-');
 }
 
 export function defaultSchedule(): ScheduleInput {

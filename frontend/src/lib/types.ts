@@ -68,7 +68,6 @@ export type SeoSettingsTest = {
   error: string | null;
 };
 
-
 export type PricingRates = {
   input_per_million: string | null;
   output_per_million: string | null;

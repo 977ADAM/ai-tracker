@@ -403,7 +403,7 @@ export function publicBudget(value: unknown): BudgetResponse {
     if (!/^\d+(?:\.\d+)?$/.test(text)) throw new Error('Некорректная сумма');
     return text;
   };
-  const optionalMoney = (v: unknown) => v === null ? null : money(v);
+  const optionalMoney = (v: unknown) => (v === null ? null : money(v));
   const status = str(r.status);
   if (!['disabled', 'unknown', 'blocked', 'warning', 'available'].includes(status))
     throw new Error('Некорректный статус бюджета');
