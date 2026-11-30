@@ -17,6 +17,7 @@ from pathlib import Path
 import httpx
 
 from app.core.config import Settings
+from app.db.analytics import AnalyticsRepository
 from app.db.api_usage import ApiUsageRepository
 from app.db.budgets import BudgetRepository
 from app.db.connections import ConnectionRepository
@@ -32,6 +33,7 @@ from app.domain.providers import ProviderFactory
 from app.domain.search import SearchGateway
 from app.integrations.factory import build_provider
 from app.integrations.seo_answer import build_seo_answer_provider
+from app.service.analytics import AnalyticsService
 from app.service.api_usage import UsageTracker
 from app.service.config import ConfigService
 from app.service.connections import ConnectionService
@@ -71,6 +73,7 @@ class Container:
     pricing: PricingRepository
     usage_reports: UsageReportRepository
     budgets: BudgetRepository
+    analytics: AnalyticsService
 
 
 def build_container(
@@ -169,5 +172,6 @@ def build_container(
         pricing=PricingRepository(settings.database_url),
         usage_reports=UsageReportRepository(settings.database_url),
         budgets=BudgetRepository(settings.database_url),
+        analytics=AnalyticsService(AnalyticsRepository(settings.database_url)),
         schedules=ScheduleSettingsService(schedule_repository, enabled=settings.scheduler_enabled),
     )

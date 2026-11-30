@@ -1,0 +1,38 @@
+"""HTTP integration with the existing migrated history fixture."""
+
+import pytest
+
+from tests.test_analytics_repository import history  # noqa: F401 (fixture)
+
+
+@pytest.mark.parametrize('endpoint,key', [
+    ('overview', 'metrics'), ('timeline', 'timeline'), ('models', 'models'),
+    ('competitors', 'competitors'), ('prompts', 'prompts'), ('sources', 'sources'), ('search', 'search'),
+])
+def test_saved_history(client, history, endpoint, key):
+    result = client.get(f'/api/projects/p/analytics/{endpoint}', params={
+        'start_date': '2026-11-30', 'end_date': '2026-11-30', 'series_key': 's',
+    })
+    assert result.status_code == 200, result.text
+    data = result.json()
+    assert data['measurements']['included'] == 3
+    assert key in data
+    if endpoint == 'overview':
+        assert data['metrics']['brand_mentions'] == 12
+    if endpoint == 'timeline':
+        assert [p['measurement_id'] for p in data['timeline']] == ['a', 'b', 'c']
+
+
+def test_series_and_project_isolation(client, history):
+    series = client.get('/api/projects/p/analytics/series')
+    assert series.status_code == 200, series.text
+    assert 's' in [item['series_key'] for item in series.json()['items']]
+    for endpoint in ('series', 'overview', 'timeline', 'models', 'competitors', 'prompts', 'sources', 'search'):
+        assert client.get(f'/api/projects/missing/analytics/{endpoint}').status_code == 404
+    result = client.get('/api/projects/p/analytics/overview', params={
+        'start_date': '2026-11-30', 'end_date': '2026-11-30', 'series_key': 's',
+        'connection_id': 'a', 'group': 'sales', 'category': 'commercial',
+    })
+    assert result.status_code == 200, result.text
+    assert result.json()['metrics']['planned_answers'] == 3
+    assert result.json()['cost'] is None

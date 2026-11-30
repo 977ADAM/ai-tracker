@@ -1,4 +1,5 @@
 import { apiOrigin, sameOriginRequest } from './python-api';
+import { analyticsPath, publicAnalytics, validateAnalyticsPath } from './analytics-api';
 import type {
   Project,
   ProjectInput,
@@ -306,6 +307,11 @@ export function projectPath(id?: string): string {
 const pathPattern =
   /^\/api\/(?:projects(?:\/[a-zA-Z0-9_-]{1,100}(?:\/(?:measurements|generate|budget|schedule(?:\/(?:preview|runs))?))?)?|measurements\/[a-zA-Z0-9_-]{1,100}(?:\/rows|\/cancel|\/progress)?)(?:\?[^#]*)?$/;
 function validatePath(path: string, method: string) {
+  // Match the raw path before URL normalization (no traversal or fragments).
+  if (analyticsPath.test(path.split('?')[0]) && !path.includes('#')) {
+    validateAnalyticsPath(new URL(path, 'http://local'), method);
+    return;
+  }
   if (!pathPattern.test(path)) throw new Error('Некорректный путь');
   const u = new URL(path, 'http://local'),
     keys = [...u.searchParams.keys()];
@@ -422,6 +428,7 @@ export function publicBudget(value: unknown): BudgetResponse {
 }
 function projection(path: string, value: unknown, method: string): unknown {
   const u = new URL(path, 'http://local');
+  if (analyticsPath.test(u.pathname)) return publicAnalytics(u.pathname, value);
   if (/^\/api\/projects\/[^/]+\/budget$/.test(u.pathname)) return publicBudget(value);
   if (/^\/api\/projects\/[^/]+\/schedule$/.test(u.pathname)) return publicSchedule(value);
   if (u.pathname.endsWith('/schedule/preview')) return publicSchedulePreview(value);

@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api.routers import (
+    analytics,
     budgets,
     config,
     measurements,
@@ -31,4 +32,5 @@ api_router.include_router(projects.router)
 api_router.include_router(budgets.router)
 api_router.include_router(schedules.router)
 api_router.include_router(measurements.router)
+api_router.include_router(analytics.router)
 api_router.include_router(version.router)
