@@ -30,6 +30,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHON_KEYRING_BACKEND=keyrings.alt.file.PlaintextKeyring \
     PORT=8000
 
+# IANA time zone data for zoneinfo-based project schedules.
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tzdata \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN useradd --uid 10001 --user-group \
         --home-dir /data --shell /usr/sbin/nologin app \
     && mkdir -p /data \

@@ -687,3 +687,36 @@ UI, локальная блокировка ручных и автоматиче
 ```bash
 uv run pytest tests/test_schedule_schema.py -v
 ```
+
+
+### SCH-003: polling scheduler
+
+`AI_TRACKER_SCHEDULER_ENABLED=0` (default) is the global switch. Only `1`
+or `true` enables the scheduler; other values fail closed. Keep it disabled
+until schedule management and budget controls are delivered. Existing projects
+without schedules are unaffected. The scheduler starts after engine ownership
+is acquired, polls every five seconds, and stops before the measurement engine
+and database pool are closed. It does not call external APIs directly.
+
+A due occurrence is admitted to the existing `queued` state in the same
+transaction as its journal entry and next occurrence. The project row is
+locked before the schedule row; schedule and project revisions are rechecked.
+Manual admission uses the same project lock. An active measurement yields
+`skipped_active`; invalid project configuration yields `failed`. The queue
+continues to enforce all engine limits. A database failure leaves the occurrence
+undecided for a subsequent tick.
+
+All occurrences earlier than scheduler startup are missed; ordinary polling
+may be up to 60 seconds late during uninterrupted operation. Beyond this
+window, all overdue occurrences are skipped, with one `skipped_missed` journal
+entry for the oldest outstanding occurrence of that skipped span. No catch-up
+measurements are created. Previously committed queue entries are recovered
+by the measurement engine independently. Turning the global switch off does
+not cancel existing measurements.
+
+Calendar calculation uses IANA time zones and local calendar days. The Docker
+runtime installs the OS tzdata package; local Python installations need IANA
+time zone data available to zoneinfo. Nonexistent
+wall times are skipped and ambiguous times use their first occurrence. Monthly
+days remain 1–28. Calendar validation and editing API follow in SCH-004/005;
+usage, pricing and budget controls follow in SCH-007–010.

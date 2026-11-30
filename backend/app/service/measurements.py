@@ -190,10 +190,8 @@ class MeasurementService:
         self._schedule(id, providers, classifier, gateway, recovery=plan)
         log.info("Восстановлен незавершённый замер: measurement_id=%s", id)
 
-    async def start(self, project_id: str) -> MeasurementStarted:
-        if self._pause.is_set():
-            raise ConfigurationError("Движок замеров останавливается")
-        project = await run_db(self.projects.get, project_id)
+    def prepare_start(self, project) -> tuple[MeasurementSnapshot, Estimate]:
+        """Build the same validated snapshot for manual and scheduled starts."""
         # Strip storage metadata without changing the historical snapshot shape.
         p = cast(
             ProjectSettings,
@@ -252,6 +250,17 @@ class MeasurementService:
             "sentiment_calls": count,
             "search_calls": len(p["queries"]) if gateway else 0,
         }
+
+        return snapshot, estimate
+
+    def wake_queue(self) -> None:
+        self._queue_wakeup.set()
+
+    async def start(self, project_id: str) -> MeasurementStarted:
+        if self._pause.is_set():
+            raise ConfigurationError("Движок замеров останавливается")
+        project = await run_db(self.projects.get, project_id)
+        snapshot, estimate = self.prepare_start(project)
 
         async def interrupt_created(measurement_id: str) -> None:
             await run_db(self.repository.finish, measurement_id, "interrupted")

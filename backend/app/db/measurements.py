@@ -74,33 +74,39 @@ class MeasurementRepository(ProjectStorage):
                     (project_id,),
                 ).fetchone():
                     raise RunConflict("Замер проекта уже выполняется")
-                db.execute(
-                    "INSERT INTO project_measurements VALUES(?,?,?,?,?,?,?,?)",
-                    (
-                        id,
-                        project_id,
-                        encode(snapshot),
-                        comparison_key(snapshot),
-                        encode(estimate),
-                        status,
-                        stamp(),
-                        None,
-                    ),
-                )
-                for i, _ in enumerate(snapshot["project"]["queries"]):
-                    for c in snapshot["connections"]:
-                        db.execute(
-                            "INSERT INTO project_model_rows(measurement_id,query_index,connection_id) VALUES(?,?,?)",
-                            (id, i, c["connection_id"]),
-                        )
-                    if snapshot["project"]["yandex_enabled"]:
-                        db.execute(
-                            "INSERT INTO project_search_rows(measurement_id,query_index) VALUES(?,?)",
-                            (id, i),
-                        )
+                self.insert_rows(db, id, project_id, snapshot, estimate, status)
         except database.IntegrityError as exc:
             raise RunConflict("Замер проекта уже выполняется") from exc
         return id
+
+    @staticmethod
+    def insert_rows(db: database.Connection, id: str, project_id: str,
+                    snapshot: MeasurementSnapshot, estimate: Estimate, status: str) -> None:
+        """Insert a measurement and its pending rows in the caller’s transaction."""
+        db.execute(
+            "INSERT INTO project_measurements VALUES(?,?,?,?,?,?,?,?)",
+            (
+                id,
+                project_id,
+                encode(snapshot),
+                comparison_key(snapshot),
+                encode(estimate),
+                status,
+                stamp(),
+                None,
+            ),
+        )
+        for i, _ in enumerate(snapshot["project"]["queries"]):
+            for c in snapshot["connections"]:
+                db.execute(
+                    "INSERT INTO project_model_rows(measurement_id,query_index,connection_id) VALUES(?,?,?)",
+                    (id, i, c["connection_id"]),
+                )
+            if snapshot["project"]["yandex_enabled"]:
+                db.execute(
+                    "INSERT INTO project_search_rows(measurement_id,query_index) VALUES(?,?)",
+                    (id, i),
+                )
 
     def mark_sent(self, id: str, kind: str, row_key: tuple[int, str] | int) -> bool:
         with self.connection(True) as db:

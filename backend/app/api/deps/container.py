@@ -20,6 +20,7 @@ from app.core.config import Settings
 from app.db.connections import ConnectionRepository
 from app.db.measurements import MeasurementRepository
 from app.db.projects import ProjectRepository
+from app.db.schedules import ScheduleRepository
 from app.db.search_settings import SearchSettingsRepository
 from app.db.secrets import KeyringSecrets, SecretStore
 from app.db.seo_settings import SeoSettingsRepository
@@ -34,6 +35,7 @@ from app.service.measurement_limits import MeasurementLimits
 from app.service.project_generation import ProjectGenerationService
 from app.service.projects import ProjectService
 from app.service.provider_settings import ProviderSettingsService
+from app.service.scheduler import Scheduler
 from app.service.search import SearchService
 from app.service.search_settings import SearchSettingsService
 from app.service.seo_settings import SeoSettingsService
@@ -58,6 +60,7 @@ class Container:
     projects: ProjectService
     project_generation: ProjectGenerationService
     measurements: MeasurementService
+    scheduler: Scheduler
 
 
 def build_container(
@@ -148,4 +151,6 @@ def build_container(
         projects=projects,
         project_generation=ProjectGenerationService(project_repository, seo_settings_service),
         measurements=measurements,
+        scheduler=Scheduler(ScheduleRepository(settings.database_url), measurements,
+                            enabled=settings.scheduler_enabled),
     )

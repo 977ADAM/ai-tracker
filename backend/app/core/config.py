@@ -136,6 +136,7 @@ class Settings:
     seo_llm_endpoint: str | None = None
     seo_llm_model: str | None = None
     seo_llm_api_key: str | None = None
+    scheduler_enabled: bool = False
     measurement_max_active: int = 3
     measurement_parallel_models: int = 3
     measurement_global_models: int = 5
@@ -159,6 +160,7 @@ class Settings:
             seo_llm_endpoint=first_value(source, SEO_LLM_ENDPOINT_VARIABLES),
             seo_llm_model=first_value(source, SEO_LLM_MODEL_VARIABLES),
             seo_llm_api_key=first_value(source, SEO_LLM_API_KEY_VARIABLES),
+            scheduler_enabled=source.get("AI_TRACKER_SCHEDULER_ENABLED", "").strip().lower() in ("1", "true"),
             measurement_max_active=parse_measurement_limit(
                 source.get("AI_TRACKER_MEASUREMENT_MAX_ACTIVE"), 3
             ),

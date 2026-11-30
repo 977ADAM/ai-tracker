@@ -48,9 +48,11 @@ async def lifespan(application: FastAPI):
     container = application.state.container
     try:
         await container.measurements.startup()
+        await container.scheduler.startup()
         log.info("ИИ-трекинг API запущен: настройки подключений в %s", settings.config_dir)
         yield
     finally:
+        await container.scheduler.close()
         await container.measurements.close()
         await container.search.close()
         if container.search_client is not None:
