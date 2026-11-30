@@ -3,13 +3,86 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from app.core.errors import RunNotFound, ScheduleRevisionConflict, ValidationError
 from app.db.measurements import MeasurementRepository
-from app.db.project_storage import ProjectStorage
+from app.db.project_storage import ProjectStorage, cursor_decode, cursor_encode
 from app.domain.schedule_calendar import next_occurrence
 from app.domain.schedule_policy import missed
+from app.domain.schedule_settings import prepare_schedule
 
 
 class ScheduleRepository(ProjectStorage):
+    @staticmethod
+    def _require_project(db, project_id: str, *, lock: bool = False) -> None:
+        sql = "SELECT id FROM projects WHERE id=?" + (" FOR UPDATE" if lock else "")
+        if db.execute(sql, (project_id,)).fetchone() is None:
+            raise RunNotFound("Проект не найден")
+
+    def get(self, project_id: str):
+        with self.connection() as db:
+            self._require_project(db, project_id)
+            return db.execute("SELECT * FROM project_schedules WHERE project_id=?", (project_id,)).fetchone()
+
+    def save(self, project_id: str, payload: dict, expected_revision: int,
+             *, clock=lambda: datetime.now(UTC)):
+        with self.connection(True) as db:
+            # Same order as decide(), manual enqueue and project deletion.
+            self._require_project(db, project_id, lock=True)
+            current = db.execute("SELECT * FROM project_schedules WHERE project_id=? FOR UPDATE",
+                                 (project_id,)).fetchone()
+            revision = current["revision"] if current is not None else 0
+            if expected_revision != revision:
+                raise ScheduleRevisionConflict("Расписание уже изменено. Обновите страницу")
+            now = clock()
+            settings = prepare_schedule(payload, now)
+            fields = ("enabled", "frequency", "timezone", "minute_of_day", "weekdays_mask",
+                      "month_day", "interval_days", "anchor_date", "next_run_at")
+            # Identical saves do not discard a due event or increment the revision.
+            if current is not None and all(current[k] == settings[k] for k in fields[:-1]):
+                return current
+            values = tuple(settings[k] for k in fields)
+            if current is None:
+                return db.execute(
+                    "INSERT INTO project_schedules(project_id,enabled,frequency,timezone,minute_of_day,"
+                    "weekdays_mask,month_day,interval_days,anchor_date,next_run_at,created_at,updated_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *", (project_id, *values, now, now),
+                ).fetchone()
+            return db.execute(
+                "UPDATE project_schedules SET enabled=?,frequency=?,timezone=?,minute_of_day=?,"
+                "weekdays_mask=?,month_day=?,interval_days=?,anchor_date=?,next_run_at=?,"
+                "revision=revision+1,updated_at=? WHERE project_id=? RETURNING *",
+                (*values, now, project_id),
+            ).fetchone()
+
+    def runs(self, project_id: str, cursor: str | None = None, limit: int = 20) -> dict:
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValidationError("Некорректный размер страницы")
+        args = [project_id]
+        where = "project_id=?"
+        if cursor is not None:
+            value = cursor_decode(cursor)
+            try:
+                if not isinstance(value, str):
+                    raise ValueError
+                instant = datetime.fromisoformat(value)
+                if instant.utcoffset() is None:
+                    raise ValueError
+                instant = instant.astimezone(UTC)
+            except (ValueError, OverflowError):
+                raise ValidationError("Некорректная страница истории запусков") from None
+            where += " AND scheduled_for<?"
+            args.append(instant)
+        with self.connection() as db:
+            self._require_project(db, project_id)
+            rows = db.execute(
+                f"SELECT scheduled_for,schedule_revision,decided_at,outcome,measurement_id "
+                f"FROM schedule_runs WHERE {where} ORDER BY scheduled_for DESC LIMIT ?",
+                (*args, limit + 1),
+            ).fetchall()
+        items = rows[:limit]
+        return {"items": items, "cursor": cursor_encode(items[-1]["scheduled_for"].isoformat())
+                if len(rows) > limit else None}
+
     def due(self, now: datetime) -> list:
         with self.connection() as db:
             return db.execute(

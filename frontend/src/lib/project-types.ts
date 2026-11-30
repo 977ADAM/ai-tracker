@@ -147,3 +147,40 @@ export type SearchRow = {
   error: string | null;
 };
 export type RowsPage = Page<ModelRow | SearchRow> & { kind: string };
+
+export type ScheduleFrequency = 'daily' | 'weekly' | 'monthly' | 'interval';
+export interface ScheduleInput {
+  enabled: boolean;
+  frequency: ScheduleFrequency;
+  timezone: string;
+  time: string;
+  weekdays?: number[] | null;
+  month_day?: number | null;
+  interval_days?: number | null;
+  anchor_date?: string | null;
+}
+export interface ScheduleResponse {
+  revision: number;
+  scheduler_enabled: boolean;
+  schedule: (ScheduleInput & { next_run_at: string | null }) | null;
+}
+export interface ScheduleUpdate {
+  expected_revision: number;
+  schedule: ScheduleInput;
+}
+export interface SchedulePreviewResponse {
+  occurrences: string[];
+}
+export interface ScheduleRun {
+  scheduled_for: string;
+  schedule_revision: number;
+  decided_at: string;
+  outcome:
+    | 'enqueued'
+    | 'skipped_active'
+    | 'skipped_missed'
+    | 'skipped_budget'
+    | 'skipped_disabled'
+    | 'failed';
+  measurement_id: string | null;
+}

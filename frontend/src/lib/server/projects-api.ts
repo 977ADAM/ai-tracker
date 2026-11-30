@@ -12,6 +12,9 @@ import type {
   ModelRow,
   SearchRow,
   Page,
+  ScheduleResponse,
+  ScheduleRun,
+  SchedulePreviewResponse,
 } from '$lib/project-types';
 
 function obj(v: unknown): Record<string, unknown> {
@@ -300,7 +303,7 @@ export function projectPath(id?: string): string {
   return '/api/projects' + (id ? '/' + id : '');
 }
 const pathPattern =
-  /^\/api\/(?:projects(?:\/[a-zA-Z0-9_-]{1,100}(?:\/(?:measurements|generate))?)?|measurements\/[a-zA-Z0-9_-]{1,100}(?:\/rows|\/cancel|\/progress)?)(?:\?[^#]*)?$/;
+  /^\/api\/(?:projects(?:\/[a-zA-Z0-9_-]{1,100}(?:\/(?:measurements|generate|schedule(?:\/(?:preview|runs))?))?)?|measurements\/[a-zA-Z0-9_-]{1,100}(?:\/rows|\/cancel|\/progress)?)(?:\?[^#]*)?$/;
 function validatePath(path: string, method: string) {
   if (!pathPattern.test(path)) throw new Error('Некорректный путь');
   const u = new URL(path, 'http://local'),
@@ -328,21 +331,74 @@ function validatePath(path: string, method: string) {
   const generate = u.pathname.endsWith('/generate');
   const importPrompts = u.pathname === '/api/projects/import-prompts';
   const progressOnly = u.pathname.endsWith('/progress');
-  if (progressOnly && u.search) throw new Error('Некорректная страница');
-  const allowed = row || progressOnly
-    ? ['GET']
-    : cancel || generate || importPrompts
-      ? ['POST']
-      : history || collection
-        ? ['GET', 'POST']
-        : u.pathname.startsWith('/api/projects/')
-          ? ['GET', 'PUT', 'DELETE']
-          : ['GET', 'DELETE'];
+  const schedule = /^\/api\/projects\/[^/]+\/schedule$/.test(u.pathname);
+  const schedulePreview = u.pathname.endsWith('/schedule/preview');
+  const scheduleRuns = u.pathname.endsWith('/schedule/runs');
+  if ((progressOnly || schedule || schedulePreview) && u.search)
+    throw new Error('Некорректная страница');
+  let allowed: string[];
+  if (row || progressOnly || scheduleRuns) allowed = ['GET'];
+  else if (schedule) allowed = ['GET', 'PUT'];
+  else if (schedulePreview || cancel || generate || importPrompts) allowed = ['POST'];
+  else if (history || collection) allowed = ['GET', 'POST'];
+  else if (u.pathname.startsWith('/api/projects/')) allowed = ['GET', 'PUT', 'DELETE'];
+  else allowed = ['GET', 'DELETE'];
   if (!allowed.includes(method) || (method !== 'GET' && u.search))
     throw new Error('Недопустимый метод');
 }
+export function publicSchedule(v: unknown): ScheduleResponse {
+  const r = obj(v);
+  const s = r.schedule === null ? null : obj(r.schedule);
+  if (s && !['daily', 'weekly', 'monthly', 'interval'].includes(str(s.frequency)))
+    throw new Error('Некорректное расписание');
+  return {
+    revision: num(r.revision),
+    scheduler_enabled: bool(r.scheduler_enabled),
+    schedule: s
+      ? {
+          enabled: bool(s.enabled),
+          frequency: str(s.frequency) as NonNullable<ScheduleResponse['schedule']>['frequency'],
+          timezone: str(s.timezone),
+          time: str(s.time),
+          weekdays: s.weekdays === null ? null : arr(s.weekdays, num),
+          month_day: share(s.month_day),
+          interval_days: share(s.interval_days),
+          anchor_date: nullable(s.anchor_date),
+          next_run_at: nullable(s.next_run_at),
+        }
+      : null,
+  };
+}
+function publicScheduleRun(v: unknown): ScheduleRun {
+  const r = obj(v);
+  const outcome = str(r.outcome);
+  if (
+    ![
+      'enqueued',
+      'skipped_active',
+      'skipped_missed',
+      'skipped_budget',
+      'skipped_disabled',
+      'failed',
+    ].includes(outcome)
+  )
+    throw new Error('Некорректный результат запуска');
+  return {
+    scheduled_for: str(r.scheduled_for),
+    schedule_revision: num(r.schedule_revision),
+    decided_at: str(r.decided_at),
+    outcome: outcome as ScheduleRun['outcome'],
+    measurement_id: nullable(r.measurement_id),
+  };
+}
+function publicSchedulePreview(v: unknown): SchedulePreviewResponse {
+  return { occurrences: arr(obj(v).occurrences, str) };
+}
 function projection(path: string, value: unknown, method: string): unknown {
   const u = new URL(path, 'http://local');
+  if (/^\/api\/projects\/[^/]+\/schedule$/.test(u.pathname)) return publicSchedule(value);
+  if (u.pathname.endsWith('/schedule/preview')) return publicSchedulePreview(value);
+  if (u.pathname.endsWith('/schedule/runs')) return page(value, publicScheduleRun);
   if (u.pathname === '/api/projects/import-prompts') {
     const r = obj(value);
     return { queries: arr(r.queries, query) };

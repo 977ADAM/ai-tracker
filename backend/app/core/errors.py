@@ -45,3 +45,7 @@ class ProjectRevisionConflict(AppError):
 
 class RunConflict(AppError):
     """An operation needs a terminal run but the run is still active."""
+
+
+class ScheduleRevisionConflict(AppError):
+    """The schedule was edited since the client loaded it."""

@@ -36,6 +36,7 @@ from app.service.project_generation import ProjectGenerationService
 from app.service.projects import ProjectService
 from app.service.provider_settings import ProviderSettingsService
 from app.service.scheduler import Scheduler
+from app.service.schedule_settings import ScheduleSettingsService
 from app.service.search import SearchService
 from app.service.search_settings import SearchSettingsService
 from app.service.seo_settings import SeoSettingsService
@@ -61,6 +62,7 @@ class Container:
     project_generation: ProjectGenerationService
     measurements: MeasurementService
     scheduler: Scheduler
+    schedules: ScheduleSettingsService
 
 
 def build_container(
@@ -138,6 +140,7 @@ def build_container(
         ),
     )
     projects = ProjectService(project_repository, measurement_repository, connections)
+    schedule_repository = ScheduleRepository(settings.database_url)
     return Container(
         settings=settings,
         repository=repository,
@@ -151,6 +154,7 @@ def build_container(
         projects=projects,
         project_generation=ProjectGenerationService(project_repository, seo_settings_service),
         measurements=measurements,
-        scheduler=Scheduler(ScheduleRepository(settings.database_url), measurements,
+        scheduler=Scheduler(schedule_repository, measurements,
                             enabled=settings.scheduler_enabled),
+        schedules=ScheduleSettingsService(schedule_repository, enabled=settings.scheduler_enabled),
     )

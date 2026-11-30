@@ -15,6 +15,7 @@ from app.core.errors import (
     ProjectRevisionConflict,
     RunConflict,
     RunNotFound,
+    ScheduleRevisionConflict,
     StorageError,
     ValidationError,
 )
@@ -29,6 +30,7 @@ STATUS_BY_ERROR: tuple[tuple[type[AppError], int], ...] = (
     (RunNotFound, 404),
     (RunConflict, 409),
     (ProjectRevisionConflict, 409),
+    (ScheduleRevisionConflict, 409),
 )
 
 INVALID_REQUEST_MESSAGE = "Некорректный запрос"
