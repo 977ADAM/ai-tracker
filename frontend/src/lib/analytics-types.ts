@@ -1,0 +1,86 @@
+/** Public ANL-004 contract. Fractions are 0..1; USD values are exact decimal strings. */
+export type AnalyticsQuery = {
+  start_date?: string;
+  end_date?: string;
+  series_key?: string;
+  complete_only?: boolean;
+  connection_id?: string;
+  model_key?: string;
+  group?: string;
+  category?: string;
+};
+
+export type AnalyticsShare = {
+  successes: number;
+  denominator: number;
+  share: number | null;
+};
+
+export type AnalyticsMetrics = {
+  planned_answers: number;
+  successful_answers: number;
+  brand_mentions: number;
+  visibility: number | null;
+  coverage: number | null;
+  sentiment: Record<'positive' | 'neutral' | 'negative' | 'unknown', number>;
+  positive_sentiment: number | null;
+  citation_rate: number | null;
+  citation: AnalyticsShare;
+  position: Record<'first' | 'early' | 'late' | 'absent' | 'ahead', AnalyticsShare>;
+  share_of_voice: number | null;
+  share_of_voice_denominator: number;
+};
+
+export type AnalyticsCost = {
+  status: 'recorded' | 'partial' | 'unavailable';
+  known_cost_usd: string | null;
+  cost_usd: string | null;
+  cost_per_mention_usd: string | null;
+  attempts: number;
+  priced_attempts: number;
+  unknown_attempts: number;
+  unpriced_attempts: number;
+  started_attempts: number;
+  missing_measurements: number;
+  missing_success_records: number;
+};
+
+export type AnalyticsMetadata = {
+  project_id: string;
+  metric_version: string;
+  analytics_version: string;
+  series_key: string | null;
+  period: { start_date: string; end_date: string; timezone: 'UTC' };
+  filters: {
+    complete_only: boolean;
+    connection_id: string | null;
+    model_key: string | null;
+    group: string | null;
+    category: string | null;
+    include_sources: boolean;
+  };
+  measurements: {
+    total: number;
+    included: number;
+    excluded: number;
+    excluded_incomplete: number;
+    excluded_sample: number;
+  };
+  warnings: string[];
+};
+
+export type AnalyticsOverview = AnalyticsMetadata & {
+  metrics: AnalyticsMetrics;
+  cost: AnalyticsCost | null;
+};
+
+export type AnalyticsSeriesItem = {
+  series_key: string;
+  measurement_count: number;
+  completed_count: number;
+  first_created_at: string;
+  last_created_at: string;
+  last_completed_at: string | null;
+};
+
+export type AnalyticsSeries = { project_id: string; items: AnalyticsSeriesItem[] };

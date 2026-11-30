@@ -42,7 +42,7 @@ it('keeps project card navigation beneath the base path', () => {
     '/clustering/tracker/projects/p1',
   );
 });
-it('keeps breadcrumbs and project settings beneath the base path', () => {
+it('keeps breadcrumbs, project settings and analytics beneath the base path', () => {
   render(ProjectHeader, { project, onStart: () => {}, onRename: async () => {} });
   expect(screen.getByRole('link', { name: 'Главная' }).getAttribute('href')).toBe(
     '/clustering/tracker/',
@@ -52,5 +52,8 @@ it('keeps breadcrumbs and project settings beneath the base path', () => {
   );
   expect(screen.getByRole('link', { name: 'Настройки' }).getAttribute('href')).toBe(
     '/clustering/tracker/projects/p1/settings',
+  );
+  expect(screen.getByRole('link', { name: 'Аналитика' }).getAttribute('href')).toBe(
+    '/clustering/tracker/projects/p1/analytics',
   );
 });

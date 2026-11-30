@@ -124,5 +124,10 @@
       class={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-accent ${view === 'sources' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-canvas'}`}
       ><span aria-hidden="true">↗</span>Источники упоминаний</button
     >
+    <a
+      href={`${base}/projects/${project.id}/analytics`}
+      class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted transition hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent"
+      ><span aria-hidden="true">▥</span>Аналитика</a
+    >
   </div>
 </header>
