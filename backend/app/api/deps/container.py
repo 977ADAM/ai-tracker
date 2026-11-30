@@ -123,6 +123,9 @@ def build_container(
         search_settings,
         lambda snapshot, key: build_seo_answer_provider(snapshot, key, settings, text_factory=factory),
         parallel_models=settings.measurement_parallel_models,
+        model_timeout=settings.measurement_model_timeout,
+        sentiment_timeout=settings.measurement_sentiment_timeout,
+        search_timeout=settings.measurement_search_timeout,
         limits=MeasurementLimits(
             models=settings.measurement_global_models,
             per_connection=settings.measurement_per_connection,

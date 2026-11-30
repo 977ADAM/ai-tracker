@@ -54,7 +54,7 @@ class SeoLlmClient:
                 follow_redirects=False,
             )
         except httpx.RequestError as exc:
-            raise ProviderError(CONNECTION_ERROR) from exc
+            raise ProviderError(CONNECTION_ERROR, kind="timeout" if isinstance(exc, httpx.TimeoutException) else "transport") from exc
 
         self._check_status(response)
         try:
@@ -62,14 +62,14 @@ class SeoLlmClient:
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("empty answer")
         except (ValueError, TypeError, KeyError, IndexError) as exc:
-            raise ProviderError(PAYLOAD_ERROR) from exc
+            raise ProviderError(PAYLOAD_ERROR, kind="payload") from exc
         return content
 
     @staticmethod
     def _check_status(response: httpx.Response) -> None:
         if response.status_code in (401, 403):
-            raise ProviderError(AUTHORIZATION_ERROR)
+            raise ProviderError(AUTHORIZATION_ERROR, kind="authorization")
         if response.status_code == 429:
-            raise ProviderError(RATE_LIMIT_ERROR)
+            raise ProviderError(RATE_LIMIT_ERROR, kind="rate_limit")
         if not 200 <= response.status_code < 300:
-            raise ProviderError(UNAVAILABLE_ERROR)
+            raise ProviderError(UNAVAILABLE_ERROR, kind="unavailable")

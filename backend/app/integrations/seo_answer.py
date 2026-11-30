@@ -18,7 +18,7 @@ class TextSeoProvider:
     def answer(self, prompt: str) -> SeoAnswer:
         text = self.provider.answer(prompt)
         if not isinstance(text, str) or not text.strip():
-            raise ProviderError("Некорректный ответ API модели")
+            raise ProviderError("Некорректный ответ API модели", kind="payload")
         return SeoAnswer(text, "text", "not_requested", (), (), self.model, None)
 
     def close(self) -> None:

@@ -38,7 +38,7 @@ INVALID_OPERATION_ID = "Некорректный идентификатор оп
 def safe_operation_id(value: object) -> str:
     """Return the operation ID when it is a safe path token, otherwise refuse it."""
     if not isinstance(value, str) or OPERATION_ID_PATTERN.fullmatch(value) is None:
-        raise ProviderError(INVALID_OPERATION_ID)
+        raise ProviderError(INVALID_OPERATION_ID, kind="payload")
     return value
 
 
@@ -96,9 +96,13 @@ class YandexSearchGateway:
         try:
             response = await self.client.post(SEARCH_ASYNC_URL, headers=self.headers, json=body)
         except httpx.HTTPError as exc:
-            raise ProviderError(SUBMIT_FAILED) from exc
+            raise ProviderError(SUBMIT_FAILED, kind="timeout" if isinstance(exc, httpx.TimeoutException) else "transport") from exc
         if response.status_code != 200:
-            raise ProviderError(SUBMIT_FAILED)
+            kind = ("rate_limit" if response.status_code == 429 else
+                    "authorization" if response.status_code in (401, 403) else
+                    "unavailable" if response.status_code >= 500 else "rejected")
+            message = "Превышен лимит запросов API Яндекса" if kind == "rate_limit" else SUBMIT_FAILED
+            raise ProviderError(message, kind=kind)
         try:
             payload = response.json()
             operation_id = payload["id"]
@@ -112,9 +116,13 @@ class YandexSearchGateway:
         try:
             response = await self.client.get(url, headers=self.headers)
         except httpx.HTTPError as exc:
-            raise ProviderError(RESULT_FAILED) from exc
+            raise ProviderError(RESULT_FAILED, kind="timeout" if isinstance(exc, httpx.TimeoutException) else "transport") from exc
         if response.status_code != 200:
-            raise ProviderError(RESULT_FAILED)
+            kind = ("rate_limit" if response.status_code == 429 else
+                    "authorization" if response.status_code in (401, 403) else
+                    "unavailable" if response.status_code >= 500 else "rejected")
+            message = "Превышен лимит запросов API Яндекса" if kind == "rate_limit" else RESULT_FAILED
+            raise ProviderError(message, kind=kind)
         try:
             operation = response.json()
         except ValueError as exc:

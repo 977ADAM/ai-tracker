@@ -70,25 +70,25 @@ class DeepSeekWebClient:
                 async for chunk in response.aiter_bytes():
                     data.extend(chunk)
                     if len(data) > MAX_RESPONSE_BYTES:
-                        raise ProviderError(INVALID_ANSWER)
+                        raise ProviderError(INVALID_ANSWER, kind="payload")
                 return parse_search_answer(json.loads(data), self.model)
         except (TimeoutError, httpx.TimeoutException) as exc:
-            raise ProviderError(TIMEOUT_ERROR) from exc
+            raise ProviderError(TIMEOUT_ERROR, kind="timeout") from exc
         except httpx.RequestError as exc:
-            raise ProviderError("Не удалось установить соединение с API поиска DeepSeek") from exc
+            raise ProviderError("Не удалось установить соединение с API поиска DeepSeek", kind="transport") from exc
         except (ValueError, UnicodeError) as exc:
-            raise ProviderError(INVALID_ANSWER) from exc
+            raise ProviderError(INVALID_ANSWER, kind="payload") from exc
 
     @staticmethod
     def _check_status(status: int) -> None:
         if status in (401, 403):
-            raise ProviderError("Ошибка авторизации: проверьте ключ API DeepSeek")
+            raise ProviderError("Ошибка авторизации: проверьте ключ API DeepSeek", kind="authorization")
         if status == 429:
-            raise ProviderError("Превышен лимит запросов API DeepSeek")
+            raise ProviderError("Превышен лимит запросов API DeepSeek", kind="rate_limit")
         if status == 400:
-            raise ProviderError("DeepSeek отклонил запрос: проверьте поддержку веб-поиска выбранной моделью")
+            raise ProviderError("DeepSeek отклонил запрос: проверьте поддержку веб-поиска выбранной моделью", kind="rejected")
         if not 200 <= status < 300:
-            raise ProviderError("Сервис поиска DeepSeek временно недоступен")
+            raise ProviderError("Сервис поиска DeepSeek временно недоступен", kind="unavailable")
 
 
 def _optional_text(value: object) -> str | None:
@@ -98,9 +98,9 @@ def _optional_text(value: object) -> str | None:
 def parse_search_answer(payload: object, requested_model: str) -> SeoAnswer:
     """Keep text, searched pages and actual structured citations separate."""
     if not isinstance(payload, dict) or not isinstance(payload.get("content"), list):
-        raise ProviderError(INVALID_ANSWER)
+        raise ProviderError(INVALID_ANSWER, kind="payload")
     if payload.get("stop_reason") != "end_turn":
-        raise ProviderError(INCOMPLETE_ANSWER)
+        raise ProviderError(INCOMPLETE_ANSWER, kind="payload")
     texts: list[str] = []
     results: list[SearchResult] = []
     citations: list[Citation] = []
@@ -108,7 +108,7 @@ def parse_search_answer(payload: object, requested_model: str) -> SeoAnswer:
     search_ids: set[str] = set()
     for block in payload["content"]:
         if not isinstance(block, dict):
-            raise ProviderError(INVALID_ANSWER)
+            raise ProviderError(INVALID_ANSWER, kind="payload")
         kind = block.get("type")
         if kind == "server_tool_use" and block.get("name") == "web_search":
             identifier = block.get("id")
@@ -123,27 +123,27 @@ def parse_search_answer(payload: object, requested_model: str) -> SeoAnswer:
                 if isinstance(item, dict) and item.get("type") == "web_search_tool_result_error":
                     raise ProviderError(SEARCH_FAILED)
                 if not isinstance(item, dict) or item.get("type") != "web_search_result" or not isinstance(item.get("url"), str):
-                    raise ProviderError(INVALID_ANSWER)
+                    raise ProviderError(INVALID_ANSWER, kind="payload")
                 results.append(SearchResult(item["url"], _optional_text(item.get("title"))))
         elif kind == "text":
             text = block.get("text")
             if not isinstance(text, str):
-                raise ProviderError(INVALID_ANSWER)
+                raise ProviderError(INVALID_ANSWER, kind="payload")
             block_index = len(texts)
             texts.append(text)
             refs = block.get("citations") or []
             if not isinstance(refs, list):
-                raise ProviderError(INVALID_ANSWER)
+                raise ProviderError(INVALID_ANSWER, kind="payload")
             for ref in refs:
                 if not isinstance(ref, dict) or not isinstance(ref.get("url"), str):
-                    raise ProviderError(INVALID_ANSWER)
+                    raise ProviderError(INVALID_ANSWER, kind="payload")
                 citations.append(Citation(ref["url"], _optional_text(ref.get("title")),
                                           _optional_text(ref.get("cited_text")), block_index, len(citations) + 1))
     if not search_completed:
         raise ProviderError(SEARCH_FAILED)
     text = "\n\n".join(texts)
     if not text.strip():
-        raise ProviderError(INVALID_ANSWER)
+        raise ProviderError(INVALID_ANSWER, kind="payload")
     pages, refs = normalize_sources(results, citations)
     return SeoAnswer(text, "deepseek_web", "completed", pages, refs,
                      _optional_text(payload.get("model")) or requested_model,

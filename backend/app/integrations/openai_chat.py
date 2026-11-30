@@ -46,7 +46,7 @@ class OpenAIChatClient:
                 json=body,
             )
         except httpx.RequestError as exc:
-            raise ProviderError("Не удалось установить соединение с API модели") from exc
+            raise ProviderError("Не удалось установить соединение с API модели", kind="timeout" if isinstance(exc, httpx.TimeoutException) else "transport") from exc
 
         self._check_status(response)
         try:
@@ -54,7 +54,7 @@ class OpenAIChatClient:
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("empty answer")
         except (ValueError, TypeError, KeyError, IndexError) as exc:
-            raise ProviderError("Некорректный ответ API модели") from exc
+            raise ProviderError("Некорректный ответ API модели", kind="payload") from exc
         return content
 
     def close(self) -> None:
@@ -63,8 +63,8 @@ class OpenAIChatClient:
     @staticmethod
     def _check_status(response: httpx.Response) -> None:
         if response.status_code in (401, 403):
-            raise ProviderError("Ошибка авторизации: проверьте ключ API")
+            raise ProviderError("Ошибка авторизации: проверьте ключ API", kind="authorization")
         if response.status_code == 429:
-            raise ProviderError("Превышен лимит запросов API. Повторите позже")
+            raise ProviderError("Превышен лимит запросов API. Повторите позже", kind="rate_limit")
         if not 200 <= response.status_code < 300:
-            raise ProviderError("Сервис модели временно недоступен")
+            raise ProviderError("Сервис модели временно недоступен", kind="unavailable")

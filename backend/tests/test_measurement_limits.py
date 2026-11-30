@@ -132,7 +132,7 @@ def test_active_thread_keeps_global_slot_after_interrupt(monkeypatch, hard_cance
             if hard_cancel:
                 first.cancel()
             await first
-            assert repo1.events[-1] == ('finish', 'interrupted')
+            assert repo1.events[-1] == ('finish', 'interrupted' if hard_cancel else 'completed')
             assert not a.closed.is_set()
             repo2, second = start(limits, {'b': b})
             await asyncio.sleep(.12)

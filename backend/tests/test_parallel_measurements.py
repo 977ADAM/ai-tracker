@@ -213,13 +213,14 @@ def test_timeout_does_not_retry_or_close_active_client(monkeypatch):
         try:
             await wait_thread(tracker.entered)
             await task
-            assert repo.events[-1] == ("finish", "interrupted")
-            assert providers["0"].calls == ["0"]
-            assert not providers["0"].closed.is_set()
-            assert all(not p.calls and p.closed.is_set() for p in list(providers.values())[1:])
+            assert repo.events[-1] == ("finish", "completed")  # fake repository reports one success
+            assert all(p.calls == ["0"] for p in providers.values())
+            assert all(not p.closed.is_set() for p in providers.values())
+            assert all(("answer", (1, key), False) in repo.events for key in providers)
         finally:
             tracker.release.set()
-        await wait_thread(providers["0"].closed)
+        for p in providers.values():
+            await wait_thread(p.closed)
         assert all(p.close_count == 1 for p in providers.values())
 
     asyncio.run(scenario())

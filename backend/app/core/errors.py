@@ -25,7 +25,11 @@ class StorageError(AppError):
 
 
 class ProviderError(AppError):
-    """A model provider call failed in a way that is safe to report."""
+    """A provider call failed with a safe message and a machine-readable kind."""
+
+    def __init__(self, message: str = "", *, kind: str = "provider") -> None:
+        super().__init__(message)
+        self.kind = kind
 
 
 class RunNotFound(AppError):

@@ -6,7 +6,7 @@ from threading import Lock
 from time import perf_counter
 
 from app.core import diagnostics
-from app.core.errors import AppError, RunNotFound
+from app.core.errors import AppError, ProviderError, RunNotFound
 from app.domain.sentiment import SYSTEM, sentiment_input
 from app.service.async_database import run_db
 from app.service.measurement_limits import MeasurementLimits
@@ -17,6 +17,21 @@ MODEL_TIMEOUT_SECONDS = 120
 
 def safe_error(error, fallback):
     return str(error) if isinstance(error, AppError) else fallback
+
+
+def external_error(error, kind, fallback):
+    """Log only bounded, non-sensitive classifications, never upstream bodies."""
+    category = error.kind if isinstance(error, ProviderError) else (
+        "timeout" if isinstance(error, TimeoutError) else "external"
+    )
+    if category not in {"provider", "timeout", "rate_limit", "authorization", "unavailable",
+                        "transport", "payload", "rejected", "external"}:
+        category = "external"
+    log.warning("measurement_external_error operation=%s category=%s request_id=%s",
+                kind, category, diagnostics.request_id.get())
+    if category == "timeout" and not isinstance(error, AppError):
+        return f"{fallback}: превышено время ожидания"
+    return safe_error(error, fallback)
 
 
 def close_provider(provider):
@@ -60,9 +75,18 @@ def consume_result(task):
 
 class MeasurementWorker:
     def __init__(self, repository, *, parallel_models: int = 3,
-                 limits: MeasurementLimits | None = None):
+                 limits: MeasurementLimits | None = None,
+                 model_timeout: float | None = None,
+                 sentiment_timeout: float = 120, search_timeout: float = 120):
         if not 1 <= parallel_models <= 5:
             raise ValueError("parallel_models must be between 1 and 5")
+        self.model_timeout = MODEL_TIMEOUT_SECONDS if model_timeout is None else model_timeout
+        self.sentiment_timeout = sentiment_timeout
+        self.search_timeout = search_timeout
+        if not all(0 < value <= 3600 for value in (
+            self.model_timeout, self.sentiment_timeout, self.search_timeout
+        )):
+            raise ValueError("measurement timeouts must be positive and at most 3600 seconds")
         self.repository = repository
         self.parallel_models = parallel_models
         self.limits = limits if limits is not None else MeasurementLimits()
@@ -85,6 +109,15 @@ class MeasurementWorker:
                 if should_stop():
                     return
                 key = (i, connection_id)
+                if connection_id in deferred_close:
+                    # The earlier timed-out client is quarantined for this run.
+                    # No new external call or sent marker for this row.
+                    if not await run_db(
+                        self.repository.save_answer, id, key, None,
+                        "Модель пропущена после таймаута предыдущего запроса",
+                    ):
+                        stopped.set()
+                    return
                 cost = self.limits.rates.estimate(q["text"])
                 if not self.limits.fits("model", connection_id, cost):
                     if not await run_db(
@@ -109,31 +142,38 @@ class MeasurementWorker:
                         asyncio.to_thread(call.answer, q["text"])
                     )
                     try:
-                        answer = await asyncio.wait_for(
-                            asyncio.shield(task), MODEL_TIMEOUT_SECONDS
-                        )
-                    except (TimeoutError, asyncio.CancelledError) as exc:
-                        # No retry: a timed-out thread can still be using its client.
-                        # Stop admission before releasing the slot; other in-flight
-                        # calls may save their results before the terminal commit.
+                        done, _ = await asyncio.wait({task}, timeout=self.model_timeout)
+                    except asyncio.CancelledError:
                         interrupted = True
                         stopped.set()
                         deferred_close.add(connection_id)
-
                         call.defer_close()
                         lease.hold_until(task)
                         task.add_done_callback(consume_result)
                         await run_db(
                             self.repository.save_answer, id, key, None,
-                            "Вызов модели прерван или превысил 120 секунд",
+                            "Вызов модели прерван",
                         )
-                        if isinstance(exc, asyncio.CancelledError):
-                            raise
+                        raise
+                    if not done:
+                        # A real thread can still be active. Quarantine only its
+                        # client; independent models and queries can continue.
+                        deferred_close.add(connection_id)
+                        call.defer_close()
+                        lease.hold_until(task)
+                        task.add_done_callback(consume_result)
+                        if not await run_db(
+                            self.repository.save_answer, id, key, None,
+                            external_error(TimeoutError(), "model", "Не удалось получить ответ модели"),
+                        ):
+                            stopped.set()
                         return
+                    try:
+                        answer = task.result()
                     except Exception as exc:  # noqa: BLE001 - isolate external failure
                         if not await run_db(
                             self.repository.save_answer, id, key, None,
-                            safe_error(exc, "Не удалось получить ответ модели"),
+                            external_error(exc, "model", "Не удалось получить ответ модели"),
                         ):
                             stopped.set()
                         return
@@ -162,12 +202,12 @@ class MeasurementWorker:
                         lease.dispatch()
                         try:
                             sentiment = await asyncio.wait_for(
-                                classifier.classify(p["brand"], answer.text), 120
+                                classifier.classify(p["brand"], answer.text), self.sentiment_timeout
                             )
                         except Exception as exc:  # noqa: BLE001 - isolate external failure
                             await run_db(
                                 self.repository.save_sentiment, id, key, None,
-                                safe_error(exc, "Не удалось определить тональность"),
+                                external_error(exc, "sentiment", "Не удалось определить тональность"),
                             )
                         else:
                             await run_db(self.repository.save_sentiment, id, key, sentiment)
@@ -217,34 +257,48 @@ class MeasurementWorker:
                             return
                         if cancel_event.is_set():
                             return
-                        try:
-                            async with asyncio.timeout(120):
-                                operation = await gateway.submit(
-                                    q["text"], p.get("yandex_region", 213)
-                                )
-                                if not await run_db(
-                                    self.repository.save_search_operation, id, i, operation
-                                ):
-                                    return
-                                while not cancel_event.is_set():
-                                    docs = await gateway.result(operation)
-                                    if docs is not None:
-                                        await run_db(
-                                            self.repository.save_search_result, id, i, docs
-                                        )
-                                        break
-                                    try:
-                                        await asyncio.wait_for(cancel_event.wait(), 1)
-                                    except TimeoutError:
-                                        pass
-                        except Exception as exc:  # noqa: BLE001 - keep one external failure isolated
+                        deadline = asyncio.get_running_loop().time() + self.search_timeout
+
+                        async def search_call(method, *args):
+                            remaining = deadline - asyncio.get_running_loop().time()
+                            if remaining <= 0:
+                                raise TimeoutError
+                            return await asyncio.wait_for(method(*args), remaining)
+
+                        async def search_failed(exc):
                             await run_db(
-                                self.repository.save_search_result,
-                                id,
-                                i,
-                                None,
-                                safe_error(exc, "Не удалось получить результаты Яндекса"),
+                                self.repository.save_search_result, id, i, None,
+                                external_error(exc, "search", "Не удалось получить результаты Яндекса"),
                             )
+
+                        try:
+                            operation = await search_call(
+                                gateway.submit, q["text"], p.get("yandex_region", 213)
+                            )
+                        except Exception as exc:  # noqa: BLE001 - external boundary
+                            await search_failed(exc)
+                            continue
+                        if not await run_db(
+                            self.repository.save_search_operation, id, i, operation
+                        ):
+                            return
+                        while not cancel_event.is_set():
+                            try:
+                                docs = await search_call(gateway.result, operation)
+                            except Exception as exc:  # noqa: BLE001 - external boundary
+                                await search_failed(exc)
+                                break
+                            if docs is not None:
+                                await run_db(self.repository.save_search_result, id, i, docs)
+                                break
+                            remaining = deadline - asyncio.get_running_loop().time()
+                            if remaining <= 0:
+                                await search_failed(TimeoutError())
+                                break
+                            try:
+                                await asyncio.wait_for(cancel_event.wait(), min(1, remaining))
+                            except TimeoutError:
+                                pass
             if not cancel_event.is_set():
                 report = (await run_db(self.repository.get, id))["aggregates"]
                 if not cancel_event.is_set():

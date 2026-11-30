@@ -93,6 +93,15 @@ def parse_measurement_limit(value: str | None, default: int) -> int:
     return count if 1 <= count <= 16 else default
 
 
+def parse_measurement_timeout(value: str | None) -> int:
+    """External operation deadline in seconds; invalid values use the default."""
+    try:
+        seconds = int(value) if value is not None else 120
+    except (ValueError, TypeError):
+        return 120
+    return seconds if 1 <= seconds <= 3600 else 120
+
+
 # Built-in connection templates. Empty means the app ships no preconfigured
 # connections and every connection is created by the user in the settings
 # screen. Fill this tuple to ship templates again; the preset code paths stay
@@ -132,6 +141,9 @@ class Settings:
     measurement_per_connection: int = 2
     measurement_global_sentiment: int = 3
     measurement_global_search: int = 2
+    measurement_model_timeout: int = 120
+    measurement_sentiment_timeout: int = 120
+    measurement_search_timeout: int = 120
     measurement_rates: MeasurementRateConfig = field(default_factory=MeasurementRateConfig)
 
     @classmethod
@@ -160,6 +172,15 @@ class Settings:
             ),
             measurement_global_search=parse_measurement_limit(
                 source.get("AI_TRACKER_MEASUREMENT_GLOBAL_SEARCH"), 2
+            ),
+            measurement_model_timeout=parse_measurement_timeout(
+                source.get("AI_TRACKER_MEASUREMENT_MODEL_TIMEOUT_SECONDS")
+            ),
+            measurement_sentiment_timeout=parse_measurement_timeout(
+                source.get("AI_TRACKER_MEASUREMENT_SENTIMENT_TIMEOUT_SECONDS")
+            ),
+            measurement_search_timeout=parse_measurement_timeout(
+                source.get("AI_TRACKER_MEASUREMENT_SEARCH_TIMEOUT_SECONDS")
             ),
             measurement_rates=MeasurementRateConfig.from_env(source),
         )

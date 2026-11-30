@@ -50,6 +50,9 @@ class MeasurementService:
         *,
         parallel_models: int = 3,
         limits: MeasurementLimits | None = None,
+        model_timeout: float | None = None,
+        sentiment_timeout: float = 120,
+        search_timeout: float = 120,
     ) -> None:
         self.repository, self.projects, self.connections = (
             repository,
@@ -61,7 +64,11 @@ class MeasurementService:
             search_settings,
             provider_factory,
         )
-        self.worker = MeasurementWorker(repository, parallel_models=parallel_models, limits=limits)
+        self.worker = MeasurementWorker(
+            repository, parallel_models=parallel_models, limits=limits,
+            model_timeout=model_timeout, sentiment_timeout=sentiment_timeout,
+            search_timeout=search_timeout,
+        )
         self.tasks: dict[str, asyncio.Task[None]] = {}
         self.events: dict[str, asyncio.Event] = {}
 
