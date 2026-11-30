@@ -16,6 +16,7 @@ import httpx
 
 from app.core.errors import ProviderError
 from app.core.retry_policy import parse_retry_after
+from app.domain.api_usage import capture_search_submission
 from app.domain.search import TOP_RESULTS, SearchDocument
 
 SEARCH_ASYNC_URL = "https://searchapi.api.cloud.yandex.net/v2/web/searchAsync"
@@ -110,7 +111,9 @@ class YandexSearchGateway:
             operation_id = payload["id"]
         except (ValueError, TypeError, KeyError) as exc:
             raise ProviderError(SUBMIT_FAILED) from exc
-        return safe_operation_id(operation_id)
+        operation_id = safe_operation_id(operation_id)
+        capture_search_submission()
+        return operation_id
 
     async def result(self, operation_id: str) -> tuple[SearchDocument, ...] | None:
         """Return the ordered documents, or None while the operation is still running."""

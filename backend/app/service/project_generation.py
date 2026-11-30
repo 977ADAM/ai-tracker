@@ -10,6 +10,7 @@ from app.domain.projects import (
     normalize_project,
 )
 from app.domain.seo_llm import parse_json_object
+from app.service.api_usage import UsageTracker
 
 INSTRUCTIONS = {
     "description": 'Верни JSON {"brand_description":"описание до 500 символов","brand_aliases":["вариант названия"]}. Используй встроенный веб-поиск: найди сведения о бренде, предпочитай официальный сайт. Описание только по найденным данным; не выдумывай сведения, если поиск ничего не дал. Предложи до 20 известных вариантов названия по 100 символов, без выдуманных фактов.',
@@ -20,8 +21,9 @@ SYSTEM = "Помоги настроить проект ИИ-трекинга. К
 
 
 class ProjectGenerationService:
-    def __init__(self, projects, settings):
+    def __init__(self, projects, settings, usage=None):
         self.projects, self.settings = projects, settings
+        self.usage = usage if usage is not None else UsageTracker()
 
     async def generate(self, id: str, kind: str, count: int = 10) -> dict:
         if kind not in INSTRUCTIONS:
@@ -40,8 +42,10 @@ class ProjectGenerationService:
             "brand_description": p.get("brand_description", ""),
             "brand_aliases": p.get("brand_aliases", []),
         }
+        attempt = await self.usage.begin("generation", "api.deepseek.com", getattr(client, "model", None), project_id=id)
         async with asyncio.timeout(120):
-            answer = await client.complete_with_search(
+            answer = await attempt.call_async(
+                client.complete_with_search,
                 SYSTEM + "\n" + INSTRUCTIONS[kind].replace("Предложи 10", f"Предложи {count}"),
                 json.dumps(context, ensure_ascii=False),
             )

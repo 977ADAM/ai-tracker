@@ -17,6 +17,7 @@ from pathlib import Path
 import httpx
 
 from app.core.config import Settings
+from app.db.api_usage import ApiUsageRepository
 from app.db.connections import ConnectionRepository
 from app.db.measurements import MeasurementRepository
 from app.db.projects import ProjectRepository
@@ -28,6 +29,7 @@ from app.domain.providers import ProviderFactory
 from app.domain.search import SearchGateway
 from app.integrations.factory import build_provider
 from app.integrations.seo_answer import build_seo_answer_provider
+from app.service.api_usage import UsageTracker
 from app.service.config import ConfigService
 from app.service.connections import ConnectionService
 from app.service.measurements import MeasurementService
@@ -77,6 +79,7 @@ def build_container(
     seo_settings_service: SeoSettingsService | None = None,
 ) -> Container:
     """Assemble the services of one application; every collaborator is injectable."""
+    usage = UsageTracker(ApiUsageRepository(settings.database_url))
     secret_store = secrets or KeyringSecrets()
     if repository is None:
         repository = ConnectionRepository(
@@ -118,7 +121,7 @@ def build_container(
         # The service-LLM settings service shares the app's HTTP client and
         # resolves its values lazily, so a settings change is visible to the
         # next measurement or generation request.
-        seo_settings_service = SeoSettingsService(seo_settings_repository, search_client)
+        seo_settings_service = SeoSettingsService(seo_settings_repository, search_client, usage)
 
     project_repository = ProjectRepository(settings.database_url)
     measurement_repository = MeasurementRepository(settings.database_url)
@@ -127,6 +130,7 @@ def build_container(
         search_settings,
         lambda snapshot, key: build_seo_answer_provider(snapshot, key, settings, text_factory=factory),
         max_active=settings.measurement_max_active,
+        usage=usage,
         parallel_models=settings.measurement_parallel_models,
         model_timeout=settings.measurement_model_timeout,
         sentiment_timeout=settings.measurement_sentiment_timeout,
@@ -152,7 +156,7 @@ def build_container(
         search_client=search_client,
         seo_settings=seo_settings_service,
         projects=projects,
-        project_generation=ProjectGenerationService(project_repository, seo_settings_service),
+        project_generation=ProjectGenerationService(project_repository, seo_settings_service, usage),
         measurements=measurements,
         scheduler=Scheduler(schedule_repository, measurements,
                             enabled=settings.scheduler_enabled),

@@ -8,8 +8,10 @@ from time import perf_counter
 from app.core import diagnostics
 from app.core.errors import AppError, ProviderError, RunNotFound
 from app.core.retry_policy import POLL_RETRIES, can_retry_poll, poll_backoff
+from app.domain.api_usage import provider_host
 from app.domain.measurement_recovery import RecoveryPlan
 from app.domain.sentiment import SYSTEM, sentiment_input
+from app.service.api_usage import UsageTracker
 from app.service.async_database import run_db
 from app.service.measurement_limits import MeasurementLimits
 
@@ -79,7 +81,8 @@ class MeasurementWorker:
     def __init__(self, repository, *, parallel_models: int = 3,
                  limits: MeasurementLimits | None = None,
                  model_timeout: float | None = None,
-                 sentiment_timeout: float = 120, search_timeout: float = 120):
+                 sentiment_timeout: float = 120, search_timeout: float = 120,
+                 usage: UsageTracker | None = None):
         if not 1 <= parallel_models <= 5:
             raise ValueError("parallel_models must be between 1 and 5")
         self.model_timeout = MODEL_TIMEOUT_SECONDS if model_timeout is None else model_timeout
@@ -90,6 +93,7 @@ class MeasurementWorker:
         )):
             raise ValueError("measurement timeouts must be positive and at most 3600 seconds")
         self.repository = repository
+        self.usage = usage if usage is not None else UsageTracker()
         self.parallel_models = parallel_models
         self.limits = limits if limits is not None else MeasurementLimits()
         self._deferred_tasks: set[asyncio.Task] = set()
@@ -159,10 +163,19 @@ class MeasurementWorker:
                         return
                     if should_stop():
                         return
+                    metadata = connections.get(connection_id, {})
+                    host = ("api.deepseek.com" if metadata.get("answer_mode") == "deepseek_web"
+                            else provider_host(metadata.get("endpoint", "")))
+                    attempt = await self.usage.begin(
+                        "model", host, metadata.get("model"), measurement_id=id,
+                        query_index=i, connection_id=connection_id,
+                    )
+                    if should_stop():
+                        return
                     call = ProviderCall(provider)
                     lease.dispatch()
                     task = asyncio.create_task(
-                        asyncio.to_thread(call.answer, q["text"])
+                        asyncio.to_thread(attempt.call_sync, call.answer, q["text"])
                     )
                     try:
                         done, _ = await asyncio.wait({task}, timeout=self.model_timeout)
@@ -229,10 +242,17 @@ class MeasurementWorker:
                 if await run_db(self.repository.mark_sent, id, "sentiment", key):
                     if should_stop():
                         return
+                    metadata = snapshot.get("classifier", {})
+                    attempt = await self.usage.begin(
+                        "sentiment", provider_host(metadata.get("endpoint", "")), metadata.get("model"),
+                        measurement_id=id, query_index=key[0], connection_id=key[1],
+                    )
+                    if should_stop():
+                        return
                     lease.dispatch()
                     try:
                         sentiment = await asyncio.wait_for(
-                            classifier.classify(p["brand"], text), self.sentiment_timeout
+                            attempt.call_async(classifier.classify, p["brand"], text), self.sentiment_timeout
                         )
                     except Exception as exc:  # noqa: BLE001 - isolate external failure
                         self.limits.note_failure("sentiment", exc)
@@ -258,7 +278,9 @@ class MeasurementWorker:
         try:
             if should_stop():
                 return
-            p = (recovery.snapshot if recovery else (await run_db(self.repository.get, id))["snapshot"])["project"]
+            snapshot = recovery.snapshot if recovery else (await run_db(self.repository.get, id))["snapshot"]
+            p = snapshot["project"]
+            connections = {c["connection_id"]: c for c in snapshot.get("connections", [])}
             for i, q in enumerate(p["queries"]):
                 if should_stop():
                     return
@@ -306,9 +328,15 @@ class MeasurementWorker:
                             )
 
                         if operation is None:
+                            attempt = await self.usage.begin(
+                                "search_submit", "searchapi.api.cloud.yandex.net",
+                                measurement_id=id, query_index=i,
+                            )
+                            if should_stop():
+                                return
                             try:
                                 operation = await search_call(
-                                    gateway.submit, q["text"], p.get("yandex_region", 213)
+                                    attempt.call_async, gateway.submit, q["text"], p.get("yandex_region", 213)
                                 )
                             except Exception as exc:  # noqa: BLE001 - external boundary
                                 self.limits.note_failure("search", exc)

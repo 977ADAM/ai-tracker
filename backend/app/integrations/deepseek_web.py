@@ -10,6 +10,7 @@ import httpx
 
 from app.core.errors import ProviderError
 from app.core.retry_policy import parse_retry_after
+from app.domain.api_usage import capture_usage
 from app.domain.seo_answer import Citation, SearchResult, SeoAnswer, normalize_sources
 
 SEARCH_ENDPOINT = "https://api.deepseek.com/anthropic/v1/messages"
@@ -72,7 +73,9 @@ class DeepSeekWebClient:
                     data.extend(chunk)
                     if len(data) > MAX_RESPONSE_BYTES:
                         raise ProviderError(INVALID_ANSWER, kind="payload")
-                return parse_search_answer(json.loads(data), self.model)
+                payload = json.loads(data)
+                capture_usage(payload, messages=True)
+                return parse_search_answer(payload, self.model)
         except (TimeoutError, httpx.TimeoutException) as exc:
             raise ProviderError(TIMEOUT_ERROR, kind="timeout") from exc
         except httpx.RequestError as exc:

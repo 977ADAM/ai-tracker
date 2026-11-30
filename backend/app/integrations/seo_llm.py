@@ -12,6 +12,7 @@ import httpx
 
 from app.core.errors import ProviderError
 from app.core.retry_policy import parse_retry_after
+from app.domain.api_usage import capture_usage
 
 CONNECT_TIMEOUT = 20.0
 READ_TIMEOUT = 60.0
@@ -59,7 +60,9 @@ class SeoLlmClient:
 
         self._check_status(response)
         try:
-            content = response.json()["choices"][0]["message"]["content"]
+            payload = response.json()
+            capture_usage(payload)
+            content = payload["choices"][0]["message"]["content"]
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("empty answer")
         except (ValueError, TypeError, KeyError, IndexError) as exc:

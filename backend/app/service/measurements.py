@@ -24,6 +24,7 @@ from app.domain.project_types import (
 from app.domain.sentiment import PROMPT_VERSION
 from app.domain.seo_answer import SeoAnswerProvider, SeoConnectionSnapshot
 from app.integrations.sentiment import LlmSentimentClassifier
+from app.service.api_usage import UsageTracker
 from app.service.async_database import run_db
 from app.service.measurement_limits import MeasurementLimits
 from app.service.measurement_worker import MeasurementWorker, close_provider
@@ -56,6 +57,7 @@ class MeasurementService:
         sentiment_timeout: float = 120,
         search_timeout: float = 120,
         max_active: int = 3,
+        usage: UsageTracker | None = None,
     ) -> None:
         self.repository, self.projects, self.connections = (
             repository,
@@ -70,7 +72,7 @@ class MeasurementService:
         self.worker = MeasurementWorker(
             repository, parallel_models=parallel_models, limits=limits,
             model_timeout=model_timeout, sentiment_timeout=sentiment_timeout,
-            search_timeout=search_timeout,
+            search_timeout=search_timeout, usage=usage,
         )
         self.tasks: dict[str, asyncio.Task[None]] = {}
         self.events: dict[str, asyncio.Event] = {}
