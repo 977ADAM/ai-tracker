@@ -31,8 +31,8 @@ def measurement_rows(
 
 
 @router.post("/{id}/cancel")
-def cancel_measurement(id: str, container: ContainerDep) -> dict:
-    return container.measurements.cancel(id)
+async def cancel_measurement(id: str, container: ContainerDep) -> dict:
+    return await container.measurements.cancel(id)
 
 
 @router.delete("/{id}", status_code=204)

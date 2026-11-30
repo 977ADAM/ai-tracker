@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable
 from dataclasses import asdict
 from typing import TYPE_CHECKING, cast
 
-from app.core.errors import ConfigurationError
+from app.core.errors import ConfigurationError, RunNotFound
 from app.domain.project_types import (
     ConnectionSnapshot,
     Estimate,
@@ -22,6 +23,7 @@ from app.domain.project_types import (
 from app.domain.sentiment import PROMPT_VERSION
 from app.domain.seo_answer import SeoAnswerProvider, SeoConnectionSnapshot
 from app.integrations.sentiment import LlmSentimentClassifier
+from app.service.async_database import run_db
 from app.service.measurement_worker import MeasurementWorker
 
 if TYPE_CHECKING:
@@ -30,6 +32,9 @@ if TYPE_CHECKING:
     from app.service.connections import ConnectionService
     from app.service.search_settings import SearchSettingsService
     from app.service.seo_settings import SeoSettingsService
+
+
+log = logging.getLogger(__name__)
 
 
 class MeasurementService:
@@ -56,7 +61,7 @@ class MeasurementService:
         self.events: dict[str, asyncio.Event] = {}
 
     async def start(self, project_id: str) -> MeasurementStarted:
-        project = self.projects.get(project_id)
+        project = await run_db(self.projects.get, project_id)
         # Strip storage metadata without changing the historical snapshot shape.
         p = cast(
             ProjectSettings,
@@ -117,7 +122,17 @@ class MeasurementService:
             "sentiment_calls": count,
             "search_calls": len(p["queries"]) if gateway else 0,
         }
-        id = self.repository.create(project_id, snapshot, estimate)
+
+        async def interrupt_created(measurement_id: str) -> None:
+            await run_db(self.repository.finish, measurement_id, "interrupted")
+
+        id = await run_db(
+            self.repository.create,
+            project_id,
+            snapshot,
+            estimate,
+            on_cancel=interrupt_created,
+        )
         providers: dict[str, SeoAnswerProvider] = {}
         try:
             for c in snapshots:
@@ -127,7 +142,7 @@ class MeasurementService:
         except Exception:  # noqa: BLE001 - adapter setup must not expose credentials
             for provider in providers.values():
                 provider.close()
-            self.repository.finish(id, "failed")
+            await run_db(self.repository.finish, id, "failed")
             raise ConfigurationError("Не удалось подготовить модели замера") from None
         event = asyncio.Event()
         self.events[id] = event
@@ -182,10 +197,15 @@ class MeasurementService:
     ) -> RowsPage:
         return self.repository.rows_page(id, kind, cursor, limit)
 
-    def cancel(self, id: str) -> MeasurementReport:
-        result = self.repository.cancel(id)
-        if id in self.events:
-            self.events[id].set()
+    async def cancel(self, id: str) -> MeasurementReport:
+        # Task state belongs to this event loop, not a FastAPI sync handler.
+        async def signal(_result: MeasurementReport) -> None:
+            event = self.events.get(id)
+            if event is not None:
+                event.set()
+
+        result = await run_db(self.repository.cancel, id, on_cancel=signal)
+        await signal(result)
         return result
 
     def delete(self, id: str) -> None:
@@ -194,8 +214,21 @@ class MeasurementService:
     async def close(self) -> None:
         for event in self.events.values():
             event.set()
-        tasks = list(self.tasks.values())
-        for task in tasks:
-            task.cancel()
+        tasks = list(self.tasks.items())
+        # A newly scheduled worker must enter its try/finally to close clients.
+        # Its event is already set, so it cannot start a paid operation.
+        await asyncio.sleep(0)
+        for _, task in tasks:
+            if not task.done():
+                task.cancel()
         if tasks:
-            await asyncio.gather(*tasks, return_exceptions=True)
+            await asyncio.gather(*(task for _, task in tasks), return_exceptions=True)
+        # A worker may have returned cooperatively before observing cancellation.
+        # Terminal-state protection makes this a no-op for finished/cancelled runs.
+        for measurement_id, _ in tasks:
+            try:
+                await run_db(self.repository.finish, measurement_id, "interrupted")
+            except RunNotFound:
+                pass
+            except Exception:  # noqa: BLE001 - shutdown must still release shared clients
+                log.warning("Не удалось завершить замер при остановке: measurement_id=%s", measurement_id)
