@@ -28,28 +28,20 @@ class ProjectService:
 
     def list_page(self, cursor=None, limit=20):
         result = self.repository.list_page(cursor, limit)
-        for p in result["items"]:
-            with self.measurements.connection() as db:
-                latest = db.execute(
-                    "SELECT id FROM project_measurements WHERE project_id=? AND status='completed' ORDER BY created_at DESC,id DESC LIMIT 1",
-                    (p["id"],),
-                ).fetchone()
-                active = db.execute(
-                    "SELECT id FROM project_measurements WHERE project_id=? AND status='running'",
-                    (p["id"],),
-                ).fetchone()
-            p["latest_measurement"] = (
-                self.measurements.get(latest["id"]) if latest else None
-            )
-            p["active_measurement"] = (
-                self.measurements.get(active["id"]) if active else None
-            )
-            p["connections"] = []
-            for id in p["connection_ids"]:
-                c = self.connections.find(id)
-                p["connections"].append(
-                    {"connection_id": id, "name": c.name if c else "Удалённая модель"}
-                )
+        items = result["items"]
+        measurements = self.measurements.dashboard_measurements([p["id"] for p in items])
+        names = {}
+        if any(p["connection_ids"] for p in items):
+            for connection in self.connections.all():
+                names.setdefault(connection.id, connection.name)
+        for p in items:
+            reports = measurements.get(p["id"], {})
+            p["latest_measurement"] = reports.get("completed")
+            p["active_measurement"] = reports.get("running")
+            p["connections"] = [
+                {"connection_id": id, "name": names.get(id, "Удалённая модель")}
+                for id in p["connection_ids"]
+            ]
         return result
 
     def delete(self, id):

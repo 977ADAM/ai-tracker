@@ -1,6 +1,7 @@
 """Persist individual outcomes; reject writes after a terminal measurement."""
 
 import json
+from collections import defaultdict
 from dataclasses import asdict
 from uuid import uuid4
 
@@ -270,23 +271,22 @@ class MeasurementRepository(ProjectStorage):
         }
 
     def _snapshot(self, db, row):
+        models = db.execute(
+            "SELECT * FROM project_model_rows WHERE measurement_id=? ORDER BY query_index,connection_id",
+            (row["id"],),
+        )
+        searches = db.execute(
+            "SELECT * FROM project_search_rows WHERE measurement_id=? ORDER BY query_index",
+            (row["id"],),
+        )
+        return self._build_snapshot(row, models, searches)
+
+    def _build_snapshot(self, row, model_rows, search_rows):
         from app.domain.measurement_report import build_measurement_report
 
         snapshot = json.loads(row["snapshot_json"])
-        models = [
-            self.model_row(r, snapshot)
-            for r in db.execute(
-                "SELECT * FROM project_model_rows WHERE measurement_id=? ORDER BY query_index,connection_id",
-                (row["id"],),
-            )
-        ]
-        searches = [
-            self.search_row(r, snapshot)
-            for r in db.execute(
-                "SELECT * FROM project_search_rows WHERE measurement_id=? ORDER BY query_index",
-                (row["id"],),
-            )
-        ]
+        models = [self.model_row(r, snapshot) for r in model_rows]
+        searches = [self.search_row(r, snapshot) for r in search_rows]
         aggregates = build_measurement_report(snapshot, models, searches)
         return {
             "id": row["id"],
@@ -313,20 +313,99 @@ class MeasurementRepository(ProjectStorage):
         The history page builds a whole page of these, so the read takes the
         connection it is given instead of opening one per row.
         """
-        from app.domain.measurement_report import compare_measurements
-
         row = self.require(db, id)
         result = self._snapshot(db, row)
         previous = db.execute(
             "SELECT * FROM project_measurements WHERE project_id=? AND comparison_key=? AND status='completed' AND (created_at,id)<(?,?) ORDER BY created_at DESC,id DESC LIMIT 1",
             (row["project_id"], row["comparison_key"], row["created_at"], id),
         ).fetchone()
-        result["comparison"] = compare_measurements(
+        return self._with_comparison(
             result, self._snapshot(db, previous) if previous else None
         )
+
+    @staticmethod
+    def _with_comparison(result, previous):
+        from app.domain.measurement_report import compare_measurements
+
+        result["comparison"] = compare_measurements(result, previous)
         if previous:
             result["comparison"]["previous_id"] = previous["id"]
         return result
+
+    def dashboard_measurements(self, project_ids):
+        """Load the latest completed and running reports for a page of projects.
+
+        Preserve the full report contract and comparison identity. The number
+        of SQL statements does not grow with the number of projects.
+        """
+        if not project_ids:
+            return {}
+        with self.connection() as db:
+            selected = db.execute(
+                """WITH selected AS (
+                    SELECT DISTINCT ON (project_id,status) *
+                    FROM project_measurements
+                    WHERE project_id=ANY(?) AND status IN ('completed','running')
+                    ORDER BY project_id,status,created_at DESC,id DESC
+                )
+                SELECT selected.*, previous.id AS previous_id
+                FROM selected
+                LEFT JOIN LATERAL (
+                    SELECT id FROM project_measurements
+                    WHERE project_id=selected.project_id
+                      AND comparison_key=selected.comparison_key
+                      AND status='completed'
+                      AND (created_at,id)<(selected.created_at,selected.id)
+                    ORDER BY created_at DESC,id DESC LIMIT 1
+                ) previous ON TRUE""",
+                (list(project_ids),),
+            ).fetchall()
+            if not selected:
+                return {}
+            rows = {row["id"]: row for row in selected}
+            previous_ids = sorted(
+                {
+                    row["previous_id"]
+                    for row in selected
+                    if row["previous_id"] and row["previous_id"] not in rows
+                }
+            )
+            if previous_ids:
+                rows.update(
+                    {
+                        row["id"]: row
+                        for row in db.execute(
+                            "SELECT * FROM project_measurements WHERE id=ANY(?)",
+                            (previous_ids,),
+                        )
+                    }
+                )
+            model_rows = defaultdict(list)
+            search_rows = defaultdict(list)
+            ids = list(rows)
+            for row in db.execute(
+                "SELECT * FROM project_model_rows WHERE measurement_id=ANY(?) ORDER BY measurement_id,query_index,connection_id",
+                (ids,),
+            ):
+                model_rows[row["measurement_id"]].append(row)
+            for row in db.execute(
+                "SELECT * FROM project_search_rows WHERE measurement_id=ANY(?) ORDER BY measurement_id,query_index",
+                (ids,),
+            ):
+                search_rows[row["measurement_id"]].append(row)
+            snapshots = {
+                id: self._build_snapshot(row, model_rows[id], search_rows[id])
+                for id, row in rows.items()
+            }
+            result = {}
+            for row in selected:
+                # Comparisons must use the unmodified snapshot, not another
+                # dashboard report whose comparison has already been attached.
+                report = self._with_comparison(
+                    dict(snapshots[row["id"]]), snapshots.get(row["previous_id"])
+                )
+                result.setdefault(row["project_id"], {})[row["status"]] = report
+            return result
 
     def list_page(self, project_id, cursor=None, limit=20):
         if not 1 <= limit <= 100:

@@ -1,6 +1,7 @@
 """Minimum regression checks for project snapshots and repeatable paid work."""
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,8 +11,10 @@ from app.db.measurements import MeasurementRepository
 from app.db.projects import ProjectRepository
 from app.domain.measurement_report import build_measurement_report, compare_measurements
 from app.domain.projects import comparison_key, normalize_project
+from app.domain.search import SearchDocument
 from app.domain.seo_answer import SeoAnswer
 from app.service.measurement_worker import MeasurementWorker
+from app.service.projects import ProjectService
 
 
 def project(**changes):
@@ -121,6 +124,105 @@ def test_the_history_page_reads_a_whole_page_on_one_connection(database_dsn):
 
     assert {item["id"] for item in page["items"]} == set(created)
     assert borrowed == 1
+
+
+def test_dashboard_batches_reports_and_preserves_comparison(database_dsn, monkeypatch):
+    projects = ProjectRepository(database_dsn)
+    runs = MeasurementRepository(database_dsn)
+    settings = project(yandex_enabled=True)
+    p = projects.create(normalize_project(settings))
+    other = projects.create(normalize_project(project()))
+    empty = projects.create(normalize_project(project(connection_ids=[])))
+
+    def completed(project_id, saved_snapshot, answer):
+        run = runs.create(project_id, saved_snapshot, {})
+        assert runs.save_answer(
+            run,
+            (0, "m1"),
+            SeoAnswer(answer, "text", "not_requested", (), (), "test", None),
+        )
+        if saved_snapshot["project"]["yandex_enabled"]:
+            assert runs.save_search_result(
+                run, 0, (SearchDocument("https://example.ru"),)
+            )
+        runs.finish(run, "completed")
+        return run
+
+    previous = completed(p["id"], snapshot(settings), "Другой бренд")
+    latest = completed(p["id"], snapshot(settings), "Додопицца")
+    active = runs.create(p["id"], snapshot(settings), {})
+    ignored = runs.create(other["id"], snapshot(), {})
+    runs.cancel(ignored)
+    other_latest = completed(other["id"], snapshot(), "Додопицца")
+    expected = {id: runs.get(id) for id in (latest, active, other_latest)}
+
+    class Connections:
+        calls = 0
+
+        def all(self):
+            self.calls += 1
+            return [SimpleNamespace(id="m1", name="Текущая модель")]
+
+    connections = Connections()
+    service = ProjectService(projects, runs, connections)
+    statements = []
+    execute = database.Connection.execute
+
+    def counted(self, sql, params=()):
+        statements.append(sql)
+        return execute(self, sql, params)
+
+    monkeypatch.setattr(database.Connection, "execute", counted)
+    page = service.list_page(limit=100)
+    assert len(statements) == 5
+    assert connections.calls == 1
+    by_id = {item["id"]: item for item in page["items"]}
+    assert by_id[p["id"]]["latest_measurement"] == expected[latest]
+    assert by_id[p["id"]]["active_measurement"] == expected[active]
+    assert by_id[p["id"]]["latest_measurement"]["comparison"]["previous_id"] == previous
+    assert by_id[p["id"]]["latest_measurement"]["comparison"]["visibility_delta"] == 100
+    assert by_id[p["id"]]["connections"] == [
+        {"connection_id": "m1", "name": "Текущая модель"}
+    ]
+    assert by_id[other["id"]]["latest_measurement"] == expected[other_latest]
+    assert by_id[other["id"]]["active_measurement"] is None
+    assert by_id[empty["id"]]["latest_measurement"] is None
+    assert by_id[empty["id"]]["active_measurement"] is None
+
+    # The next page contains only the requested projects, and an empty page
+    # never queries measurements. Existing cursor ordering is unchanged.
+    first = service.list_page(limit=1)
+    second = service.list_page(cursor=first["cursor"], limit=2)
+    assert first["items"] + second["items"] == page["items"]
+    assert second["cursor"] is None
+    statements.clear()
+    assert runs.dashboard_measurements([]) == {}
+    assert statements == []
+
+
+def test_dashboard_skips_incompatible_history(database_dsn):
+    projects = ProjectRepository(database_dsn)
+    runs = MeasurementRepository(database_dsn)
+    p = projects.create(normalize_project(project()))
+    first = runs.create(p["id"], snapshot(), {})
+    runs.finish(first, "completed")
+    different = snapshot()
+    different["classifier"]["model"] = "other"
+    middle = runs.create(p["id"], different, {})
+    runs.finish(middle, "completed")
+    last = runs.create(p["id"], snapshot(), {})
+    runs.finish(last, "completed")
+    assert (
+        runs.dashboard_measurements([p["id"]])[p["id"]]["completed"]
+        == runs.get(last)
+    )
+    assert runs.get(last)["comparison"]["previous_id"] == first
+    runs.delete(first)
+    assert (
+        runs.dashboard_measurements([p["id"]])[p["id"]]["completed"]
+        == runs.get(last)
+    )
+    assert "previous_id" not in runs.get(last)["comparison"]
 
 
 def test_report_denominators_unknown_and_comparison():
