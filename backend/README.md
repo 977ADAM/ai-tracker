@@ -693,7 +693,7 @@ uv run pytest tests/test_schedule_schema.py -v
 
 `AI_TRACKER_SCHEDULER_ENABLED=0` (default) is the global switch. Only `1`
 or `true` enables the scheduler; other values fail closed. Keep it disabled
-until schedule management and budget controls are delivered. Existing projects
+until the activation checklist at the end of this document is complete. Existing projects
 without schedules are unaffected. The scheduler starts after engine ownership
 is acquired, polls every five seconds, and stops before the measurement engine
 and database pool are closed. It does not call external APIs directly.
@@ -718,13 +718,13 @@ Calendar calculation uses IANA time zones and local calendar days. The Docker
 runtime installs the OS tzdata package; local Python installations need IANA
 time zone data available to zoneinfo. Nonexistent
 wall times are skipped and ambiguous times use their first occurrence. Monthly
-days remain 1–28. Calendar validation is implemented in SCH-004; editing API follows in
-SCH-005, usage, pricing and budget controls in SCH-007–010.
+days remain 1–28. Calendar validation, editing API, usage, pricing and budget
+controls are available in SCH-004–010.
 
 ### SCH-004: правила и предварительный просмотр расписаний
 
 Доменный контракт `app/domain/schedule_settings.py` используется для подготовки
-будущего API SCH-005. Это ещё не HTTP endpoint. Пример входных настроек:
+API SCH-005. Пример входных настроек:
 
 ```json
 {
@@ -758,8 +758,7 @@ SCH-005, usage, pricing and budget controls in SCH-007–010.
 - Несуществующие локальные времена пропускаются, неоднозначное время при
   осеннем переходе используется один раз (первое наступление). Интервал
   не равен фиксированному числу 24-часовых периодов при смене часового пояса
-  относительно UTC. Включение, сохранение и показ предпросмотра через HTTP/UI
-  будут реализованы отдельно; глобальный планировщик пока оставляем выключенным.
+  относительно UTC. HTTP API и интерфейс используют эти правила (SCH-005–006).
 
 ```bash
 uv run pytest tests/test_schedule_settings.py tests/test_scheduler.py -v
@@ -814,8 +813,7 @@ POST `/preview` принимает `{schedule, count}` с теми же поля
 `measurement_id` (может быть `null`).
 
 Некорректные данные — HTTP 400, отсутствующий проект — 404, конфликт версии —
-409. Для управления через интерфейс требуется SCH-006. До реализации контроля
-бюджета сохраняйте `AI_TRACKER_SCHEDULER_ENABLED=0`.
+409. Управление через интерфейс реализовано в SCH-006.
 
 ## Учёт использования API (SCH-007)
 
@@ -876,8 +874,8 @@ FROM api_usage GROUP BY operation, outcome, usage_status;
 ```
 
 Суммы отражают только известные значения, а не гарантированную полную стоимость.
-Тарифы в USD, API и интерфейс расходов, а также блокировка бюджета — SCH-008–010.
-До реализации бюджетных ограничений сохраняйте `AI_TRACKER_SCHEDULER_ENABLED=0`.
+Тарифы в USD, API и интерфейс расходов, а также блокировка бюджета реализованы
+в SCH-008–010.
 Откат миграции запрещён, пока в журнале есть записи; сначала экспортируйте их.
 
 ### SCH-008: тарифы API (USD)
@@ -901,8 +899,8 @@ FROM api_usage GROUP BY operation, outcome, usage_status;
 тарифу (не сверка со счётом провайдера), округление до 12 знаков. Статусы:
 `calculated`, `unknown` (тариф есть, данных недостаточно), `unpriced` (нет тарифа).
 Существующие записи не пересчитываются. Расчёт не включает налоги, курсовые
-разницы и иные надбавки, не описанные тарифом. Бюджет пока не блокирует запросы;
-общий планировщик оставляем выключенным до SCH-010.
+разницы и иные надбавки, не описанные тарифом. Допуск новых замеров ограничивается
+бюджетом проекта, если он включён (SCH-010).
 
 ### Usage reports (SCH-009)
 
@@ -919,7 +917,7 @@ operation and measurement lists are capped at 100 groups (known cost descending,
 then attempts and identifiers), with `total_groups` indicating truncation;
 period totals always include all matching attempts. Unassigned connection tests
 are included in `all` but excluded from individual project totals. The Frontend
-page `/usage` defaults to the current UTC month. Budget enforcement is SCH-010.
+page `/usage` defaults to the current UTC month. Budget enforcement is implemented in SCH-010.
 
 ### Бюджеты проектов (SCH-010)
 
@@ -940,7 +938,7 @@ GET/PUT также показывает учтённую стоимость по
 не фактически удержанные средства. Уже принятые замеры, восстановление,
 генерация промптов и общие проверки подключений не блокируются; итоговый расход
 может превысить бюджет. Неизвестная стоимость не пересчитывается задним числом.
-До окончания SCH-011 держите `AI_TRACKER_SCHEDULER_ENABLED=0`.
+Перед включением планировщика выполните чек-лист alpha.3 ниже.
 
 ### Комплексная проверка Scheduler & Usage (SCH-011)
 
@@ -973,3 +971,38 @@ uv run python -m tests.scheduler_usage_benchmark > sch011-report.json
 PostgreSQL. Сценарий не проверяет аварийное отключение процесса или БД,
 реальные квоты провайдеров и точность внешнего биллинга. Конкурентные
 транзакции и API дополнительно проверяются полным `uv run pytest -v`.
+
+
+### Безопасное включение планировщика alpha.3
+
+1. Завершите или отмените активные замеры, остановите все старые экземпляры
+   Backend и сделайте проверенную резервную копию БД и каталога
+   конфигурации/секретов. Не удаляйте volumes. Обновите код и зависимости;
+   убедитесь, что Alembic head — `0008_project_budgets`.
+2. Запустите обновлённое приложение с `AI_TRACKER_SCHEDULER_ENABLED=0`.
+   Проверьте `/api/version`, полный Pytest на тестовой БД, Frontend и Docker.
+3. В «Настройках API» → «Тарифы» задайте актуальные цены всех используемых
+   моделей, служебной LLM и поиска. Пустая цена поиска не означает бесплатность;
+   нулевую цену задавайте явно только при известном отсутствии платы.
+   Проверьте журнал расходов на ранее выполненных разрешённых вызовах.
+4. Настройте бюджет и резерв каждого проекта, который будет запускаться
+   автоматически. Бюджет не включается сам; неизвестные расходы текущего
+   месяца при включённом бюджете блокируют допуск и не пересчитываются задним
+   числом. Не обходите блокировку без осознанного решения о расходах.
+5. Проверьте сохранённые включённые расписания всех проектов и их часовые пояса.
+   Для первого запуска оставьте включённым только одно расписание, выберите
+   будущее время и проверьте предпросмотр. Смена настроек не отменяет очередь.
+6. Для Docker задайте в корневом `.env` `AI_TRACKER_SCHEDULER_ENABLED=1` и из
+   корня выполните `docker compose up -d --force-recreate backend`. Для локального
+   Backend передайте переменную окружения процессу запуска и перезапустите его.
+   Смена переменной не действует на уже работающий процесс.
+7. Проверьте журнал расписания, очередь, результат замера и раздел «Расходы».
+   После проверки постепенно включайте расписания остальных проектов.
+
+Для остановки новых автоматических запусков установите `0` и перезапустите
+Backend (в Docker также пересоздайте контейнер). Уже созданные задачи не
+отменяются этим выключателем. Пропущенные до старта события не догоняются;
+ранее поставленные в очередь замеры восстанавливаются независимо. Включение
+может привести к реальным платным вызовам. Бюджеты ограничивают допуск, но не
+гарантируют максимум внешних списаний. Используйте один экземпляр Backend
+в защищённом окружении; встроенной аутентификации ещё нет.
