@@ -5,6 +5,7 @@
   import { analyticsKpis, analyticsWarning } from '$lib/analytics-format';
   import type { AnalyticsOverview } from '$lib/analytics-types';
   import type { Project } from '$lib/project-types';
+  import AnalyticsTimeline from './AnalyticsTimeline.svelte';
 
   let { project }: { project: Pick<Project, 'id' | 'name' | 'brand'> } = $props();
   let report = $state<AnalyticsOverview | null>(null);
@@ -138,6 +139,7 @@
           «—» означает отсутствие данных, а не ноль. Расходы — расчётная стоимость в USD, не счёт
           провайдера. Доля присутствия относится только к отслеживаемым брендам.
         </p>
+        <AnalyticsTimeline overview={report} />
       {/if}
     {/if}
   </section>

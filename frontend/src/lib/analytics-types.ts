@@ -84,3 +84,40 @@ export type AnalyticsSeriesItem = {
 };
 
 export type AnalyticsSeries = { project_id: string; items: AnalyticsSeriesItem[] };
+
+export type AnalyticsModel = Omit<AnalyticsMetrics, 'share_of_voice' | 'share_of_voice_denominator'> & {
+  model_key: string;
+  connection_id: string;
+  name: string;
+  kind: string;
+  model: string;
+  answer_mode: string;
+};
+
+export type AnalyticsCompetitor = {
+  brand: string;
+  site_url: string;
+  successful_answers: number;
+  brand_mentions: number;
+  visibility: number | null;
+  share_of_voice: number | null;
+  competitive_gap_pp: number | null;
+};
+
+export type AnalyticsPoint = {
+  measurement_id: string;
+  created_at: string;
+  status: 'completed' | 'failed' | 'cancelled' | 'interrupted';
+  complete: boolean;
+  metrics: AnalyticsMetrics;
+  models: AnalyticsModel[];
+  competitors: AnalyticsCompetitor[];
+  cost: AnalyticsCost | null;
+  previous_id: string | null;
+  visibility_delta_pp: number | null;
+  citation_delta_pp: number | null;
+  positive_sentiment_delta_pp: number | null;
+  comparison_reason: string | null;
+};
+
+export type AnalyticsTimeline = AnalyticsMetadata & { timeline: AnalyticsPoint[] };

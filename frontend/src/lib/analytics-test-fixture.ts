@@ -1,4 +1,4 @@
-import type { AnalyticsOverview } from './analytics-types';
+import type { AnalyticsOverview, AnalyticsTimeline } from './analytics-types';
 
 export function overviewFixture(): AnalyticsOverview {
   const share = { successes: 0, denominator: 0, share: null };
@@ -45,5 +45,27 @@ export function overviewFixture(): AnalyticsOverview {
       missing_measurements: 0,
       missing_success_records: 0,
     },
+  };
+}
+
+export function timelineFixture(overview = overviewFixture()): AnalyticsTimeline {
+  const { metrics, cost, ...metadata } = overview;
+  return {
+    ...metadata,
+    timeline: Array.from({ length: metadata.measurements.included }, (_, index) => ({
+      measurement_id: `m${index + 1}`,
+      created_at: new Date(Date.UTC(2026, 10, index + 1, 12)).toISOString(),
+      status: 'completed',
+      complete: true,
+      metrics: { ...metrics },
+      models: [],
+      competitors: [],
+      cost,
+      previous_id: index ? `m${index}` : null,
+      visibility_delta_pp: index ? 0 : null,
+      citation_delta_pp: null,
+      positive_sentiment_delta_pp: null,
+      comparison_reason: index ? null : 'first_measurement_in_period',
+    })),
   };
 }
