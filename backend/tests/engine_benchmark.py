@@ -131,7 +131,7 @@ class ObservedService(MeasurementService):
 
 
 def make_service(repo, projects, fixture, *, parallel, active, global_models, per_connection,
-                 sentiment, search):
+                 sentiment, search, usage=None):
     connections = SimpleNamespace(
         require=lambda id: SimpleNamespace(id=id, name=id, kind="openai", endpoint=ENDPOINT,
                                           model=id, answer_mode="text", thinking_disabled=False),
@@ -141,7 +141,7 @@ def make_service(repo, projects, fixture, *, parallel, active, global_models, pe
     search_settings = SimpleNamespace(public=lambda: {}, gateway_snapshot=lambda: fixture,
                                       enabled=lambda: True)
     return ObservedService(repo, projects, connections, seo, search_settings, fixture.provider,
-                           parallel_models=parallel, max_active=active,
+                           parallel_models=parallel, max_active=active, usage=usage,
                            limits=MeasurementLimits(models=global_models, per_connection=per_connection,
                                                     sentiment=sentiment, search=search))
 
@@ -253,7 +253,7 @@ async def batch(dsn, repo, projects, args, *, sequential):
                        "stored_results": True, "observed_limits": True}}
 
 
-async def restart_case(dsn, repo, projects):
+async def restart_case(dsn, repo, projects, *, fixture_factory=Synthetic, usage=None):
     """Graceful restart during a real synthetic thread; one queued job cancelled."""
     saved = snapshot("restart", 3, 1)
     project = await run_db(projects.create, saved["project"])
@@ -270,9 +270,9 @@ async def restart_case(dsn, repo, projects):
     cp = await run_db(projects.create, cancelled["project"])
     cid = await run_db(repo.create, cp["id"], cancelled,
                        {"model_calls": 1, "sentiment_calls": 1, "search_calls": 1}, "queued")
-    fixture = Synthetic(0.005, gate_prompt="restart-q1")
+    fixture = fixture_factory(0.005, gate_prompt="restart-q1")
     caps = dict(parallel=1, active=1, global_models=1, per_connection=1, sentiment=1, search=1)
-    first = make_service(repo, projects, fixture, **caps)
+    first = make_service(repo, projects, fixture, **caps, usage=usage)
     closing = None
     try:
         await first.startup()
@@ -289,7 +289,7 @@ async def restart_case(dsn, repo, projects):
         else:
             await closing
     require(await run_db(states, dsn, [id, cid]) == {id: "running", cid: "cancelled"}, "Unexpected restart states")
-    second = make_service(repo, projects, fixture, **caps)
+    second = make_service(repo, projects, fixture, **caps, usage=usage)
     try:
         await second.startup()
         result = await wait_terminal(dsn, [id, cid], 30)
