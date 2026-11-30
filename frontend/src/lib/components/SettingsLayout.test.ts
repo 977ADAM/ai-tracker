@@ -125,11 +125,11 @@ describe('settings dialog navigation', () => {
   it('shows the application version beside the title', () => {
     render(Layout, {
       props: {
-        data: { ...data, version: '0.2.0-alpha.1' },
+        data: { ...data, version: '0.2.0-alpha.2' },
         children: createRawSnippet(() => ({ render: () => '<main>Page</main>' })),
       },
     });
-    expect(screen.getByText('0.2.0-alpha.1')).toBeTruthy();
+    expect(screen.getByText('0.2.0-alpha.2')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'ИИ-трекинг' })).toBeTruthy();
   });
 });
