@@ -46,16 +46,18 @@ diagnostics.configure_from_env()
 async def lifespan(application: FastAPI):
     settings: Settings = application.state.settings
     container = application.state.container
-    log.info("ИИ-трекинг API запущен: настройки подключений в %s", settings.config_dir)
-    yield
-    await container.measurements.close()
-    await container.search.close()
-    if container.search_client is not None:
-        await container.search_client.aclose()
-    # The background workers are stopped first, so no task can still hold a
-    # connection while the pools of this process are closed.
-    database.close_pools()
-    log.info("ИИ-трекинг API остановлен")
+    try:
+        await container.measurements.startup()
+        log.info("ИИ-трекинг API запущен: настройки подключений в %s", settings.config_dir)
+        yield
+    finally:
+        await container.measurements.close()
+        await container.search.close()
+        if container.search_client is not None:
+            await container.search_client.aclose()
+        # Workers drain database operations before the pool is closed.
+        database.close_pools()
+        log.info("ИИ-трекинг API остановлен")
 
 
 settings = Settings.from_env()

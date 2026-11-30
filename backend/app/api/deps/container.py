@@ -117,7 +117,6 @@ def build_container(
 
     project_repository = ProjectRepository(settings.database_url)
     measurement_repository = MeasurementRepository(settings.database_url)
-    measurement_repository.recover_unfinished()
     measurements = MeasurementService(
         measurement_repository, project_repository, connections, seo_settings_service,
         search_settings,

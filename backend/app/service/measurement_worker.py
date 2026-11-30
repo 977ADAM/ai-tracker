@@ -8,6 +8,7 @@ from time import perf_counter
 from app.core import diagnostics
 from app.core.errors import AppError, ProviderError, RunNotFound
 from app.core.retry_policy import POLL_RETRIES, can_retry_poll, poll_backoff
+from app.domain.measurement_recovery import RecoveryPlan
 from app.domain.sentiment import SYSTEM, sentiment_input
 from app.service.async_database import run_db
 from app.service.measurement_limits import MeasurementLimits
@@ -91,8 +92,22 @@ class MeasurementWorker:
         self.repository = repository
         self.parallel_models = parallel_models
         self.limits = limits if limits is not None else MeasurementLimits()
+        self._deferred_tasks: set[asyncio.Task] = set()
 
-    async def run(self, id, cancel_event, providers, classifier, gateway=None):
+    def _track_deferred(self, task):
+        self._deferred_tasks.add(task)
+        task.add_done_callback(self._deferred_tasks.discard)
+        task.add_done_callback(consume_result)
+
+    async def drain(self):
+        # Do not release engine ownership while our own synchronous calls run.
+        if self._deferred_tasks:
+            await asyncio.gather(*(asyncio.shield(t) for t in self._deferred_tasks),
+                                 return_exceptions=True)
+
+    async def run(self, id, cancel_event, providers, classifier, gateway=None, *,
+                  recovery: RecoveryPlan | None = None,
+                  pause_event: asyncio.Event | None = None):
         started = perf_counter()
         deferred_close = set()
         stopped = asyncio.Event()
@@ -102,6 +117,9 @@ class MeasurementWorker:
         def should_stop():
             return cancel_event.is_set() or stopped.is_set()
 
+        def pausing():
+            return pause_event is not None and pause_event.is_set()
+
         async def model(i, q, connection_id, provider, p):
             nonlocal interrupted
             # A slot covers the answer and its sentiment; at most one call per
@@ -110,6 +128,10 @@ class MeasurementWorker:
                 if should_stop():
                     return
                 key = (i, connection_id)
+                if recovery is not None and key not in recovery.pending_models:
+                    if key in recovery.pending_sentiments:
+                        await classify(key, p, recovery.pending_sentiments[key])
+                    return
                 if connection_id in deferred_close:
                     # The earlier timed-out client is quarantined for this run.
                     # No new external call or sent marker for this row.
@@ -150,11 +172,12 @@ class MeasurementWorker:
                         deferred_close.add(connection_id)
                         call.defer_close()
                         lease.hold_until(task)
-                        task.add_done_callback(consume_result)
-                        await run_db(
-                            self.repository.save_answer, id, key, None,
-                            "Вызов модели прерван",
-                        )
+                        self._track_deferred(task)
+                        if not pausing():
+                            await run_db(
+                                self.repository.save_answer, id, key, None,
+                                "Вызов модели прерван",
+                            )
                         raise
                     if not done:
                         # A real thread can still be active. Quarantine only its
@@ -162,7 +185,7 @@ class MeasurementWorker:
                         deferred_close.add(connection_id)
                         call.defer_close()
                         lease.hold_until(task)
-                        task.add_done_callback(consume_result)
+                        self._track_deferred(task)
                         if not await run_db(
                             self.repository.save_answer, id, key, None,
                             external_error(TimeoutError(), "model", "Не удалось получить ответ модели"),
@@ -184,36 +207,41 @@ class MeasurementWorker:
                     return
                 if should_stop():
                     return
-                cost = self.limits.rates.estimate(
-                    SYSTEM, sentiment_input(p["brand"], answer.text,
-                                            p.get("brand_aliases", []),
-                                            p.get("brand_description", "")),
+                await classify(key, p, answer.text)
+
+        async def classify(key, p, text):
+            if should_stop():
+                return
+            cost = self.limits.rates.estimate(
+                SYSTEM, sentiment_input(p["brand"], text,
+                                        p.get("brand_aliases", []),
+                                        p.get("brand_description", "")),
+            )
+            if not self.limits.fits("sentiment", None, cost):
+                await run_db(
+                    self.repository.save_sentiment, id, key, None,
+                    "Оценка токенов тональности превышает локальный лимит TPM",
                 )
-                if not self.limits.fits("sentiment", None, cost):
-                    await run_db(
-                        self.repository.save_sentiment, id, key, None,
-                        "Оценка токенов тональности превышает локальный лимит TPM",
-                    )
+                return
+            async with self.limits.reserve("sentiment", should_stop, token_cost=cost) as lease:
+                if lease is None or should_stop():
                     return
-                async with self.limits.reserve("sentiment", should_stop, token_cost=cost) as lease:
-                    if lease is None or should_stop():
+                if await run_db(self.repository.mark_sent, id, "sentiment", key):
+                    if should_stop():
                         return
-                    if await run_db(self.repository.mark_sent, id, "sentiment", key):
-                        if should_stop():
-                            return
-                        lease.dispatch()
-                        try:
-                            sentiment = await asyncio.wait_for(
-                                classifier.classify(p["brand"], answer.text), self.sentiment_timeout
-                            )
-                        except Exception as exc:  # noqa: BLE001 - isolate external failure
-                            self.limits.note_failure("sentiment", exc)
-                            await run_db(
-                                self.repository.save_sentiment, id, key, None,
-                                external_error(exc, "sentiment", "Не удалось определить тональность"),
-                            )
-                        else:
-                            await run_db(self.repository.save_sentiment, id, key, sentiment)
+                    lease.dispatch()
+                    try:
+                        sentiment = await asyncio.wait_for(
+                            classifier.classify(p["brand"], text), self.sentiment_timeout
+                        )
+                    except Exception as exc:  # noqa: BLE001 - isolate external failure
+                        self.limits.note_failure("sentiment", exc)
+                        await run_db(
+                            self.repository.save_sentiment, id, key, None,
+                            external_error(exc, "sentiment", "Не удалось определить тональность"),
+                        )
+                    else:
+                        await run_db(self.repository.save_sentiment, id, key, sentiment)
 
         async def run_model(*args):
             nonlocal interrupted
@@ -230,7 +258,7 @@ class MeasurementWorker:
         try:
             if should_stop():
                 return
-            p = (await run_db(self.repository.get, id))["snapshot"]["project"]
+            p = (recovery.snapshot if recovery else (await run_db(self.repository.get, id))["snapshot"])["project"]
             for i, q in enumerate(p["queries"]):
                 if should_stop():
                     return
@@ -246,20 +274,23 @@ class MeasurementWorker:
                 except* RunNotFound:
                     stopped.set()
                 if interrupted:
-                    await run_db(self.repository.finish, id, "interrupted")
+                    if not pausing():
+                        await run_db(self.repository.finish, id, "interrupted")
                     return
                 if should_stop():
                     return
-                if gateway is not None:
+                if gateway is not None and (recovery is None or i in recovery.pending_search):
                     async with self.limits.reserve("search", should_stop) as lease:
                         if lease is None or should_stop():
                             return
-                        if cancel_event.is_set() or not await run_db(
-                            self.repository.mark_sent, id, "search", i
-                        ):
-                            return
-                        if cancel_event.is_set():
-                            return
+                        operation = recovery.pending_search[i] if recovery is not None else None
+                        if operation is None:
+                            if cancel_event.is_set() or not await run_db(
+                                self.repository.mark_sent, id, "search", i
+                            ):
+                                return
+                            if cancel_event.is_set():
+                                return
                         deadline = asyncio.get_running_loop().time() + self.search_timeout
 
                         async def search_call(method, *args):
@@ -274,18 +305,19 @@ class MeasurementWorker:
                                 external_error(exc, "search", "Не удалось получить результаты Яндекса"),
                             )
 
-                        try:
-                            operation = await search_call(
-                                gateway.submit, q["text"], p.get("yandex_region", 213)
-                            )
-                        except Exception as exc:  # noqa: BLE001 - external boundary
-                            self.limits.note_failure("search", exc)
-                            await search_failed(exc)
-                            continue
-                        if not await run_db(
-                            self.repository.save_search_operation, id, i, operation
-                        ):
-                            return
+                        if operation is None:
+                            try:
+                                operation = await search_call(
+                                    gateway.submit, q["text"], p.get("yandex_region", 213)
+                                )
+                            except Exception as exc:  # noqa: BLE001 - external boundary
+                                self.limits.note_failure("search", exc)
+                                await search_failed(exc)
+                                continue
+                            if not await run_db(
+                                self.repository.save_search_operation, id, i, operation
+                            ):
+                                return
                         async def wait_poll(delay):
                             if cancel_event.is_set():
                                 return
@@ -347,6 +379,8 @@ class MeasurementWorker:
         except RunNotFound:
             return
         except asyncio.CancelledError:
+            if pausing():
+                return
             try:
                 await run_db(self.repository.finish, id, "interrupted")
             except RunNotFound:
@@ -356,7 +390,7 @@ class MeasurementWorker:
             await run_db(self.repository.finish, id, "failed")
         finally:
             for connection_id, provider in providers.items():
-                if connection_id not in deferred_close:
+                if provider is not None and connection_id not in deferred_close:
                     close_provider(provider)
             log.info(
                 "measurement_worker measurement_id=%s request_id=%s duration_ms=%.3f",

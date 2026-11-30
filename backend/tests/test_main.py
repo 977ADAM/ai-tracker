@@ -16,6 +16,10 @@ def test_the_lifespan_closes_every_background_worker():
     class Closer:
         def __init__(self) -> None:
             self.closed = 0
+            self.started = 0
+
+        async def startup(self) -> None:
+            self.started += 1
 
         async def close(self) -> None:
             self.closed += 1
@@ -32,6 +36,7 @@ def test_the_lifespan_closes_every_background_worker():
 
     async def run() -> None:
         async with lifespan(application):
+            assert measurements.started == 1
             assert measurements.closed == 0
 
     asyncio.run(run())

@@ -16,6 +16,7 @@ from app.db.project_storage import (
     encode,
     stamp,
 )
+from app.domain.measurement_recovery import RecoveryPlan
 from app.domain.project_types import (
     Aggregates,
     Estimate,
@@ -257,15 +258,68 @@ class MeasurementRepository(ProjectStorage):
         self.finish(id, "cancelled")
         return self.get(id)
 
-    def recover_unfinished(self) -> None:
+    def acquire_engine_lock(self) -> database.Connection:
+        """One engine per database schema; use a dedicated, unpooled session."""
+        db = database.connect(self.dsn, autocommit=True)
+        try:
+            row = db.execute(
+                "SELECT pg_try_advisory_lock(730281, hashtext(current_schema()::text)) AS acquired"
+            ).fetchone()
+            if row is None or not row["acquired"]:
+                raise RunConflict("Другой процесс движка замеров уже запущен")
+        except BaseException:
+            db.close()
+            raise
+        return db
+
+    def recovery_ids(self) -> list[str]:
+        with self.connection() as db:
+            return [row["id"] for row in db.execute(
+                "SELECT id FROM project_measurements WHERE status='running' ORDER BY created_at,id"
+            ).fetchall()]
+
+    def prepare_recovery(self, id: str) -> RecoveryPlan | None:
+        """Never reset sent work to pending: its external outcome is unknown."""
+        message = "Результат отправленного запроса неизвестен после перезапуска"
         with self.connection(True) as db:
-            for row in db.execute(
-                "SELECT id FROM project_measurements WHERE status='running'"
-            ).fetchall():
-                self._stop_rows(db, row["id"], "interrupted")
+            row = self.require(db, id)
+            if row["status"] != "running":
+                return None
             db.execute(
-                "UPDATE project_measurements SET status='interrupted',finished_at=? WHERE status='running'",
-                (stamp(),),
+                "UPDATE project_model_rows SET status='error', error=? "
+                "WHERE measurement_id=? AND status='sent'", (message, id),
+            )
+            db.execute(
+                "UPDATE project_model_rows SET sentiment_status='unknown', sentiment_error=? "
+                "WHERE measurement_id=? AND sentiment_status='sent'", (message, id),
+            )
+            db.execute(
+                "UPDATE project_search_rows SET status='error', error=? "
+                "WHERE measurement_id=? AND (status='sent' OR "
+                "(status='waiting' AND (operation_id IS NULL OR operation_id='')))",
+                (message, id),
+            )
+            models = db.execute(
+                "SELECT query_index,connection_id,status,sentiment_status,evidence_json "
+                "FROM project_model_rows WHERE measurement_id=? AND "
+                "(status='pending' OR (status='success' AND sentiment_status='pending'))",
+                (id,),
+            ).fetchall()
+            searches = db.execute(
+                "SELECT query_index,status,operation_id FROM project_search_rows "
+                "WHERE measurement_id=? AND status IN ('pending','waiting')", (id,),
+            ).fetchall()
+            return RecoveryPlan(
+                snapshot=cast(MeasurementSnapshot, json.loads(row["snapshot_json"])),
+                pending_models=frozenset((r["query_index"], r["connection_id"])
+                                         for r in models if r["status"] == "pending"),
+                pending_sentiments={
+                    (r["query_index"], r["connection_id"]):
+                    answer_from_dict(json.loads(r["evidence_json"])).text
+                    for r in models if r["status"] == "success"
+                },
+                pending_search={r["query_index"]: r["operation_id"] if r["status"] == "waiting" else None
+                                for r in searches},
             )
 
     @staticmethod

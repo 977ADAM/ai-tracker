@@ -212,12 +212,9 @@ def test_shutdown_closes_worker_even_before_it_starts():
     async def scenario():
         repository, provider = Repository(), Provider()
         service = MeasurementService(repository, None, None, None, None, None)
-        event = service.events["m"] = asyncio.Event()
-        service.tasks["m"] = asyncio.create_task(
-            MeasurementWorker(repository).run("m", event, {"p": provider}, None)
-        )
+        service._schedule("m", {"p": provider}, None, None)
         await service.close()
-        assert repository.calls == ["interrupted"]
+        assert repository.calls == []
         assert provider.answered == 0 and provider.closed
 
     asyncio.run(scenario())
