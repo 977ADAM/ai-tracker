@@ -26,6 +26,7 @@ export const sentimentLabels: Record<string, string> = {
   unknown: 'Не определена',
 };
 export const measurementLabels: Record<string, string> = {
+  queued: 'В очереди',
   running: 'Выполняется',
   completed: 'Завершён',
   failed: 'Ошибка',
@@ -45,3 +46,6 @@ export function sameProgress(a: Progress, b: Progress): boolean {
     a.search_total === b.search_total
   );
 }
+
+export const isActiveMeasurement = (status: string) =>
+  status === 'queued' || status === 'running';

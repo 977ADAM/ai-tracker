@@ -4,7 +4,7 @@
   import { onMount, untrack } from 'svelte';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import ProjectCard from '$lib/components/ProjectCard.svelte';
-  import { projectRequest } from '$lib/project-client';
+  import { projectRequest, isActiveMeasurement } from '$lib/project-client';
   import type { ProjectSummary, Page, MeasurementProgress } from '$lib/project-types';
   let { data }: { data: { projects: Page<ProjectSummary>; projectsError: string } } = $props();
   let projects = $state<ProjectSummary[]>(untrack(() => data.projects.items));
@@ -63,7 +63,7 @@
           updates.set(result.value.id, result.value);
         }
       }
-      if ([...updates.values()].some((m) => m.status !== 'running')) {
+      if ([...updates.values()].some((m) => !isActiveMeasurement(m.status))) {
         // Refresh cards only on a terminal transition, including their latest report.
         await refresh(ticket);
         return;
@@ -72,7 +72,7 @@
         const active = p.active_measurement;
         const update = active && updates.get(active.id);
         return active && update
-          ? { ...p, active_measurement: { ...active, progress: update.progress } }
+          ? { ...p, active_measurement: { ...active, status: update.status, progress: update.progress } }
           : p;
       });
       pollingError = '';
@@ -88,8 +88,11 @@
     busy = p.id;
     error = '';
     try {
-      await projectRequest(`/api/projects/${p.id}/measurements`, 'POST');
-      notify('Замер запущен');
+      const r = await projectRequest<{ status: string }>(
+        `/api/projects/${p.id}/measurements`,
+        'POST',
+      );
+      notify(r.status === 'queued' ? 'Замер добавлен в очередь' : 'Замер запущен');
       await refresh();
     } catch (e) {
       error = e instanceof Error ? e.message : 'Ошибка запуска';

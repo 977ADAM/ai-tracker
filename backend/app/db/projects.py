@@ -117,7 +117,7 @@ class ProjectRepository(ProjectStorage):
             ).fetchone():
                 raise RunNotFound("Проект не найден")
             if db.execute(
-                "SELECT 1 FROM project_measurements WHERE project_id=? AND status='running'",
+                "SELECT 1 FROM project_measurements WHERE project_id=? AND status IN ('queued','running')",
                 (id,),
             ).fetchone():
                 raise RunConflict("Сначала завершите или отмените замер")

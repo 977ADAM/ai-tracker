@@ -114,7 +114,8 @@ def test_startup_uses_saved_snapshot_and_rejects_changed_provider(changed):
         plan = recovery_plan(models=[(2, "p")])
         lock = SimpleNamespace(close=lambda: repo.record("unlock"))
         repo.acquire_engine_lock = lambda: (repo.record("lock"), lock)[1]
-        repo.recovery_ids = lambda: (repo.record("ids"), ["m"])[1]
+        repo.requeue_running = lambda: None
+        repo.recovery_ids = lambda: (repo.record("ids"), [] if any(e[0] == "finish" for e in repo.events) else ["m"])[1]
         repo.prepare_recovery = lambda id: (repo.record("prepare", id), plan)[1]
         current = SimpleNamespace(**plan.snapshot["connections"][0])
         if changed:

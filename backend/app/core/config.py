@@ -136,6 +136,7 @@ class Settings:
     seo_llm_endpoint: str | None = None
     seo_llm_model: str | None = None
     seo_llm_api_key: str | None = None
+    measurement_max_active: int = 3
     measurement_parallel_models: int = 3
     measurement_global_models: int = 5
     measurement_per_connection: int = 2
@@ -158,6 +159,9 @@ class Settings:
             seo_llm_endpoint=first_value(source, SEO_LLM_ENDPOINT_VARIABLES),
             seo_llm_model=first_value(source, SEO_LLM_MODEL_VARIABLES),
             seo_llm_api_key=first_value(source, SEO_LLM_API_KEY_VARIABLES),
+            measurement_max_active=parse_measurement_limit(
+                source.get("AI_TRACKER_MEASUREMENT_MAX_ACTIVE"), 3
+            ),
             measurement_parallel_models=parse_parallel_models(
                 source.get("AI_TRACKER_MEASUREMENT_PARALLEL_MODELS")
             ),

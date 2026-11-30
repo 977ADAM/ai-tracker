@@ -61,7 +61,7 @@ class ProjectService:
                 {
                     **p,
                     "latest_measurement": reports.get("completed"),
-                    "active_measurement": reports.get("running"),
+                    "active_measurement": reports.get("running") or reports.get("queued"),
                     "connections": [
                         {"connection_id": id, "name": names.get(id, "Удалённая модель")}
                         for id in p["connection_ids"]

@@ -185,8 +185,11 @@
     busy = true;
     try {
       await save();
-      await projectRequest(`/api/projects/${id}/measurements`, 'POST');
-      notify('Замер запущен');
+      const result = await projectRequest<{ status: string }>(
+        `/api/projects/${id}/measurements`,
+        'POST',
+      );
+      notify(result.status === 'queued' ? 'Замер добавлен в очередь' : 'Замер запущен');
       await goto(resolve('/projects/[id]', { id }));
     } catch (e) {
       error = e instanceof Error ? e.message : 'Не удалось запустить замер';

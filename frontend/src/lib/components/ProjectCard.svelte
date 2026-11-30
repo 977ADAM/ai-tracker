@@ -211,7 +211,11 @@
         >
       </div>
       <h3 class="text-base font-semibold text-slate-700">
-        {project.active_measurement ? 'Первый замер выполняется' : 'Запустите первый замер'}
+        {project.active_measurement?.status === 'queued'
+          ? 'Первый замер в очереди'
+          : project.active_measurement
+            ? 'Первый замер выполняется'
+            : 'Запустите первый замер'}
       </h3>
       <p class="mt-2 max-w-[250px] text-sm leading-5 text-slate-500">
         {project.active_measurement
@@ -253,8 +257,9 @@
           class="rounded-lg bg-accent-soft px-2 py-1 font-medium text-accent"
           role="status"
         >
-          Замер выполняется · {project.active_measurement.progress.model_done} из {project
-            .active_measurement.progress.model_total}
+          {project.active_measurement.status === 'queued' ? 'Замер в очереди' : 'Замер выполняется'}
+          · {project.active_measurement.progress.model_done} из {project.active_measurement.progress
+            .model_total}
         </p>{/if}
     </footer>
   {/if}

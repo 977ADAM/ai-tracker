@@ -8,7 +8,9 @@
   import type {
     Project, Measurement, MeasurementProgress, ModelRow, SearchRow, Page,
   } from '$lib/project-types';
-  import { projectRequest, measurementLabels, percent, sameProgress } from '$lib/project-client';
+  import {
+    projectRequest, measurementLabels, percent, sameProgress, isActiveMeasurement,
+  } from '$lib/project-client';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import MeasurementReport from '$lib/components/MeasurementReport.svelte';
   let { data }: { data: { project: Project; history: Page<Measurement> } } = $props();
@@ -17,7 +19,8 @@
   let historyCursor = $state<string | null>(untrack(() => data.history.cursor));
   let selected = $state<Measurement | null>(
     untrack(
-      () => data.history.items.find((r) => r.status === 'running') ?? data.history.items[0] ?? null,
+      () =>
+        data.history.items.find((r) => isActiveMeasurement(r.status)) ?? data.history.items[0] ?? null,
     ),
   );
   let modelRows = $state<ModelRow[]>([]),
@@ -34,7 +37,7 @@
   let mutation = 0;
   let epoch = 0,
     disposed = false;
-  let active = $derived(history.find((r) => r.status === 'running'));
+  let active = $derived(history.find((r) => isActiveMeasurement(r.status)));
   let ready = $derived(project.queries.length > 0 && project.connection_ids.length > 0);
   const rowKey = (r: ModelRow) => `${r.query_index}:${r.connection_id}`;
   async function rows(m: Measurement, more: 'model' | 'search' | null = null) {
@@ -95,11 +98,11 @@
     busy = true;
     error = '';
     try {
-      const r = await projectRequest<{ id: string }>(
+      const r = await projectRequest<{ id: string; status: string }>(
         `/api/projects/${project.id}/measurements`,
         'POST',
       );
-      notify('Замер запущен');
+      notify(r.status === 'queued' ? 'Замер добавлен в очередь' : 'Замер запущен');
       await refreshHistory();
       const m = await projectRequest<Measurement>(`/api/measurements/${r.id}`);
       await choose(m);
@@ -204,7 +207,7 @@
       history = data.history.items;
       historyCursor = data.history.cursor;
       selected =
-        data.history.items.find((r) => r.status === 'running') ?? data.history.items[0] ?? null;
+        data.history.items.find((r) => isActiveMeasurement(r.status)) ?? data.history.items[0] ?? null;
       modelRows = [];
       searchRows = [];
       if (selected) void rows(selected);
@@ -236,7 +239,7 @@
           selected = m;
           await rows(m);
         }
-        if (current() && m.status !== 'running') await refreshHistory();
+        if (current() && !isActiveMeasurement(m.status)) await refreshHistory();
       } catch (e) {
         if (current()) error = e instanceof Error ? e.message : 'Ошибка обновления';
       } finally {
@@ -303,7 +306,9 @@
       class="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-accent-soft p-4"
     >
       <div role="status">
-        <strong class="text-sm">Замер выполняется</strong>
+        <strong class="text-sm">
+          {active.status === 'queued' ? 'Замер в очереди' : 'Замер выполняется'}
+        </strong>
         <p class="mt-1 text-xs">
           Ответы: {active.progress.model_done}/{active.progress.model_total} · Тональность: {active
             .progress.sentiment_done}/{active.progress.sentiment_total} · Яндекс: {active.progress
@@ -333,7 +338,7 @@
                   m.aggregates.visibility,
                 )}</span
               ></button
-            >{#if m.status !== 'running'}<button
+            >{#if !isActiveMeasurement(m.status)}<button
                 aria-label="Удалить замер"
                 class="mt-2 text-xs text-red-500"
                 onclick={() => (deleteRun = m.id)}>Удалить</button

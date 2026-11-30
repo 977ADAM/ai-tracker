@@ -55,7 +55,7 @@ def collect_plans(db: database.Connection) -> dict:
         plans["dashboard_selection"] = _explain(
             db,
             """SELECT DISTINCT ON (project_id,status) * FROM project_measurements
-               WHERE project_id=ANY(?) AND status IN ('completed','running')
+               WHERE project_id=ANY(?) AND status IN ('completed','running','queued')
                ORDER BY project_id,status,created_at DESC,id DESC""",
             ([row["id"] for row in projects[:20]],),
         )

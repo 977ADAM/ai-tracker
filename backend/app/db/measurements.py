@@ -58,7 +58,10 @@ class MeasurementRepository(ProjectStorage):
     def active(cls, db: database.Connection, id: str) -> bool:
         return cls.require(db, id)["status"] == "running"
 
-    def create(self, project_id: str, snapshot: MeasurementSnapshot, estimate: Estimate) -> str:
+    def create(self, project_id: str, snapshot: MeasurementSnapshot, estimate: Estimate,
+               status: str = "running") -> str:
+        if status not in ("running", "queued"):
+            raise ValidationError("Неизвестное начальное состояние замера")
         id = str(uuid4())
         try:
             with self.connection(True) as db:
@@ -67,7 +70,7 @@ class MeasurementRepository(ProjectStorage):
                 ).fetchone():
                     raise RunNotFound("Проект не найден")
                 if db.execute(
-                    "SELECT 1 FROM project_measurements WHERE project_id=? AND status='running'",
+                    "SELECT 1 FROM project_measurements WHERE project_id=? AND status IN ('queued','running')",
                     (project_id,),
                 ).fetchone():
                     raise RunConflict("Замер проекта уже выполняется")
@@ -79,7 +82,7 @@ class MeasurementRepository(ProjectStorage):
                         encode(snapshot),
                         comparison_key(snapshot),
                         encode(estimate),
-                        "running",
+                        status,
                         stamp(),
                         None,
                     ),
@@ -238,7 +241,8 @@ class MeasurementRepository(ProjectStorage):
         if status not in ("completed", "failed", "cancelled", "interrupted"):
             raise ValidationError("Неизвестное состояние замера")
         with self.connection(True) as db:
-            if self.active(db, id):
+            current = self.require(db, id)["status"]
+            if current == "running" or (current == "queued" and status != "completed"):
                 self._stop_rows(
                     db,
                     id,
@@ -272,19 +276,27 @@ class MeasurementRepository(ProjectStorage):
             raise
         return db
 
+    def requeue_running(self) -> None:
+        """Called only under exclusive engine ownership, without changing row states."""
+        with self.connection(True) as db:
+            db.execute("UPDATE project_measurements SET status='queued' WHERE status='running'")
+
     def recovery_ids(self) -> list[str]:
         with self.connection() as db:
             return [row["id"] for row in db.execute(
-                "SELECT id FROM project_measurements WHERE status='running' ORDER BY created_at,id"
+                "SELECT id FROM project_measurements WHERE status IN ('queued','running') "
+                "ORDER BY CASE WHEN status='running' THEN 0 ELSE 1 END,created_at,id"
             ).fetchall()]
 
     def prepare_recovery(self, id: str) -> RecoveryPlan | None:
-        """Never reset sent work to pending: its external outcome is unknown."""
+        """Claim queued work and recover; never reset sent work to pending."""
         message = "Результат отправленного запроса неизвестен после перезапуска"
         with self.connection(True) as db:
             row = self.require(db, id)
-            if row["status"] != "running":
+            if row["status"] not in ("running", "queued"):
                 return None
+            if row["status"] == "queued":
+                db.execute("UPDATE project_measurements SET status='running' WHERE id=?", (id,))
             db.execute(
                 "UPDATE project_model_rows SET status='error', error=? "
                 "WHERE measurement_id=? AND status='sent'", (message, id),
@@ -548,7 +560,7 @@ class MeasurementRepository(ProjectStorage):
                 """WITH selected AS (
                     SELECT DISTINCT ON (project_id,status) *
                     FROM project_measurements
-                    WHERE project_id=ANY(?) AND status IN ('completed','running')
+                    WHERE project_id=ANY(?) AND status IN ('completed','running','queued')
                     ORDER BY project_id,status,created_at DESC,id DESC
                 )
                 SELECT selected.*, previous.id AS previous_id, s.aggregates AS cached_aggregates
@@ -716,6 +728,6 @@ class MeasurementRepository(ProjectStorage):
 
     def delete(self, id: str) -> None:
         with self.connection(True) as db:
-            if self.active(db, id):
+            if self.require(db, id)["status"] in ("running", "queued"):
                 raise RunConflict("Сначала отмените или завершите замер")
             db.execute("DELETE FROM project_measurements WHERE id=?", (id,))

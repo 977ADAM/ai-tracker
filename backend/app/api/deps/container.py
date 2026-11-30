@@ -121,6 +121,7 @@ def build_container(
         measurement_repository, project_repository, connections, seo_settings_service,
         search_settings,
         lambda snapshot, key: build_seo_answer_provider(snapshot, key, settings, text_factory=factory),
+        max_active=settings.measurement_max_active,
         parallel_models=settings.measurement_parallel_models,
         model_timeout=settings.measurement_model_timeout,
         sentiment_timeout=settings.measurement_sentiment_timeout,

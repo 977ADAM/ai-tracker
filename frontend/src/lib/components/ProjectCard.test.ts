@@ -113,15 +113,45 @@ it('prevents another launch while the first request is pending', () => {
   );
 });
 
-it('shows first measurement progress without offering a duplicate launch', () => {
-  render(ProjectCard, {
-    project: {
-      ...emptyProject,
-      active_measurement: {
-        id: 'running',
-        aggregates: {
-          model_errors: 0,
-          search_errors: 0,
+it.each(['running', 'queued'])(
+  'shows first measurement progress without offering a duplicate launch (%s)',
+  (status) => {
+    render(ProjectCard, {
+      project: {
+        ...emptyProject,
+        active_measurement: {
+          id: 'running',
+          aggregates: {
+            model_errors: 0,
+            search_errors: 0,
+            progress: {
+              model_done: 2,
+              model_total: 10,
+              sentiment_done: 0,
+              sentiment_total: 0,
+              search_done: 0,
+              search_total: 0,
+            },
+            models: [],
+            queries: [],
+            competitors: [],
+            sources: [],
+            search: [],
+            successful: 2,
+            planned: 10,
+            mentioned: 0,
+            visibility: null,
+            sentiment: { positive: 0, neutral: 0, negative: 0, unknown: 0 },
+          },
+          comparison: {
+            visibility_delta: null,
+            mentioned_delta: null,
+            sentiment_delta: null,
+            reason: null,
+          },
+          status,
+          created_at: '',
+          finished_at: null,
           progress: {
             model_done: 2,
             model_total: 10,
@@ -130,41 +160,16 @@ it('shows first measurement progress without offering a duplicate launch', () =>
             search_done: 0,
             search_total: 0,
           },
-          models: [],
-          queries: [],
-          competitors: [],
-          sources: [],
-          search: [],
-          successful: 2,
-          planned: 10,
-          mentioned: 0,
-          visibility: null,
-          sentiment: { positive: 0, neutral: 0, negative: 0, unknown: 0 },
-        },
-        comparison: {
-          visibility_delta: null,
-          mentioned_delta: null,
-          sentiment_delta: null,
-          reason: null,
-        },
-        status: 'running',
-        created_at: '',
-        finished_at: null,
-        progress: {
-          model_done: 2,
-          model_total: 10,
-          sentiment_done: 0,
-          sentiment_total: 0,
-          search_done: 0,
-          search_total: 0,
         },
       },
-    },
-  });
-  expect(screen.getByText('Первый замер выполняется')).toBeTruthy();
-  expect(screen.getByRole('status').textContent).toContain('Получено 2 из 10 ответов');
-  expect(screen.queryByRole('button', { name: 'Запустить замер' })).toBeNull();
-});
+    });
+    expect(
+      screen.getByText(status === 'queued' ? 'Первый замер в очереди' : 'Первый замер выполняется'),
+    ).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('Получено 2 из 10 ответов');
+    expect(screen.queryByRole('button', { name: 'Запустить замер' })).toBeNull();
+  },
+);
 
 it('loads a local provider logo and retains the full connection name', () => {
   const { container } = render(ProjectCard, {

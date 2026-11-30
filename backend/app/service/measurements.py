@@ -55,6 +55,7 @@ class MeasurementService:
         model_timeout: float | None = None,
         sentiment_timeout: float = 120,
         search_timeout: float = 120,
+        max_active: int = 3,
     ) -> None:
         self.repository, self.projects, self.connections = (
             repository,
@@ -75,12 +76,20 @@ class MeasurementService:
         self.events: dict[str, asyncio.Event] = {}
         self._pause = asyncio.Event()
         self._engine_lock: Connection | None = None
+        if not 1 <= max_active <= 16:
+            raise ValueError("max_active must be between 1 and 16")
+        self.max_active = max_active
+        self._dispatch_lock = asyncio.Lock()
+        self._queue_wakeup = asyncio.Event()
+        self._queue_task: asyncio.Task[None] | None = None
 
     async def startup(self) -> None:
         """Recover only after taking exclusive engine ownership at lifespan startup."""
         if self._engine_lock is not None:
             raise RuntimeError("Measurement engine already started")
         self._pause = asyncio.Event()
+        self._queue_wakeup = asyncio.Event()
+        self._dispatch_lock = asyncio.Lock()
 
         async def release_cancelled(lock):
             await run_db(lock.close)
@@ -89,13 +98,41 @@ class MeasurementService:
             self.repository.acquire_engine_lock, on_cancel=release_cancelled
         )
         try:
-            for id in await run_db(self.repository.recovery_ids):
-                plan = await run_db(self.repository.prepare_recovery, id)
-                if plan is not None:
-                    await self._resume(id, plan)
+            await run_db(self.repository.requeue_running)
+            await self._dispatch()
+            self._queue_task = asyncio.create_task(self._queue_loop())
         except BaseException:
             await self.close()
             raise
+
+    async def _dispatch(self) -> None:
+        """Only one dispatcher may claim work in this engine at a time."""
+        async with self._dispatch_lock:
+            if self._pause.is_set() or len(self.tasks) >= self.max_active:
+                return
+            for id in await run_db(self.repository.recovery_ids):
+                if self._pause.is_set() or len(self.tasks) >= self.max_active:
+                    break
+                if id in self.tasks:
+                    continue
+                plan = await run_db(self.repository.prepare_recovery, id)
+                if plan is not None and not self._pause.is_set():
+                    await self._resume(id, plan)
+
+    async def _queue_loop(self) -> None:
+        """Wake immediately on completion/enqueue; retry transient DB errors."""
+        while not self._pause.is_set():
+            try:
+                await asyncio.wait_for(self._queue_wakeup.wait(), timeout=5)
+            except TimeoutError:
+                pass
+            self._queue_wakeup.clear()
+            if self._pause.is_set():
+                break
+            try:
+                await self._dispatch()
+            except Exception:  # noqa: BLE001 - retry next tick without logging credentials
+                log.warning("Не удалось обработать очередь замеров")
 
     async def _resume(self, id: str, plan: RecoveryPlan) -> None:
         snapshot = plan.snapshot
@@ -169,7 +206,6 @@ class MeasurementService:
         if not p["queries"] or not p["connection_ids"]:
             raise ConfigurationError("Добавьте запросы и выберите модели в проекте")
         snapshots: list[SeoConnectionSnapshot] = []
-        keys: dict[str, str] = {}
         for id in p["connection_ids"]:
             c = self.connections.require(id)
             key = self.connections.api_key(id)
@@ -186,7 +222,6 @@ class MeasurementService:
                     c.thinking_disabled,
                 )
             )
-            keys[id] = key
         client = self.seo_settings.build_client()
         if client is None:
             raise ConfigurationError(
@@ -226,29 +261,16 @@ class MeasurementService:
             project_id,
             snapshot,
             estimate,
+            "queued",
             on_cancel=interrupt_created,
         )
-        providers: dict[str, SeoAnswerProvider] = {}
-        try:
-            for c in snapshots:
-                providers[c.connection_id] = self.provider_factory(
-                    c, keys[c.connection_id]
-                )
-        except Exception:  # noqa: BLE001 - adapter setup must not expose credentials
-            for provider in providers.values():
-                provider.close()
-            await run_db(self.repository.finish, id, "failed")
-            raise ConfigurationError("Не удалось подготовить модели замера") from None
-        self._schedule(
-            id, providers,
-            LlmSentimentClassifier(
-                client, p.get("brand_aliases", []), p.get("brand_description", "")
-            ), gateway,
-        )
+        # Persist first; after admission, the durable queue owns the job.
+        self._queue_wakeup.set()
+        await self._dispatch()
         return {
             "id": id,
             "project_id": project_id,
-            "status": "running",
+            "status": (await run_db(self.repository.progress, id))["status"],
             "estimate": estimate,
         }
 
@@ -268,6 +290,7 @@ class MeasurementService:
                 done.exception()  # Consume failures even if storage became unavailable.
             self.tasks.pop(id, None)
             self.events.pop(id, None)
+            self._queue_wakeup.set()
 
         task.add_done_callback(finished)
 
@@ -308,6 +331,7 @@ class MeasurementService:
 
         result = await run_db(self.repository.cancel, id, on_cancel=signal)
         await signal(result)
+        self._queue_wakeup.set()
         return result
 
     def delete(self, id: str) -> None:
@@ -315,8 +339,15 @@ class MeasurementService:
 
     async def close(self) -> None:
         self._pause.set()
+        self._queue_wakeup.set()
         for event in self.events.values():
             event.set()
+        if self._queue_task is not None:
+            await self._queue_task
+            self._queue_task = None
+        # Do not release ownership while a direct start is claiming a job.
+        async with self._dispatch_lock:
+            pass
         tasks = list(self.tasks.values())
         # Enter worker finally blocks before cancelling newly scheduled tasks.
         await asyncio.sleep(0)
