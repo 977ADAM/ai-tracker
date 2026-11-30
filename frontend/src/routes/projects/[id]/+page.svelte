@@ -4,6 +4,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import ProjectHeader from '$lib/components/ProjectHeader.svelte';
+  import ProjectSchedule from '$lib/components/ProjectSchedule.svelte';
   import { onMount, untrack } from 'svelte';
   import type {
     Project, Measurement, MeasurementProgress, ModelRow, SearchRow, Page,
@@ -217,13 +218,30 @@
     if (selected) void rows(selected);
     let pending = false;
     const timer = setInterval(async () => {
-      if (pending || busy || loading || !active) return;
+      if (pending || busy || loading) return;
       pending = true;
       const ticket = epoch;
       const action = mutation;
       const previous = active;
       const current = () => !disposed && ticket === epoch && action === mutation;
       try {
+        if (!previous) {
+          const page = await projectRequest<Page<Measurement>>(
+            `/api/projects/${project.id}/measurements`,
+          );
+          if (!current()) return;
+          const known = new Set(history.map((m) => m.id));
+          const fresh = page.items.find((m) => !known.has(m.id));
+          // Idle history is immutable until a new measurement is admitted.
+          // Avoid rebuilding the report and list on every idle tick.
+          if (!fresh) return;
+          const map = new Map(history.map((m) => [m.id, m]));
+          for (const m of page.items) map.set(m.id, m);
+          history = [...map.values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
+          if (history.length <= 20) historyCursor = page.cursor;
+          if (!selected) await choose(fresh);
+          return;
+        }
         const id = previous.id;
         const update = await projectRequest<MeasurementProgress>(
           `/api/measurements/${id}/progress`,
@@ -288,6 +306,9 @@
       >Мастер настройки</a
     >
   </div>
+  {#key project.id}
+    <ProjectSchedule projectId={project.id} />
+  {/key}
   {#if !ready}<div class="mt-6 rounded-xl border border-line bg-white p-6">
       <h2 class="font-semibold">Проект создан</h2>
       <p class="mt-2 text-sm text-muted">

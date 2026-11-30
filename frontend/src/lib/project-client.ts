@@ -1,4 +1,11 @@
 import type { Progress } from '$lib/project-types';
+export class ProjectRequestError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = 'ProjectRequestError';
+  }
+}
+
 export async function projectRequest<T>(
   path: string,
   method = 'GET',
@@ -12,8 +19,9 @@ export async function projectRequest<T>(
   if (response.status === 204) return undefined as T;
   const value = await response.json();
   if (!response.ok)
-    throw new Error(
-      typeof value.detail === 'string' ? value.detail : 'Не удалось выполнить запрос',
+    throw new ProjectRequestError(
+      typeof value?.detail === 'string' ? value.detail : 'Не удалось выполнить запрос',
+      response.status,
     );
   return value as T;
 }

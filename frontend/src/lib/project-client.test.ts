@@ -24,3 +24,10 @@ it('detects changes to every progress counter', () => {
     expect(sameProgress(progress, { ...progress, [key]: progress[key] + 1 })).toBe(false);
   }
 });
+
+it('exposes HTTP status for schedule conflicts while preserving the error message', async () => {
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ detail: 'Расписание изменено' }), { status: 409 }));
+  await expect(projectRequest('/api/projects/p1/schedule', 'PUT', {})).rejects.toMatchObject({
+    name: 'ProjectRequestError', status: 409, message: 'Расписание изменено',
+  });
+});
