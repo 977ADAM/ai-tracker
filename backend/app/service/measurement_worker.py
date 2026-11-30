@@ -7,6 +7,7 @@ from time import perf_counter
 
 from app.core import diagnostics
 from app.core.errors import AppError, RunNotFound
+from app.domain.sentiment import SYSTEM, sentiment_input
 from app.service.async_database import run_db
 from app.service.measurement_limits import MeasurementLimits
 
@@ -84,7 +85,17 @@ class MeasurementWorker:
                 if should_stop():
                     return
                 key = (i, connection_id)
-                async with self.limits.reserve("model", should_stop, connection_id) as lease:
+                cost = self.limits.rates.estimate(q["text"])
+                if not self.limits.fits("model", connection_id, cost):
+                    if not await run_db(
+                        self.repository.save_answer, id, key, None,
+                        "Оценка токенов запроса превышает локальный лимит TPM",
+                    ):
+                        stopped.set()
+                    return
+                async with self.limits.reserve(
+                    "model", should_stop, connection_id, token_cost=cost
+                ) as lease:
                     if lease is None or should_stop():
                         return
                     if not await run_db(self.repository.mark_sent, id, "model", key):
@@ -93,6 +104,7 @@ class MeasurementWorker:
                     if should_stop():
                         return
                     call = ProviderCall(provider)
+                    lease.dispatch()
                     task = asyncio.create_task(
                         asyncio.to_thread(call.answer, q["text"])
                     )
@@ -130,12 +142,24 @@ class MeasurementWorker:
                     return
                 if should_stop():
                     return
-                async with self.limits.reserve("sentiment", should_stop) as lease:
+                cost = self.limits.rates.estimate(
+                    SYSTEM, sentiment_input(p["brand"], answer.text,
+                                            p.get("brand_aliases", []),
+                                            p.get("brand_description", "")),
+                )
+                if not self.limits.fits("sentiment", None, cost):
+                    await run_db(
+                        self.repository.save_sentiment, id, key, None,
+                        "Оценка токенов тональности превышает локальный лимит TPM",
+                    )
+                    return
+                async with self.limits.reserve("sentiment", should_stop, token_cost=cost) as lease:
                     if lease is None or should_stop():
                         return
                     if await run_db(self.repository.mark_sent, id, "sentiment", key):
                         if should_stop():
                             return
+                        lease.dispatch()
                         try:
                             sentiment = await asyncio.wait_for(
                                 classifier.classify(p["brand"], answer.text), 120

@@ -9,6 +9,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from app.core.measurement_rate_config import MeasurementRateConfig
+
 # The application's single PostgreSQL database. The default addresses the local
 # Postgres.app server (`postgresql://adam977@localhost:5432/ai-tracker`); a
 # deployment sets `AI_TRACKER_DATABASE_URL`, and `docker compose` points the
@@ -130,6 +132,7 @@ class Settings:
     measurement_per_connection: int = 2
     measurement_global_sentiment: int = 3
     measurement_global_search: int = 2
+    measurement_rates: MeasurementRateConfig = field(default_factory=MeasurementRateConfig)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -158,6 +161,7 @@ class Settings:
             measurement_global_search=parse_measurement_limit(
                 source.get("AI_TRACKER_MEASUREMENT_GLOBAL_SEARCH"), 2
             ),
+            measurement_rates=MeasurementRateConfig.from_env(source),
         )
 
     @property

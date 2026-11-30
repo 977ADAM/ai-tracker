@@ -128,6 +128,7 @@ def build_container(
             per_connection=settings.measurement_per_connection,
             sentiment=settings.measurement_global_sentiment,
             search=settings.measurement_global_search,
+            rates=settings.measurement_rates,
         ),
     )
     projects = ProjectService(project_repository, measurement_repository, connections)
