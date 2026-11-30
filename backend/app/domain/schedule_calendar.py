@@ -1,4 +1,4 @@
-"""Minimal calendar calculation for the scheduler; dates are local, instants UTC."""
+"""Shared calendar calculation for the scheduler; dates are local, instants UTC."""
 
 from datetime import UTC, datetime, time, timedelta
 from typing import Mapping
@@ -11,10 +11,13 @@ def next_occurrence(schedule: Mapping, after: datetime) -> datetime:
     Ambiguous wall times use their first occurrence (fold=0), once per date.
     Interval schedules are calendar-day intervals anchored to anchor_date.
     """
-    if after.tzinfo is None:
+    if after.tzinfo is None or after.utcoffset() is None:
         raise ValueError("An aware instant is required")
+    # Compare instants in UTC, including callers passing an ambiguous wall time.
+    after = after.astimezone(UTC)
     zone = ZoneInfo(schedule["timezone"])
-    day = after.astimezone(zone).date()
+    local_day = after.astimezone(zone).date()
+    day = local_day
     frequency = schedule["frequency"]
     minute = schedule["minute_of_day"]
     if frequency == "interval":
@@ -22,7 +25,7 @@ def next_occurrence(schedule: Mapping, after: datetime) -> datetime:
         step = schedule["interval_days"]
         elapsed = max(0, (day - anchor).days)
         day = anchor + timedelta(days=(elapsed // step) * step)
-        if day < after.astimezone(zone).date():
+        if day < local_day:
             day += timedelta(days=step)
     else:
         step = 1

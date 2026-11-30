@@ -650,8 +650,8 @@ API или автоматических вызовов провайдеров.
   маску дней недели (понедельник = 1, вторник = 2, … воскресенье = 64;
   несколько дней складываются). `monthly` допускает дни 1–28. `interval`
   хранит интервал в локальных календарных днях (1–365) и `anchor_date`.
-  Проверка действительного IANA timezone и вычисление дат, включая DST,
-  будут в SCH-004. Индекс `project_schedules_due` обслуживает выборку
+  Проверка IANA timezone и вычисление дат, включая DST, реализованы
+  в SCH-003/004. Индекс `project_schedules_due` обслуживает выборку
   включённых расписаний по `next_run_at, project_id`.
 - `schedule_runs`: журнал решений по конкретным слотам, первичный ключ
   `(project_id, scheduled_for)` с `timestamptz`, версия расписания на момент
@@ -671,7 +671,7 @@ API или автоматических вызовов провайдеров.
 без догоняющих замеров; не требуется материализовать каждое пропущенное событие
 за долгий простой. Уже поставленные в очередь замеры не являются пропущенными
 слотами и сохраняют политику восстановления ENG-008/009. Правила исполнения и
-вычисление следующего запуска ещё не реализованы.
+вычисление следующего запуска реализованы в SCH-003.
 
 Согласовано для SCH-007–010: отчётность USD, ручное управление тарифами через
 UI, локальная блокировка ручных и автоматических замеров по бюджету, учёт также
@@ -718,5 +718,49 @@ Calendar calculation uses IANA time zones and local calendar days. The Docker
 runtime installs the OS tzdata package; local Python installations need IANA
 time zone data available to zoneinfo. Nonexistent
 wall times are skipped and ambiguous times use their first occurrence. Monthly
-days remain 1–28. Calendar validation and editing API follow in SCH-004/005;
-usage, pricing and budget controls follow in SCH-007–010.
+days remain 1–28. Calendar validation is implemented in SCH-004; editing API follows in
+SCH-005, usage, pricing and budget controls in SCH-007–010.
+
+### SCH-004: правила и предварительный просмотр расписаний
+
+Доменный контракт `app/domain/schedule_settings.py` используется для подготовки
+будущего API SCH-005. Это ещё не HTTP endpoint. Пример входных настроек:
+
+```json
+{
+  "enabled": true,
+  "frequency": "weekly",
+  "timezone": "Europe/Moscow",
+  "time": "09:30",
+  "weekdays": [1, 3, 5]
+}
+```
+
+- `enabled` — строго boolean, по умолчанию false; `frequency`, `timezone`,
+  `time` обязательны. Часовой пояс — известный IANA ключ (включая UTC),
+  время — ровно `HH:MM` в диапазоне `00:00`–`23:59`.
+- `daily` не требует дополнительных полей. `weekly` требует от одного до семи
+  уникальных ISO-дней (1 = понедельник, 7 = воскресенье); они преобразуются
+  в битовую маску PostgreSQL. `monthly` требует `month_day` от 1 до 28.
+  `interval` требует `interval_days` от 1 до 365 и `anchor_date` в формате
+  `YYYY-MM-DD`; интервалы считаются в местных календарных днях от этой даты.
+- Неизвестные поля и ненулевые параметры другого режима отклоняются.
+  Неактивные поля могут быть явно переданы как JSON null.
+- `normalize_schedule(payload)` проверяет контракт и возвращает поля БД;
+  `prepare_schedule(payload, now)` вычисляет первый запуск строго после
+  переданного timezone-aware времени и записывает его в `next_run_at` только
+  для включённого расписания. При выключенном расписании курсор равен None.
+  Функция готовит данные, но сама не записывает их в PostgreSQL.
+- `preview_occurrences(rule, after, count=5)` принимает нормализованное правило,
+  возвращает от 1 до 20 UTC-дат строго после `after`, даже для выключенного
+  расписания (гипотетический предпросмотр), без записей в БД или вызовов API.
+  Предпросмотр и планировщик используют одну `next_occurrence`.
+- Несуществующие локальные времена пропускаются, неоднозначное время при
+  осеннем переходе используется один раз (первое наступление). Интервал
+  не равен фиксированному числу 24-часовых периодов при смене часового пояса
+  относительно UTC. Включение, сохранение и показ предпросмотра через HTTP/UI
+  будут реализованы отдельно; глобальный планировщик пока оставляем выключенным.
+
+```bash
+uv run pytest tests/test_schedule_settings.py tests/test_scheduler.py -v
+```
