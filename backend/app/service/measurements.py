@@ -131,6 +131,9 @@ class MeasurementService:
             "estimate": estimate,
         }
 
+    def progress(self, id):
+        return self.repository.progress(id)
+
     def get(self, id):
         return self.repository.get(id)
 

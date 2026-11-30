@@ -45,6 +45,7 @@ export type Progress = {
   search_done: number;
   search_total: number;
 };
+export type MeasurementProgress = { id: string; status: string; progress: Progress };
 export type Aggregates = Visibility & {
   planned: number;
   model_errors: number;

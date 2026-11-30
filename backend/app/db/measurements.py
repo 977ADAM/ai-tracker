@@ -360,6 +360,48 @@ class MeasurementRepository(ProjectStorage):
                 self._store_summary(db, row)
             return len(rows)
 
+    def progress(self, id):
+        """Read status and counters in one SQL snapshot, without evidence JSON."""
+        with self.connection() as db:
+            row = db.execute(
+                """SELECT m.id,m.status,
+                          models.model_done,models.model_total,
+                          models.sentiment_done,models.sentiment_total,
+                          searches.search_done,searches.search_total
+                   FROM project_measurements m
+                   CROSS JOIN LATERAL (
+                       SELECT count(*) FILTER (WHERE status IN
+                                  ('success','error','cancelled','interrupted')) AS model_done,
+                              count(*) AS model_total,
+                              count(*) FILTER (WHERE sentiment_status IN
+                                  ('completed','unknown')) AS sentiment_done,
+                              count(*) FILTER (WHERE status='success' AND
+                                  brand_mentioned=1) AS sentiment_total
+                       FROM project_model_rows WHERE measurement_id=m.id
+                   ) models
+                   CROSS JOIN LATERAL (
+                       SELECT count(*) FILTER (WHERE status IN
+                                  ('success','error','cancelled','interrupted')) AS search_done,
+                              count(*) AS search_total
+                       FROM project_search_rows WHERE measurement_id=m.id
+                   ) searches
+                   WHERE m.id=?""",
+                (id,),
+            ).fetchone()
+        if row is None:
+            raise RunNotFound("Замер не найден")
+        return {
+            "id": row["id"],
+            "status": row["status"],
+            "progress": {
+                key: row[key]
+                for key in (
+                    "model_done", "model_total", "sentiment_done",
+                    "sentiment_total", "search_done", "search_total",
+                )
+            },
+        }
+
     def get(self, id):
         with self.connection() as db:
             return self._get(db, id)

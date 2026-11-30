@@ -14,6 +14,11 @@ def get_measurement(id: str, container: ContainerDep) -> dict:
     return container.measurements.get(id)
 
 
+@router.get("/{id}/progress")
+def measurement_progress(id: str, container: ContainerDep) -> dict:
+    return container.measurements.progress(id)
+
+
 @router.get("/{id}/rows")
 def measurement_rows(
     id: str,

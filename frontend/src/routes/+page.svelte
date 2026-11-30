@@ -5,7 +5,7 @@
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import ProjectCard from '$lib/components/ProjectCard.svelte';
   import { projectRequest } from '$lib/project-client';
-  import type { ProjectSummary, Page } from '$lib/project-types';
+  import type { ProjectSummary, Page, MeasurementProgress } from '$lib/project-types';
   let { data }: { data: { projects: Page<ProjectSummary>; projectsError: string } } = $props();
   let projects = $state<ProjectSummary[]>(untrack(() => data.projects.items));
   let cursor = $state<string | null>(untrack(() => data.projects.cursor));
@@ -14,12 +14,15 @@
   let deleteId = $state<string | null>(null);
   let pollingError = $state('');
   let disposed = false;
+  let pending = false;
+  let generation = 0;
   $effect(() => {
+    generation++;
     projects = data.projects.items;
     cursor = data.projects.cursor;
     error = data.projectsError;
   });
-  async function refresh() {
+  async function refresh(ticket = generation) {
     try {
       const target = projects.length;
       const page = await projectRequest<Page<ProjectSummary>>('/api/projects');
@@ -30,16 +33,58 @@
         page.items.push(...next.items);
         page.cursor = next.cursor;
       }
-      if (!disposed) {
+      if (!disposed && ticket === generation) {
         projects = page.items;
         cursor = page.cursor;
         pollingError = '';
       }
     } catch (e) {
-      if (!disposed) pollingError = String(e instanceof Error ? e.message : e);
+      if (!disposed && ticket === generation)
+        pollingError = String(e instanceof Error ? e.message : e);
+    }
+  }
+  async function poll() {
+    if (disposed || pending || busy) return;
+    const ids = projects.flatMap((p) => (p.active_measurement ? [p.active_measurement.id] : []));
+    if (!ids.length) return;
+    pending = true;
+    const ticket = generation;
+    try {
+      const updates = new Map<string, MeasurementProgress>();
+      for (let i = 0; i < ids.length; i += 5) {
+        const batch = await Promise.allSettled(
+          ids.slice(i, i + 5).map((id) =>
+            projectRequest<MeasurementProgress>(`/api/measurements/${id}/progress`),
+          ),
+        );
+        if (disposed || ticket !== generation) return;
+        for (const result of batch) {
+          if (result.status === 'rejected') throw result.reason;
+          updates.set(result.value.id, result.value);
+        }
+      }
+      if ([...updates.values()].some((m) => m.status !== 'running')) {
+        // Refresh cards only on a terminal transition, including their latest report.
+        await refresh(ticket);
+        return;
+      }
+      projects = projects.map((p) => {
+        const active = p.active_measurement;
+        const update = active && updates.get(active.id);
+        return active && update
+          ? { ...p, active_measurement: { ...active, progress: update.progress } }
+          : p;
+      });
+      pollingError = '';
+    } catch {
+      // A run might have been deleted in another session. Reconcile the list.
+      if (!disposed && ticket === generation) await refresh(ticket);
+    } finally {
+      pending = false;
     }
   }
   async function start(p: ProjectSummary) {
+    generation++;
     busy = p.id;
     error = '';
     try {
@@ -54,6 +99,7 @@
   }
   async function remove() {
     if (!deleteId) return;
+    generation++;
     busy = deleteId;
     try {
       await projectRequest(`/api/projects/${deleteId}`, 'DELETE');
@@ -68,6 +114,7 @@
   }
   async function more() {
     if (!cursor) return;
+    generation++;
     busy = 'more';
     try {
       const page = await projectRequest<Page<ProjectSummary>>(
@@ -83,7 +130,7 @@
   }
   onMount(() => {
     const timer = setInterval(() => {
-      if (projects.some((p) => p.active_measurement)) void refresh();
+      void poll();
     }, 5000);
     return () => {
       disposed = true;

@@ -4,6 +4,7 @@ import type {
   ProjectInput,
   ProjectSummary,
   Measurement,
+  MeasurementProgress,
   Aggregates,
   Progress,
   Metric,
@@ -101,6 +102,10 @@ function progress(v: unknown): Progress {
     search_done: num(r.search_done),
     search_total: num(r.search_total),
   };
+}
+function publicMeasurementProgress(v: unknown): MeasurementProgress {
+  const r = obj(v);
+  return { id: str(r.id), status: str(r.status), progress: progress(r.progress) };
 }
 function metric(v: unknown): Metric {
   const r = obj(v);
@@ -295,7 +300,7 @@ export function projectPath(id?: string): string {
   return '/api/projects' + (id ? '/' + id : '');
 }
 const pathPattern =
-  /^\/api\/(?:projects(?:\/[a-zA-Z0-9_-]{1,100}(?:\/(?:measurements|generate))?)?|measurements\/[a-zA-Z0-9_-]{1,100}(?:\/rows|\/cancel)?)(?:\?[^#]*)?$/;
+  /^\/api\/(?:projects(?:\/[a-zA-Z0-9_-]{1,100}(?:\/(?:measurements|generate))?)?|measurements\/[a-zA-Z0-9_-]{1,100}(?:\/rows|\/cancel|\/progress)?)(?:\?[^#]*)?$/;
 function validatePath(path: string, method: string) {
   if (!pathPattern.test(path)) throw new Error('Некорректный путь');
   const u = new URL(path, 'http://local'),
@@ -322,7 +327,9 @@ function validatePath(path: string, method: string) {
   const cancel = u.pathname.endsWith('/cancel');
   const generate = u.pathname.endsWith('/generate');
   const importPrompts = u.pathname === '/api/projects/import-prompts';
-  const allowed = row
+  const progressOnly = u.pathname.endsWith('/progress');
+  if (progressOnly && u.search) throw new Error('Некорректная страница');
+  const allowed = row || progressOnly
     ? ['GET']
     : cancel || generate || importPrompts
       ? ['POST']
@@ -379,6 +386,7 @@ function projection(path: string, value: unknown, method: string): unknown {
       };
     throw new Error('Некорректное предложение');
   }
+  if (u.pathname.endsWith('/progress')) return publicMeasurementProgress(value);
   if (u.pathname.endsWith('/cancel')) return publicMeasurement(value);
   if (u.pathname.endsWith('/rows')) {
     const r = obj(value);

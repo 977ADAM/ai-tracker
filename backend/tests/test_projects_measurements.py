@@ -549,3 +549,42 @@ def test_summary_backfill_missing_and_stale(database_dsn):
     runs.cancel(active)
     with runs.connection() as db:
         assert db.execute("SELECT 1 FROM measurement_summaries WHERE measurement_id=?", (active,)).fetchone() is None
+
+
+@pytest.mark.parametrize("terminal", ["completed", "cancelled", "failed", "interrupted"])
+def test_progress_matches_full_report_without_loading_evidence(client, database_dsn, monkeypatch, terminal):
+    runs = MeasurementRepository(database_dsn)
+    p = normalize_project(project(
+        queries=[{"text": "a"}, {"text": "b"}, {"text": "c"}],
+        brand_aliases=["Пиццерия"], yandex_enabled=True,
+    ))
+    pid = ProjectRepository(database_dsn).create(p)["id"]
+    mid = runs.create(pid, snapshot(p), {})
+    path = f"/api/measurements/{mid}/progress"
+
+    def check():
+        full = runs.get(mid)
+        expected = {key: full[key] for key in ("id", "status", "progress")}
+        with monkeypatch.context() as patch:
+            def forbidden(*args, **kwargs):
+                pytest.fail("Progress must not compute the full report")
+            patch.setattr(MeasurementRepository, "_snapshot", forbidden)
+            patch.setattr(MeasurementRepository, "_compute_snapshot", forbidden)
+            response = client.get(path)
+            assert response.status_code == 200
+            assert response.json() == expected
+
+    check()
+    runs.save_answer(mid, (0, "m1"), SeoAnswer(
+        "Пиццерия", "text", "not_requested", (), (), "test", None,
+    ))
+    runs.save_answer(mid, (1, "m1"), None, "error")
+    runs.save_sentiment(mid, (0, "m1"), None, "error")
+    runs.save_search_result(mid, 0, [])
+    runs.mark_sent(mid, "search", 1)
+    runs.save_search_operation(mid, 1, "operation")
+    check()
+    runs.finish(mid, terminal)
+    check()
+    runs.delete(mid)
+    assert client.get(path).status_code == 404

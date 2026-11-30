@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { projectRequest } from './project-client';
+import { projectRequest, sameProgress } from './project-client';
 
 vi.mock('$app/paths', () => ({ base: '/clustering/tracker' }));
 afterEach(() => vi.unstubAllGlobals());
@@ -11,4 +11,16 @@ it('requests the project API beneath the deployed base path', async () => {
       : new Response(JSON.stringify({ detail: 'Route not found' }), { status: 404 });
   });
   expect(await projectRequest('/api/projects/p1?cursor=next')).toEqual({ id: 'p1' });
+});
+
+
+it('detects changes to every progress counter', () => {
+  const progress = {
+    model_done: 1, model_total: 3, sentiment_done: 0,
+    sentiment_total: 1, search_done: 0, search_total: 3,
+  };
+  expect(sameProgress(progress, { ...progress })).toBe(true);
+  for (const key of Object.keys(progress) as (keyof typeof progress)[]) {
+    expect(sameProgress(progress, { ...progress, [key]: progress[key] + 1 })).toBe(false);
+  }
 });

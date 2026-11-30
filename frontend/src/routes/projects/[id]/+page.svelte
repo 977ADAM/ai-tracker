@@ -5,8 +5,10 @@
   import { resolve } from '$app/paths';
   import ProjectHeader from '$lib/components/ProjectHeader.svelte';
   import { onMount, untrack } from 'svelte';
-  import type { Project, Measurement, ModelRow, SearchRow, Page } from '$lib/project-types';
-  import { projectRequest, measurementLabels, percent } from '$lib/project-client';
+  import type {
+    Project, Measurement, MeasurementProgress, ModelRow, SearchRow, Page,
+  } from '$lib/project-types';
+  import { projectRequest, measurementLabels, percent, sameProgress } from '$lib/project-client';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import MeasurementReport from '$lib/components/MeasurementReport.svelte';
   let { data }: { data: { project: Project; history: Page<Measurement> } } = $props();
@@ -29,6 +31,7 @@
   let deleteProject = $state(false);
   let view = $state<'mentions' | 'sources'>('mentions');
   let loadedProject = untrack(() => data.project);
+  let mutation = 0;
   let epoch = 0,
     disposed = false;
   let active = $derived(history.find((r) => r.status === 'running'));
@@ -88,6 +91,7 @@
     if (history.length <= 20) historyCursor = page.cursor;
   }
   async function start() {
+    mutation++;
     busy = true;
     error = '';
     try {
@@ -107,6 +111,7 @@
   }
   async function cancel() {
     if (!active) return;
+    mutation++;
     busy = true;
     try {
       const m = await projectRequest<Measurement>(`/api/measurements/${active.id}/cancel`, 'POST');
@@ -121,6 +126,7 @@
   }
   async function remove() {
     if (!deleteRun) return;
+    mutation++;
     busy = true;
     try {
       await projectRequest(`/api/measurements/${deleteRun}`, 'DELETE');
@@ -141,6 +147,7 @@
     }
   }
   async function renameProject(name: string) {
+    mutation++;
     busy = true;
     try {
       const payload = {
@@ -163,6 +170,7 @@
     }
   }
   async function removeProject() {
+    mutation++;
     busy = true;
     try {
       await projectRequest(`/api/projects/${project.id}`, 'DELETE');
@@ -202,21 +210,31 @@
     if (selected) void rows(selected);
     let pending = false;
     const timer = setInterval(async () => {
-      if (pending || !active) return;
+      if (pending || busy || loading || !active) return;
       pending = true;
       const ticket = epoch;
+      const action = mutation;
+      const previous = active;
+      const current = () => !disposed && ticket === epoch && action === mutation;
       try {
-        const id = active.id;
+        const id = previous.id;
+        const update = await projectRequest<MeasurementProgress>(
+          `/api/measurements/${id}/progress`,
+        );
+        if (!current()) return;
+        if (update.status === previous.status && sameProgress(previous.progress, update.progress))
+          return;
+        // Keep live analytics, but do not rebuild them on idle polling ticks.
         const m = await projectRequest<Measurement>(`/api/measurements/${id}`);
-        if (disposed || ticket !== epoch) return;
+        if (!current()) return;
         history = history.map((r) => (r.id === m.id ? m : r));
         if (selected?.id === m.id) {
           selected = m;
           await rows(m);
         }
-        if (m.status !== 'running') await refreshHistory();
+        if (current() && m.status !== 'running') await refreshHistory();
       } catch (e) {
-        if (!disposed) error = e instanceof Error ? e.message : 'Ошибка обновления';
+        if (current()) error = e instanceof Error ? e.message : 'Ошибка обновления';
       } finally {
         pending = false;
       }

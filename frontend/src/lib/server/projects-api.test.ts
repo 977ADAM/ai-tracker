@@ -72,3 +72,30 @@ it('preserves prompt groups in the public answer details', async () => {
     vi.unstubAllGlobals();
   }
 });
+
+
+it('projects only progress fields and rejects other methods and query parameters', async () => {
+  const { proxyProjects } = await import('./projects-api');
+  const { vi } = await import('vitest');
+  const path = '/api/measurements/m1/progress';
+  const progress = {
+    model_done: 1, model_total: 3, sentiment_done: 0,
+    sentiment_total: 1, search_done: 0, search_total: 3,
+  };
+  const fetcher = vi.fn(async () => new Response(JSON.stringify({
+    id: 'm1', status: 'running', progress: { ...progress, secret: 'private' },
+    snapshot: { secret: 'private' },
+  })));
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    const request = new Request('http://localhost' + path);
+    const response = await proxyProjects(request, path, 'GET');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: 'm1', status: 'running', progress });
+    expect((await proxyProjects(request, path, 'DELETE')).status).toBe(400);
+    expect((await proxyProjects(request, path + '?limit=1', 'GET')).status).toBe(400);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

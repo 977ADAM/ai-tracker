@@ -1,3 +1,4 @@
+import type { Progress } from '$lib/project-types';
 export async function projectRequest<T>(
   path: string,
   method = 'GET',
@@ -32,3 +33,15 @@ export const measurementLabels: Record<string, string> = {
   interrupted: 'Прерван',
 };
 import { base } from '$app/paths';
+
+/** All counters matter: sentiment or search can finish without a new model answer. */
+export function sameProgress(a: Progress, b: Progress): boolean {
+  return (
+    a.model_done === b.model_done &&
+    a.model_total === b.model_total &&
+    a.sentiment_done === b.sentiment_done &&
+    a.sentiment_total === b.sentiment_total &&
+    a.search_done === b.search_done &&
+    a.search_total === b.search_total
+  );
+}
