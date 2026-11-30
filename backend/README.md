@@ -903,3 +903,20 @@ FROM api_usage GROUP BY operation, outcome, usage_status;
 Существующие записи не пересчитываются. Расчёт не включает налоги, курсовые
 разницы и иные надбавки, не описанные тарифом. Бюджет пока не блокирует запросы;
 общий планировщик оставляем выключенным до SCH-010.
+
+### Usage reports (SCH-009)
+
+`POST /api/usage/report` is read-only. Its JSON body contains `start_date` and
+`end_date` (ISO dates, inclusive, UTC, max 366 days), `scope` (`all`, `project`,
+`unassigned`), optional `project_id` (required for `project`) and optional
+`measurement_id`. Reports use attempt start time, not completion time, and
+aggregate the stored historical `cost_usd`, never the current tariff. Amounts
+and token sums are decimal strings or null. Unknown/unpriced attempts are
+counted separately; a null total is not a free call. Historical project IDs
+remain reportable after deletion; names are current labels, not snapshots.
+Daily/monthly buckets are returned only for dates with activity. Project, model,
+operation and measurement lists are capped at 100 groups (known cost descending,
+then attempts and identifiers), with `total_groups` indicating truncation;
+period totals always include all matching attempts. Unassigned connection tests
+are included in `all` but excluded from individual project totals. The Frontend
+page `/usage` defaults to the current UTC month. Budget enforcement is SCH-010.

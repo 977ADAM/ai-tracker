@@ -1,3 +1,4 @@
+import { publicUsageReport } from './usage-api';
 import type {
   ApiPath,
   PublicProvider,
@@ -124,7 +125,7 @@ function validPath(path: ApiPath): boolean {
     path === '/api/seo/settings/test'
   )
     return true;
-  if (path === '/api/config' || path === '/api/version' || path === '/api/pricing') return true;
+  if (path === '/api/config' || path === '/api/version' || path === '/api/pricing' || path === '/api/usage/report') return true;
   if (path === '/api/providers' || path === '/api/providers/settings') return true;
   if (path === '/api/search/settings' || path === '/api/search/settings/credentials') return true;
   if (path.startsWith('/api/providers/settings/')) {
@@ -420,6 +421,8 @@ export async function proxyJson(
     !(path === '/api/search/settings' ? ['GET', 'PUT'].includes(method) : method === 'DELETE')
   )
     return json({ detail: 'Недопустимый метод' }, 405);
+  if (path === '/api/usage/report' && method !== 'POST')
+    return json({ detail: 'Недопустимый метод' }, 405);
   if (path === '/api/pricing' && !['GET', 'PUT'].includes(method))
     return json({ detail: 'Недопустимый метод' }, 405);
   if (path === '/api/version' && method !== 'GET')
@@ -488,6 +491,7 @@ export async function proxyJson(
         upstream.status,
       );
     }
+    if (path === '/api/usage/report') return json(publicUsageReport(value), upstream.status);
     if (path === '/api/pricing') {
       if (method === 'PUT') return json(publicPricing(value), upstream.status);
       const items = record(value).items;

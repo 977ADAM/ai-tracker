@@ -14,6 +14,7 @@ from app.api.routers import (
     schedules,
     search_settings,
     seo_settings,
+    usage,
     version,
 )
 
@@ -24,6 +25,7 @@ api_router.include_router(providers.router)
 api_router.include_router(search_settings.router)
 api_router.include_router(seo_settings.router)
 api_router.include_router(pricing.router)
+api_router.include_router(usage.router)
 api_router.include_router(projects.router)
 api_router.include_router(schedules.router)
 api_router.include_router(measurements.router)

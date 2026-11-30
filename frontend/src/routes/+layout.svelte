@@ -158,6 +158,10 @@
         aria-label="Основная навигация"
         class="flex items-center gap-1 rounded-full border border-line bg-canvas p-1 text-xs font-semibold"
       >
+        <a
+          href={resolve('/usage')}
+          class="rounded-full px-4 py-2 text-ink transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >Расходы</a>
         <button
           type="button"
           class="rounded-full px-4 py-2 text-ink transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"

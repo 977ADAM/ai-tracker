@@ -26,6 +26,7 @@ from app.db.schedules import ScheduleRepository
 from app.db.search_settings import SearchSettingsRepository
 from app.db.secrets import KeyringSecrets, SecretStore
 from app.db.seo_settings import SeoSettingsRepository
+from app.db.usage_reports import UsageReportRepository
 from app.domain.providers import ProviderFactory
 from app.domain.search import SearchGateway
 from app.integrations.factory import build_provider
@@ -67,6 +68,7 @@ class Container:
     scheduler: Scheduler
     schedules: ScheduleSettingsService
     pricing: PricingRepository
+    usage_reports: UsageReportRepository
 
 
 def build_container(
@@ -163,5 +165,6 @@ def build_container(
         scheduler=Scheduler(schedule_repository, measurements,
                             enabled=settings.scheduler_enabled),
         pricing=PricingRepository(settings.database_url),
+        usage_reports=UsageReportRepository(settings.database_url),
         schedules=ScheduleSettingsService(schedule_repository, enabled=settings.scheduler_enabled),
     )

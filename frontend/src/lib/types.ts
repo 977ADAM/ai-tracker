@@ -1,5 +1,6 @@
 export type ApiPath =
   | '/api/pricing'
+  | '/api/usage/report'
   | '/api/config'
   | '/api/version'
   | '/api/providers'
