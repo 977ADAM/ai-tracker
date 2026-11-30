@@ -26,7 +26,12 @@ describe('analytics KPI presentation', () => {
 
   it('does not present a partial amount as the total or as cost per mention', () => {
     const report = overviewFixture();
-    report.cost = { ...report.cost!, status: 'partial', cost_usd: null, cost_per_mention_usd: null };
+    report.cost = {
+      ...report.cost!,
+      status: 'partial',
+      cost_usd: null,
+      cost_per_mention_usd: null,
+    };
     const cards = analyticsKpis(report);
     expect(cards[6].value).toBe('—');
     expect(cards[6].detail).toContain('$0.000000000000000000012345678901');

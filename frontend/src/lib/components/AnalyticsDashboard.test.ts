@@ -9,9 +9,23 @@ const project = { id: 'p1', name: 'Pizza', brand: 'Pizza' };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 const isTimeline = (url: string) => url.includes('/analytics/timeline');
 const optionsResponse = (url: string) => {
-  if (url.includes('/analytics/series')) return json({ project_id: 'p1', items: [{ series_key: 'series', measurement_count: 3, completed_count: 2, first_created_at: '2026-11-01', last_created_at: '2026-11-30', last_completed_at: '2026-11-30' }] });
+  if (url.includes('/analytics/series'))
+    return json({
+      project_id: 'p1',
+      items: [
+        {
+          series_key: 'series',
+          measurement_count: 3,
+          completed_count: 2,
+          first_created_at: '2026-11-01',
+          last_created_at: '2026-11-30',
+          last_completed_at: '2026-11-30',
+        },
+      ],
+    });
   if (url.includes('/analytics/models')) return json({ ...overviewFixture(), models: [] });
-  if (url.includes('/analytics/prompts')) return json({ ...overviewFixture(), prompts: [], groups: [] });
+  if (url.includes('/analytics/prompts'))
+    return json({ ...overviewFixture(), prompts: [], groups: [] });
   return null;
 };
 const isReport = (url: string) => url.includes('/analytics/overview') || isTimeline(url);
@@ -34,8 +48,12 @@ it('renders loading, real metrics, period, and base-aware navigation', async () 
   render(AnalyticsDashboard, { project });
   expect(screen.getByRole('status').textContent).toContain('Загрузка аналитики');
   expect(refresh().disabled).toBe(true);
-  expect(screen.getByRole('link', { name: 'Замеры' }).getAttribute('href')).toBe('/clustering/tracker/projects/p1');
-  expect(screen.getByRole('link', { name: 'Настройки' }).getAttribute('href')).toBe('/clustering/tracker/projects/p1/settings');
+  expect(screen.getByRole('link', { name: 'Замеры' }).getAttribute('href')).toBe(
+    '/clustering/tracker/projects/p1',
+  );
+  expect(screen.getByRole('link', { name: 'Настройки' }).getAttribute('href')).toBe(
+    '/clustering/tracker/projects/p1/settings',
+  );
   await waitFor(() => expect(finish).toBeDefined());
   finish(json(overviewFixture()));
   const cards = await screen.findByRole('region', { name: 'Ключевые показатели' });
@@ -50,7 +68,14 @@ it('renders loading, real metrics, period, and base-aware navigation', async () 
 it('shows an API error and retries successfully', async () => {
   let calls = 0;
   const fetcher = vi.fn((url: string) =>
-    Promise.resolve(optionsResponse(url) ?? (isTimeline(url) ? json(timelineFixture()) : ++calls === 1 ? json({ detail: 'Хранилище недоступно' }, 503) : json(overviewFixture()))),
+    Promise.resolve(
+      optionsResponse(url) ??
+        (isTimeline(url)
+          ? json(timelineFixture())
+          : ++calls === 1
+            ? json({ detail: 'Хранилище недоступно' }, 503)
+            : json(overviewFixture())),
+    ),
   );
   vi.stubGlobal('fetch', fetcher);
   render(AnalyticsDashboard, { project });
@@ -65,7 +90,13 @@ it('shows an API error and retries successfully', async () => {
 
 it('shows an empty state instead of fabricated metrics', async () => {
   const report = overviewFixture();
-  report.measurements = { total: 1, included: 0, excluded: 1, excluded_incomplete: 1, excluded_sample: 0 };
+  report.measurements = {
+    total: 1,
+    included: 0,
+    excluded: 1,
+    excluded_incomplete: 1,
+    excluded_sample: 0,
+  };
   report.warnings = ['incomplete_measurements_excluded', 'no_measurements'];
   vi.stubGlobal('fetch', async (url: string) => optionsResponse(url) ?? json(report));
   render(AnalyticsDashboard, { project });
@@ -103,7 +134,9 @@ it('refreshes without creating a measurement or keeping stale KPIs', async () =>
   expect(fetcher.mock.calls.filter(([url]) => isReport(url))).toHaveLength(4);
   expect(fetcher.mock.calls.filter(([url]) => isTimeline(url))).toHaveLength(2);
   for (const [url, options] of fetcher.mock.calls.filter(([url]) => isReport(url))) {
-    expect(url).toMatch(/^\/clustering\/tracker\/api\/projects\/p1\/analytics\/(overview|timeline\?)/);
+    expect(url).toMatch(
+      /^\/clustering\/tracker\/api\/projects\/p1\/analytics\/(overview|timeline\?)/,
+    );
     expect(options.method).toBe('GET');
   }
 });
@@ -116,10 +149,16 @@ it('displays zero coverage separately from unavailable visibility and partial ex
   report.metrics.coverage = 0;
   report.cost = { ...report.cost!, status: 'partial', cost_usd: null, cost_per_mention_usd: null };
   report.warnings = ['ledger_cost_incomplete'];
-  vi.stubGlobal('fetch', async (url: string) => optionsResponse(url) ?? json(isTimeline(url) ? timelineFixture(report) : report));
+  vi.stubGlobal(
+    'fetch',
+    async (url: string) =>
+      optionsResponse(url) ?? json(isTimeline(url) ? timelineFixture(report) : report),
+  );
   render(AnalyticsDashboard, { project });
   const cards = await screen.findByRole('region', { name: 'Ключевые показатели' });
-  const visibility = within(cards).getByRole('heading', { name: 'Видимость бренда (AI Visibility)' });
+  const visibility = within(cards).getByRole('heading', {
+    name: 'Видимость бренда (AI Visibility)',
+  });
   const coverage = within(cards).getByRole('heading', { name: 'Покрытие (Coverage)' });
   expect(within(visibility.closest('article')!).getByText('—')).toBeTruthy();
   expect(within(coverage.closest('article')!).getByText(/^0\s*%$/)).toBeTruthy();
@@ -128,14 +167,16 @@ it('displays zero coverage separately from unavailable visibility and partial ex
 });
 
 it('keeps overview KPIs visible if timeline loading fails', async () => {
-  vi.stubGlobal('fetch', async (url: string) =>
-    optionsResponse(url) ?? (isTimeline(url) ? json({ detail: 'Динамика недоступна' }, 503) : json(overviewFixture())),
+  vi.stubGlobal(
+    'fetch',
+    async (url: string) =>
+      optionsResponse(url) ??
+      (isTimeline(url) ? json({ detail: 'Динамика недоступна' }, 503) : json(overviewFixture())),
   );
   render(AnalyticsDashboard, { project });
   expect((await screen.findByRole('alert')).textContent).toContain('Динамика недоступна');
   expect(screen.getByRole('region', { name: 'Ключевые показатели' })).toBeTruthy();
 });
-
 
 it('applies URL filters and ignores a late response from an aborted request', async () => {
   let finish!: (response: Response) => void;
@@ -164,11 +205,16 @@ it('applies URL filters and ignores a late response from an aborted request', as
   await Promise.resolve();
   expect(within(cards).getByText(/^0\s*%$/)).toBeTruthy();
   expect(within(cards).queryByText(/65\s*%/)).toBeNull();
-  expect(fetcher.mock.calls.some(([url]) => isTimeline(url) && url.includes('complete_only=false'))).toBe(true);
+  expect(
+    fetcher.mock.calls.some(([url]) => isTimeline(url) && url.includes('complete_only=false')),
+  ).toBe(true);
 });
 
 it('restores a shared URL and handles navigation back to unfiltered analytics', async () => {
-  const fetcher = vi.fn(async (url: string) => optionsResponse(url) ?? json(isTimeline(url) ? timelineFixture() : overviewFixture()));
+  const fetcher = vi.fn(
+    async (url: string) =>
+      optionsResponse(url) ?? json(isTimeline(url) ? timelineFixture() : overviewFixture()),
+  );
   vi.stubGlobal('fetch', fetcher);
   const onSearch = vi.fn();
   const result = render(AnalyticsDashboard, { project, search: '?group=A+%26+B', onSearch });
@@ -177,7 +223,9 @@ it('restores a shared URL and handles navigation back to unfiltered analytics', 
   await fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
   expect(onSearch).toHaveBeenCalledWith('');
   await result.rerender({ project, search: '', onSearch });
-  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => url.endsWith('/overview'))).toBe(true));
+  await waitFor(() =>
+    expect(fetcher.mock.calls.some(([url]) => url.endsWith('/overview'))).toBe(true),
+  );
 });
 
 it('does not request a report for an invalid URL, but allows reset', async () => {

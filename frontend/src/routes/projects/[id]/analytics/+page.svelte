@@ -10,16 +10,29 @@
 
   function changeSearch(search: string) {
     navigationError = '';
-    void goto(`${resolve('/projects/[id]/analytics', { id: data.project.id })}${search}${page.url.hash}`, {
+    const route = '/projects/[id]/analytics';
+    const target = search
+      ? (`${route}?${search.slice(1)}${page.url.hash}` as const)
+      : page.url.hash
+        ? (`${route}#${page.url.hash.slice(1)}` as const)
+        : route;
+
+    void goto(resolve(target, { id: data.project.id }), {
       keepFocus: true,
       noScroll: true,
-    }).catch(() => { navigationError = 'Не удалось обновить ссылку аналитики. Повторите попытку.'; });
+    }).catch(() => {
+      navigationError = 'Не удалось обновить ссылку аналитики. Повторите попытку.';
+    });
   }
 </script>
 
-<svelte:head><title>Аналитика — {data.project.name} — ИИ-трекинг</title></svelte:head>
+<svelte:head>
+  <title>Аналитика — {data.project.name} — ИИ-трекинг</title>
+</svelte:head>
 
-{#if navigationError}<p role="alert" class="p-4 text-sm text-red-700">{navigationError}</p>{/if}
+{#if navigationError}
+  <p role="alert" class="p-4 text-sm text-red-700">{navigationError}</p>
+{/if}
 
 {#key data.project.id}
   <AnalyticsDashboard project={data.project} search={page.url.search} onSearch={changeSearch} />

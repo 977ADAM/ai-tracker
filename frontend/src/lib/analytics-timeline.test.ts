@@ -76,9 +76,7 @@ describe('historical chart geometry and values', () => {
   });
 
   it('formats timestamps in UTC independently of browser timezone', () => {
-    expect(timelineDate('2026-11-02T02:03:04+03:00')).toBe(
-      timelineDate('2026-11-01T23:03:04Z'),
-    );
+    expect(timelineDate('2026-11-02T02:03:04+03:00')).toBe(timelineDate('2026-11-01T23:03:04Z'));
     expect(timelineDate('invalid')).toBe('invalid');
   });
 });
@@ -112,9 +110,24 @@ describe('timeline scope', () => {
     expect(sameTimelineScope(report, timeline)).toBe(true);
     expect(sameTimelineScope(report, { ...timeline, series_key: 'other' })).toBe(false);
     expect(sameTimelineScope(report, { ...timeline, analytics_version: 'other' })).toBe(false);
-    expect(sameTimelineScope(report, { ...timeline, period: { ...timeline.period, end_date: '2026-11-29' } })).toBe(false);
-    expect(sameTimelineScope(report, { ...timeline, filters: { ...timeline.filters, complete_only: false } })).toBe(false);
-    expect(sameTimelineScope(report, { ...timeline, measurements: { ...timeline.measurements, included: 1 } })).toBe(false);
+    expect(
+      sameTimelineScope(report, {
+        ...timeline,
+        period: { ...timeline.period, end_date: '2026-11-29' },
+      }),
+    ).toBe(false);
+    expect(
+      sameTimelineScope(report, {
+        ...timeline,
+        filters: { ...timeline.filters, complete_only: false },
+      }),
+    ).toBe(false);
+    expect(
+      sameTimelineScope(report, {
+        ...timeline,
+        measurements: { ...timeline.measurements, included: 1 },
+      }),
+    ).toBe(false);
     expect(sameTimelineScope(report, { ...timeline, timeline: [] })).toBe(false);
   });
 });

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { analyticsSearch, includeSelected, modelOptions, optionsScope, parseAnalyticsQuery, periodPreset, presetDates, promptOptions, validateAnalyticsQuery } from './analytics-filters';
+import {
+  analyticsSearch,
+  includeSelected,
+  modelOptions,
+  optionsScope,
+  parseAnalyticsQuery,
+  periodPreset,
+  presetDates,
+  promptOptions,
+  validateAnalyticsQuery,
+} from './analytics-filters';
 import type { AnalyticsModel, AnalyticsPrompt } from './analytics-types';
 
 const now = new Date('2026-03-01T00:05:00Z');
@@ -7,7 +17,14 @@ const key = 'a'.repeat(64);
 
 describe('analytics URL filters', () => {
   it('round-trips encoded sample filters, false, and unrelated parameters', () => {
-    const query = { ...presetDates(7, now), series_key: 's&1', model_key: key, group: 'A & Б', category: 'sales', complete_only: false };
+    const query = {
+      ...presetDates(7, now),
+      series_key: 's&1',
+      model_key: key,
+      group: 'A & Б',
+      category: 'sales',
+      complete_only: false,
+    };
     const search = analyticsSearch('?tab=other&group=old', query);
     expect(parseAnalyticsQuery(search)).toEqual(query);
     expect(new URLSearchParams(search).get('tab')).toBe('other');
@@ -24,7 +41,9 @@ describe('analytics URL filters', () => {
     expect(periodPreset(query, now)).toBe(days);
   });
   it('allows leap day and the maximum inclusive span', () => {
-    expect(() => validateAnalyticsQuery({ start_date: '2024-01-01', end_date: '2024-12-31' })).not.toThrow();
+    expect(() =>
+      validateAnalyticsQuery({ start_date: '2024-01-01', end_date: '2024-12-31' }),
+    ).not.toThrow();
     expect(periodPreset({ start_date: '2024-02-29', end_date: '2024-03-01' }, now)).toBeNull();
   });
   it.each([
@@ -40,19 +59,43 @@ describe('analytics URL filters', () => {
     '?model_key=bad',
   ])('rejects invalid URL %s', (search) => expect(() => parseAnalyticsQuery(search)).toThrow());
   it('removes all sample filters from option requests', () => {
-    expect(optionsScope({ series_key: 's', complete_only: false, group: 'a', category: 'b', connection_id: 'c', model_key: key })).toEqual({ start_date: undefined, end_date: undefined, series_key: 's', complete_only: false });
+    expect(
+      optionsScope({
+        series_key: 's',
+        complete_only: false,
+        group: 'a',
+        category: 'b',
+        connection_id: 'c',
+        model_key: key,
+      }),
+    ).toEqual({
+      start_date: undefined,
+      end_date: undefined,
+      series_key: 's',
+      complete_only: false,
+    });
   });
 });
 
 describe('historical filter choices', () => {
   it('uses stable model keys even when display names coincide', () => {
-    const model = { name: 'Same', model: 'm', answer_mode: 'plain', model_key: key } as AnalyticsModel;
+    const model = {
+      name: 'Same',
+      model: 'm',
+      answer_mode: 'plain',
+      model_key: key,
+    } as AnalyticsModel;
     const options = modelOptions([model, { ...model, model_key: 'b'.repeat(64) }, model]);
     expect(options.map((option) => option.value)).toEqual([key, 'b'.repeat(64)]);
     expect(options[0].label).not.toBe(options[1].label);
   });
   it("only offers actual group/category combinations and matches the backend's ungrouped label", () => {
-    const prompts = [{ group: 'A', category: 'sales' }, { group: 'B', category: 'info' }, { group: 'A', category: 'sales' }, { group: null, category: null }] as AnalyticsPrompt[];
+    const prompts = [
+      { group: 'A', category: 'sales' },
+      { group: 'B', category: 'info' },
+      { group: 'A', category: 'sales' },
+      { group: null, category: null },
+    ] as AnalyticsPrompt[];
     expect(promptOptions(prompts, 'category', 'A')).toEqual([{ value: 'sales', label: 'sales' }]);
     expect(promptOptions(prompts, 'group', 'info')).toEqual([{ value: 'B', label: 'B' }]);
     expect(promptOptions(prompts, 'group')).toHaveLength(3);

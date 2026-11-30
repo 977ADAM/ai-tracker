@@ -16,7 +16,13 @@ export function overviewFixture(): AnalyticsOverview {
       category: null,
       include_sources: false,
     },
-    measurements: { total: 3, included: 2, excluded: 1, excluded_incomplete: 1, excluded_sample: 0 },
+    measurements: {
+      total: 3,
+      included: 2,
+      excluded: 1,
+      excluded_incomplete: 1,
+      excluded_sample: 0,
+    },
     warnings: [],
     metrics: {
       planned_answers: 20,

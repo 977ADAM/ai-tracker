@@ -50,7 +50,11 @@
     error = '';
     report = null;
     try {
-      const result = await getAnalyticsTimeline(overview.project_id, timelineQuery(overview), controller.signal);
+      const result = await getAnalyticsTimeline(
+        overview.project_id,
+        timelineQuery(overview),
+        controller.signal,
+      );
       if (disposed) return;
       if (!sameTimelineScope(overview, result)) {
         throw new Error('Данные замеров изменились. Обновите отчёт целиком.');
@@ -132,7 +136,8 @@
             onpointermove={selectPoint}
           >
             {#each ticks as tick (tick)}
-              {@const y = chartBounds.bottom - (tick / 100) * (chartBounds.bottom - chartBounds.top)}
+              {@const y =
+                chartBounds.bottom - (tick / 100) * (chartBounds.bottom - chartBounds.top)}
               <line
                 x1={chartBounds.left}
                 x2={chartBounds.right}
@@ -145,8 +150,8 @@
                 {y}
                 text-anchor="end"
                 dominant-baseline="middle"
-                class="fill-muted text-xs"
-              >{tick}%</text>
+                class="fill-muted text-xs">{tick}%</text
+              >
             {/each}
             <path
               d={geometry.path}
@@ -176,7 +181,11 @@
                   stroke-width="1.5"
                   class={dot.complete ? 'fill-accent stroke-white' : 'fill-white stroke-accent'}
                 >
-                  <title>{timelineDate(points[index].created_at)}: {analyticsPercent(timelineValue(points[index], metric))}</title>
+                  <title
+                    >{timelineDate(points[index].created_at)}: {analyticsPercent(
+                      timelineValue(points[index], metric),
+                    )}</title
+                  >
                 </circle>
               {/if}
             {/each}
@@ -184,20 +193,23 @@
               x={timelineX(0, points.length)}
               y={chartBounds.height - 8}
               text-anchor={points.length === 1 ? 'middle' : 'start'}
-              class="fill-muted text-xs"
-            >{timelineDate(points[0].created_at)}</text>
+              class="fill-muted text-xs">{timelineDate(points[0].created_at)}</text
+            >
             {#if points.length > 1}
               <text
                 x={chartBounds.right}
                 y={chartBounds.height - 8}
                 text-anchor="end"
                 class="fill-muted text-xs"
-              >{timelineDate(points[points.length - 1].created_at)}</text>
+                >{timelineDate(points[points.length - 1].created_at)}</text
+              >
             {/if}
           </svg>
         </div>
       {:else}
-        <p class="rounded-lg bg-canvas p-3 text-sm text-muted">Нет значений для выбранной метрики.</p>
+        <p class="rounded-lg bg-canvas p-3 text-sm text-muted">
+          Нет значений для выбранной метрики.
+        </p>
       {/if}
       {#if points.length > 1}
         <label class="flex flex-col gap-1 text-xs font-medium text-muted">
@@ -224,17 +236,23 @@
         >
           <p class="font-medium text-ink">{timelineDate(selected.created_at)}</p>
           <p class="mt-1 text-xs text-muted">
-            {measurementLabels[selected.status]} · {selected.complete ? 'Полный замер' : 'Неполный замер'}
+            {measurementLabels[selected.status]} · {selected.complete
+              ? 'Полный замер'
+              : 'Неполный замер'}
           </p>
-          <p class="mt-1 break-all text-xs text-muted">ID: {selected.measurement_id}</p>
+          <p class="mt-1 text-xs break-all text-muted">ID: {selected.measurement_id}</p>
           <dl class="mt-3 grid gap-2 sm:grid-cols-2">
             <div>
               <dt class="text-xs text-muted">{metricLabel}</dt>
-              <dd class="font-semibold text-ink tabular-nums">{analyticsPercent(timelineValue(selected, metric))}</dd>
+              <dd class="font-semibold text-ink tabular-nums">
+                {analyticsPercent(timelineValue(selected, metric))}
+              </dd>
             </div>
             <div>
               <dt class="text-xs text-muted">Успешные ответы</dt>
-              <dd class="tabular-nums">{selected.metrics.successful_answers} / {selected.metrics.planned_answers}</dd>
+              <dd class="tabular-nums">
+                {selected.metrics.successful_answers} / {selected.metrics.planned_answers}
+              </dd>
             </div>
             {#if hasTimelineDelta(metric)}
               <div>
@@ -255,7 +273,8 @@
       {/if}
       <p class="text-xs text-muted">
         По горизонтали — порядок замеров (равные интервалы, не шкала времени). «—» — нет данных,
-        пропуски не заменяются нулём. Пустые маркеры — неполные замеры. Изменения в п.п. рассчитаны API.
+        пропуски не заменяются нулём. Пустые маркеры — неполные замеры. Изменения в п.п. рассчитаны
+        API.
       </p>
     {/if}
   {/if}

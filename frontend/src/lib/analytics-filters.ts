@@ -42,7 +42,8 @@ export function parseAnalyticsQuery(search: string): AnalyticsQuery {
     if (!values.length) continue;
     const value = values[0];
     if (key === 'complete_only') {
-      if (value !== 'true' && value !== 'false') throw new Error('Некорректный фильтр полноты замеров.');
+      if (value !== 'true' && value !== 'false')
+        throw new Error('Некорректный фильтр полноты замеров.');
       query[key] = value === 'true';
     } else query[key] = value;
   }
@@ -63,17 +64,25 @@ export function analyticsSearch(search: string, query: AnalyticsQuery): string {
   return result ? `?${result}` : '';
 }
 
-export function presetDates(days: PeriodPreset, now = new Date()): Pick<AnalyticsQuery, 'start_date' | 'end_date'> {
+export function presetDates(
+  days: PeriodPreset,
+  now = new Date(),
+): Pick<AnalyticsQuery, 'start_date' | 'end_date'> {
   const end = now.toISOString().slice(0, 10);
-  return { start_date: new Date(dateMillis(end) - (days - 1) * dayMs).toISOString().slice(0, 10), end_date: end };
+  return {
+    start_date: new Date(dateMillis(end) - (days - 1) * dayMs).toISOString().slice(0, 10),
+    end_date: end,
+  };
 }
 
 export function periodPreset(query: AnalyticsQuery, now = new Date()): PeriodPreset | null {
   if (!query.start_date && !query.end_date) return 30;
-  return periodPresets.find((days) => {
-    const dates = presetDates(days, now);
-    return dates.start_date === query.start_date && dates.end_date === query.end_date;
-  }) ?? null;
+  return (
+    periodPresets.find((days) => {
+      const dates = presetDates(days, now);
+      return dates.start_date === query.start_date && dates.end_date === query.end_date;
+    }) ?? null
+  );
 }
 
 /** Options must not be restricted by the active sample itself. */
@@ -83,20 +92,35 @@ export function optionsScope(query: AnalyticsQuery): AnalyticsQuery {
 }
 
 export type FilterOption = { value: string; label: string };
-export function includeSelected(options: FilterOption[], selected: string, label: string): FilterOption[] {
+export function includeSelected(
+  options: FilterOption[],
+  selected: string,
+  label: string,
+): FilterOption[] {
   return selected && !options.some((option) => option.value === selected)
     ? [...options, { value: selected, label }]
     : options;
 }
 
 export function modelOptions(models: AnalyticsModel[]): FilterOption[] {
-  return Array.from(new Map(models.map((model) => [model.model_key, {
-    value: model.model_key,
-    label: `${model.name} · ${model.model} · ${model.answer_mode} · ${model.model_key.slice(0, 8)}`,
-  }])).values());
+  return Array.from(
+    new Map(
+      models.map((model) => [
+        model.model_key,
+        {
+          value: model.model_key,
+          label: `${model.name} · ${model.model} · ${model.answer_mode} · ${model.model_key.slice(0, 8)}`,
+        },
+      ]),
+    ).values(),
+  );
 }
 
-export function promptOptions(prompts: AnalyticsPrompt[], field: 'group' | 'category', other?: string): FilterOption[] {
+export function promptOptions(
+  prompts: AnalyticsPrompt[],
+  field: 'group' | 'category',
+  other?: string,
+): FilterOption[] {
   const otherField = field === 'group' ? 'category' : 'group';
   const valueFor = (prompt: AnalyticsPrompt, key: 'group' | 'category') =>
     key === 'group' ? prompt.group || 'Без группы' : prompt.category;
@@ -104,5 +128,6 @@ export function promptOptions(prompts: AnalyticsPrompt[], field: 'group' | 'cate
     .filter((prompt) => !other || valueFor(prompt, otherField) === other)
     .map((prompt) => valueFor(prompt, field));
   return [...new Set(values.filter((value): value is string => value !== null && !!value.trim()))]
-    .sort((a, b) => a.localeCompare(b, 'ru')).map((value) => ({ value, label: value }));
+    .sort((a, b) => a.localeCompare(b, 'ru'))
+    .map((value) => ({ value, label: value }));
 }

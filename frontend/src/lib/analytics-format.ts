@@ -80,5 +80,7 @@ const warnings: Record<string, string> = {
 };
 
 export function analyticsWarning(code: string): string {
-  return Object.prototype.hasOwnProperty.call(warnings, code) ? warnings[code] : 'Дополнительное предупреждение аналитики.';
+  return Object.prototype.hasOwnProperty.call(warnings, code)
+    ? warnings[code]
+    : 'Дополнительное предупреждение аналитики.';
 }

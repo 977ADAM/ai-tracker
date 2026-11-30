@@ -8,7 +8,10 @@ import type {
   AnalyticsTimeline,
 } from '$lib/analytics-types';
 
-function analyticsPath(projectId: string, endpoint: 'overview' | 'series' | 'timeline' | 'models' | 'prompts'): string {
+function analyticsPath(
+  projectId: string,
+  endpoint: 'overview' | 'series' | 'timeline' | 'models' | 'prompts',
+): string {
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(projectId)) throw new Error('Некорректный ID проекта');
   return `/api/projects/${projectId}/analytics/${endpoint}`;
 }
@@ -37,8 +40,16 @@ export async function getAnalyticsOverview(
   return result;
 }
 
-export async function getAnalyticsSeries(projectId: string, signal?: AbortSignal): Promise<AnalyticsSeries> {
-  const result = await projectRequest<AnalyticsSeries>(analyticsPath(projectId, 'series'), 'GET', undefined, signal);
+export async function getAnalyticsSeries(
+  projectId: string,
+  signal?: AbortSignal,
+): Promise<AnalyticsSeries> {
+  const result = await projectRequest<AnalyticsSeries>(
+    analyticsPath(projectId, 'series'),
+    'GET',
+    undefined,
+    signal,
+  );
   if (result?.project_id !== projectId) throw new Error('Некорректный проект аналитики');
   if (!Array.isArray(result.items)) throw new Error('Некорректный список серий');
   return result;
@@ -87,7 +98,11 @@ export async function getAnalyticsPrompts(
     undefined,
     signal,
   );
-  if (result?.project_id !== projectId || !Array.isArray(result.prompts) || !Array.isArray(result.groups))
+  if (
+    result?.project_id !== projectId ||
+    !Array.isArray(result.prompts) ||
+    !Array.isArray(result.groups)
+  )
     throw new Error('Некорректный список промптов');
   return result;
 }

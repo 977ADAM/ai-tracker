@@ -85,7 +85,10 @@ export type AnalyticsSeriesItem = {
 
 export type AnalyticsSeries = { project_id: string; items: AnalyticsSeriesItem[] };
 
-export type AnalyticsModel = Omit<AnalyticsMetrics, 'share_of_voice' | 'share_of_voice_denominator'> & {
+export type AnalyticsModel = Omit<
+  AnalyticsMetrics,
+  'share_of_voice' | 'share_of_voice_denominator'
+> & {
   model_key: string;
   connection_id: string;
   name: string;
@@ -126,7 +129,13 @@ export type AnalyticsModels = AnalyticsMetadata & { models: AnalyticsModel[] };
 
 export type AnalyticsVisibilityMetrics = Pick<
   AnalyticsMetrics,
-  'planned_answers' | 'successful_answers' | 'brand_mentions' | 'visibility' | 'coverage' | 'sentiment' | 'positive_sentiment'
+  | 'planned_answers'
+  | 'successful_answers'
+  | 'brand_mentions'
+  | 'visibility'
+  | 'coverage'
+  | 'sentiment'
+  | 'positive_sentiment'
 >;
 
 export type AnalyticsPrompt = AnalyticsVisibilityMetrics & {

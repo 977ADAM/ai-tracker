@@ -235,7 +235,8 @@ export function validateAnalyticsPath(url: URL, method: string) {
   const keys = [...url.searchParams.keys()];
   if (
     keys.some(
-      (k) => match[2] === 'series' || !filterKeys.includes(k) || url.searchParams.getAll(k).length !== 1,
+      (k) =>
+        match[2] === 'series' || !filterKeys.includes(k) || url.searchParams.getAll(k).length !== 1,
     )
   )
     throw new Error('Некорректный фильтр аналитики');
@@ -252,9 +253,9 @@ export function validateAnalyticsPath(url: URL, method: string) {
 export function publicAnalytics(pathname: string, value: unknown) {
   const match = analyticsPath.exec(pathname),
     r = obj(value);
-  if (!match || str(r.project_id) !== match[1])
-    throw new Error('Некорректный проект аналитики');
-  if (match[2] === 'series') return { project_id: str(r.project_id), items: arr(r.items, seriesItem) };
+  if (!match || str(r.project_id) !== match[1]) throw new Error('Некорректный проект аналитики');
+  if (match[2] === 'series')
+    return { project_id: str(r.project_id), items: arr(r.items, seriesItem) };
   const base = metadata(r);
   switch (match[2]) {
     case 'overview':

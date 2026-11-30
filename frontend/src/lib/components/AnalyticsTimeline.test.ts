@@ -34,7 +34,9 @@ it('loads the pinned timeline and switches metrics and selected measurements wit
   await fireEvent.input(screen.getByRole('slider'), { target: { value: '0' } });
   expect(tooltip().getByText(/^0\s*%$/)).toBeTruthy();
   expect(tooltip().getByText('Первый замер в периоде.')).toBeTruthy();
-  await fireEvent.change(screen.getByLabelText('Метрика графика'), { target: { value: 'citation_rate' } });
+  await fireEvent.change(screen.getByLabelText('Метрика графика'), {
+    target: { value: 'citation_rate' },
+  });
   expect(screen.getByText('Нет значений для выбранной метрики.')).toBeTruthy();
   expect(screen.queryByRole('img')).toBeNull();
   expect(fetcher).toHaveBeenCalledTimes(1);
@@ -46,7 +48,8 @@ it('loads the pinned timeline and switches metrics and selected measurements wit
 
 it('handles the API error and retries independently', async () => {
   const overview = overviewFixture();
-  const fetcher = vi.fn()
+  const fetcher = vi
+    .fn()
     .mockResolvedValueOnce(json({ detail: 'Хранилище недоступно' }, 503))
     .mockResolvedValueOnce(json(timelineFixture(overview)));
   vi.stubGlobal('fetch', fetcher);
@@ -69,7 +72,13 @@ it('rejects a timeline from a different scope rather than mixing it with the KPI
 it('shows a single incomplete measurement without a fabricated delta', async () => {
   const overview = overviewFixture();
   overview.filters.complete_only = false;
-  overview.measurements = { total: 1, included: 1, excluded: 0, excluded_incomplete: 0, excluded_sample: 0 };
+  overview.measurements = {
+    total: 1,
+    included: 1,
+    excluded: 0,
+    excluded_incomplete: 0,
+    excluded_sample: 0,
+  };
   const timeline = timelineFixture(overview);
   timeline.timeline[0].complete = false;
   timeline.timeline[0].status = 'interrupted';
@@ -83,7 +92,13 @@ it('shows a single incomplete measurement without a fabricated delta', async () 
 
 it('renders an empty timeline without a fake chart', async () => {
   const overview = overviewFixture();
-  overview.measurements = { total: 0, included: 0, excluded: 0, excluded_incomplete: 0, excluded_sample: 0 };
+  overview.measurements = {
+    total: 0,
+    included: 0,
+    excluded: 0,
+    excluded_incomplete: 0,
+    excluded_sample: 0,
+  };
   vi.stubGlobal('fetch', async () => json(timelineFixture(overview)));
   render(AnalyticsTimeline, { overview });
   expect(await screen.findByText('Нет замеров для построения графика.')).toBeTruthy();
