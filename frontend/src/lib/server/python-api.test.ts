@@ -401,7 +401,7 @@ describe('provider settings BFF', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ version: '0.1.0', extra: 'ignored' }), {
+        new Response(JSON.stringify({ version: '0.2.0-alpha.1', extra: 'ignored' }), {
           headers: { 'content-type': 'application/json' },
         }),
       ),
@@ -412,7 +412,7 @@ describe('provider settings BFF', () => {
       'GET',
     );
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ version: '0.1.0' });
+    expect(await response.json()).toEqual({ version: '0.2.0-alpha.1' });
   });
 
   it('projects settings list responses from Python', async () => {
@@ -793,7 +793,7 @@ describe('the layout data the pages consume', () => {
             }),
           );
         if (String(url).endsWith('/api/version'))
-          return Promise.resolve(jsonResponse({ version: '0.1.0' }));
+          return Promise.resolve(jsonResponse({ version: '0.2.0-alpha.1' }));
         return Promise.resolve(new Response('nope', { status: 500 }));
       }),
     );
@@ -808,7 +808,7 @@ describe('the layout data the pages consume', () => {
       'settingsProviders',
       'version',
     ]);
-    expect(data.version).toBe('0.1.0');
+    expect(data.version).toBe('0.2.0-alpha.1');
     expect(data.providers).toEqual([]);
     expect(data.loadError).toBe('');
   });
