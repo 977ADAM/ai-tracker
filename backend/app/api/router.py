@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api.routers import (
+    budgets,
     config,
     measurements,
     pricing,
@@ -27,6 +28,7 @@ api_router.include_router(seo_settings.router)
 api_router.include_router(pricing.router)
 api_router.include_router(usage.router)
 api_router.include_router(projects.router)
+api_router.include_router(budgets.router)
 api_router.include_router(schedules.router)
 api_router.include_router(measurements.router)
 api_router.include_router(version.router)

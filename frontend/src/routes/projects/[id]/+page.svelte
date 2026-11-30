@@ -4,6 +4,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import ProjectHeader from '$lib/components/ProjectHeader.svelte';
+  import ProjectBudget from '$lib/components/ProjectBudget.svelte';
   import ProjectSchedule from '$lib/components/ProjectSchedule.svelte';
   import { onMount, untrack } from 'svelte';
   import type {
@@ -308,6 +309,7 @@
   </div>
   {#key project.id}
     <ProjectSchedule projectId={project.id} />
+    <ProjectBudget projectId={project.id} />
   {/key}
   {#if !ready}<div class="mt-6 rounded-xl border border-line bg-white p-6">
       <h2 class="font-semibold">Проект создан</h2>

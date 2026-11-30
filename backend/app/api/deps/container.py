@@ -18,6 +18,7 @@ import httpx
 
 from app.core.config import Settings
 from app.db.api_usage import ApiUsageRepository
+from app.db.budgets import BudgetRepository
 from app.db.connections import ConnectionRepository
 from app.db.measurements import MeasurementRepository
 from app.db.pricing import PricingRepository
@@ -69,6 +70,7 @@ class Container:
     schedules: ScheduleSettingsService
     pricing: PricingRepository
     usage_reports: UsageReportRepository
+    budgets: BudgetRepository
 
 
 def build_container(
@@ -166,5 +168,6 @@ def build_container(
                             enabled=settings.scheduler_enabled),
         pricing=PricingRepository(settings.database_url),
         usage_reports=UsageReportRepository(settings.database_url),
+        budgets=BudgetRepository(settings.database_url),
         schedules=ScheduleSettingsService(schedule_repository, enabled=settings.scheduler_enabled),
     )

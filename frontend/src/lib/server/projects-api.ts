@@ -13,6 +13,7 @@ import type {
   SearchRow,
   Page,
   ScheduleResponse,
+  BudgetResponse,
   ScheduleRun,
   SchedulePreviewResponse,
 } from '$lib/project-types';
@@ -303,7 +304,7 @@ export function projectPath(id?: string): string {
   return '/api/projects' + (id ? '/' + id : '');
 }
 const pathPattern =
-  /^\/api\/(?:projects(?:\/[a-zA-Z0-9_-]{1,100}(?:\/(?:measurements|generate|schedule(?:\/(?:preview|runs))?))?)?|measurements\/[a-zA-Z0-9_-]{1,100}(?:\/rows|\/cancel|\/progress)?)(?:\?[^#]*)?$/;
+  /^\/api\/(?:projects(?:\/[a-zA-Z0-9_-]{1,100}(?:\/(?:measurements|generate|budget|schedule(?:\/(?:preview|runs))?))?)?|measurements\/[a-zA-Z0-9_-]{1,100}(?:\/rows|\/cancel|\/progress)?)(?:\?[^#]*)?$/;
 function validatePath(path: string, method: string) {
   if (!pathPattern.test(path)) throw new Error('Некорректный путь');
   const u = new URL(path, 'http://local'),
@@ -331,14 +332,15 @@ function validatePath(path: string, method: string) {
   const generate = u.pathname.endsWith('/generate');
   const importPrompts = u.pathname === '/api/projects/import-prompts';
   const progressOnly = u.pathname.endsWith('/progress');
+  const budget = /^\/api\/projects\/[^/]+\/budget$/.test(u.pathname);
   const schedule = /^\/api\/projects\/[^/]+\/schedule$/.test(u.pathname);
   const schedulePreview = u.pathname.endsWith('/schedule/preview');
   const scheduleRuns = u.pathname.endsWith('/schedule/runs');
-  if ((progressOnly || schedule || schedulePreview) && u.search)
+  if ((progressOnly || budget || schedule || schedulePreview) && u.search)
     throw new Error('Некорректная страница');
   let allowed: string[];
   if (row || progressOnly || scheduleRuns) allowed = ['GET'];
-  else if (schedule) allowed = ['GET', 'PUT'];
+  else if (budget || schedule) allowed = ['GET', 'PUT'];
   else if (schedulePreview || cancel || generate || importPrompts) allowed = ['POST'];
   else if (history || collection) allowed = ['GET', 'POST'];
   else if (u.pathname.startsWith('/api/projects/')) allowed = ['GET', 'PUT', 'DELETE'];
@@ -394,8 +396,33 @@ function publicScheduleRun(v: unknown): ScheduleRun {
 function publicSchedulePreview(v: unknown): SchedulePreviewResponse {
   return { occurrences: arr(obj(v).occurrences, str) };
 }
+export function publicBudget(value: unknown): BudgetResponse {
+  const r = obj(value);
+  const money = (v: unknown) => {
+    const text = str(v);
+    if (!/^\d+(?:\.\d+)?$/.test(text)) throw new Error('Некорректная сумма');
+    return text;
+  };
+  const optionalMoney = (v: unknown) => v === null ? null : money(v);
+  const status = str(r.status);
+  if (!['disabled', 'unknown', 'blocked', 'warning', 'available'].includes(status))
+    throw new Error('Некорректный статус бюджета');
+  return {
+    revision: num(r.revision),
+    monthly_limit_usd: optionalMoney(r.monthly_limit_usd),
+    measurement_reserve_usd: optionalMoney(r.measurement_reserve_usd),
+    spent_usd: money(r.spent_usd),
+    remaining_usd: optionalMoney(r.remaining_usd),
+    last_measurement_cost_usd: optionalMoney(r.last_measurement_cost_usd),
+    unknown_calls: num(r.unknown_calls),
+    period_start: str(r.period_start),
+    period_end: str(r.period_end),
+    status: status as BudgetResponse['status'],
+  };
+}
 function projection(path: string, value: unknown, method: string): unknown {
   const u = new URL(path, 'http://local');
+  if (/^\/api\/projects\/[^/]+\/budget$/.test(u.pathname)) return publicBudget(value);
   if (/^\/api\/projects\/[^/]+\/schedule$/.test(u.pathname)) return publicSchedule(value);
   if (u.pathname.endsWith('/schedule/preview')) return publicSchedulePreview(value);
   if (u.pathname.endsWith('/schedule/runs')) return page(value, publicScheduleRun);

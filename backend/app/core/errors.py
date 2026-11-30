@@ -53,3 +53,11 @@ class ScheduleRevisionConflict(AppError):
 
 class PricingRevisionConflict(AppError):
     """The tariff was edited since the client loaded it."""
+
+
+class BudgetExceeded(AppError):
+    """New measurement admission was denied by a project budget."""
+
+
+class BudgetRevisionConflict(AppError):
+    """The budget was edited since the client loaded it."""

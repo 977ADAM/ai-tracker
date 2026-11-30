@@ -184,3 +184,16 @@ export interface ScheduleRun {
     | 'failed';
   measurement_id: string | null;
 }
+
+export type BudgetResponse = {
+  revision: number;
+  monthly_limit_usd: string | null;
+  measurement_reserve_usd: string | null;
+  spent_usd: string;
+  remaining_usd: string | null;
+  last_measurement_cost_usd: string | null;
+  unknown_calls: number;
+  period_start: string;
+  period_end: string;
+  status: 'disabled' | 'unknown' | 'blocked' | 'warning' | 'available';
+};

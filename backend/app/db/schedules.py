@@ -3,7 +3,8 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from app.core.errors import RunNotFound, ScheduleRevisionConflict, ValidationError
+from app.core.errors import BudgetExceeded, RunNotFound, ScheduleRevisionConflict, ValidationError
+from app.db.budgets import require_budget
 from app.db.measurements import MeasurementRepository
 from app.db.project_storage import ProjectStorage, cursor_decode, cursor_encode
 from app.domain.schedule_calendar import next_occurrence
@@ -130,7 +131,12 @@ class ScheduleRepository(ProjectStorage):
             elif prepared is None:
                 outcome = "failed"
             else:
-                outcome = "enqueued"
+                try:
+                    require_budget(db, project_id, now)
+                except BudgetExceeded:
+                    outcome = "skipped_budget"
+                else:
+                    outcome = "enqueued"
             next_run = next_occurrence(current, now)
             existing = db.execute(
                 "SELECT 1 FROM schedule_runs WHERE project_id=? AND scheduled_for=?",

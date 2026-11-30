@@ -1,6 +1,7 @@
 """Short, independent transactions for the append-only API attempt ledger."""
 
 from app.core.errors import RunNotFound
+from app.db.budgets import lock_project
 from app.db.project_storage import ProjectStorage
 from app.db.pricing import current_tariff
 from app.domain.pricing import calculate_cost
@@ -14,6 +15,8 @@ class ApiUsageRepository(ProjectStorage):
                 if row is None:
                     raise RunNotFound("Замер не найден")
                 project_id = row["project_id"]
+            if project_id is not None:
+                lock_project(db, project_id)
             tariff = current_tariff(db, provider, model) if model or operation == "search_submit" else None
             pricing_id = tariff["id"] if tariff else None
             db.execute("""INSERT INTO api_usage
@@ -24,6 +27,9 @@ class ApiUsageRepository(ProjectStorage):
 
     def finish(self, id, operation, outcome, duration_ms, stats):
         with self.connection(True) as db:
+            owner = db.execute("SELECT project_id FROM api_usage WHERE id=?", (id,)).fetchone()
+            if owner is not None and owner["project_id"] is not None:
+                lock_project(db, owner["project_id"])
             row = db.execute("""SELECT operation, pricing_id FROM api_usage
                 WHERE id=? AND outcome='started' FOR UPDATE""", (id,)).fetchone()
             if row is None:

@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from app.core import database
 from app.core.errors import RunConflict, RunNotFound, ValidationError
+from app.db.budgets import require_budget
 from app.db.project_storage import (
     ProjectStorage,
     cursor_decode,
@@ -74,6 +75,7 @@ class MeasurementRepository(ProjectStorage):
                     (project_id,),
                 ).fetchone():
                     raise RunConflict("Замер проекта уже выполняется")
+                require_budget(db, project_id)
                 self.insert_rows(db, id, project_id, snapshot, estimate, status)
         except database.IntegrityError as exc:
             raise RunConflict("Замер проекта уже выполняется") from exc

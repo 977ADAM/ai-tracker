@@ -11,6 +11,8 @@ from fastapi.responses import JSONResponse
 from app.api.diagnostics import REQUEST_ID_HEADER, route_template
 from app.core.errors import (
     AppError,
+    BudgetExceeded,
+    BudgetRevisionConflict,
     ConfigurationError,
     PricingRevisionConflict,
     ProjectRevisionConflict,
@@ -30,6 +32,8 @@ STATUS_BY_ERROR: tuple[tuple[type[AppError], int], ...] = (
     (StorageError, 503),
     (RunNotFound, 404),
     (RunConflict, 409),
+    (BudgetExceeded, 409),
+    (BudgetRevisionConflict, 409),
     (ProjectRevisionConflict, 409),
     (ScheduleRevisionConflict, 409),
     (PricingRevisionConflict, 409),
