@@ -25,6 +25,7 @@ from app.domain.seo_answer import SeoAnswerProvider, SeoConnectionSnapshot
 from app.integrations.sentiment import LlmSentimentClassifier
 from app.service.async_database import run_db
 from app.service.measurement_worker import MeasurementWorker
+from app.service.measurement_limits import MeasurementLimits
 
 if TYPE_CHECKING:
     from app.db.measurements import MeasurementRepository
@@ -48,6 +49,7 @@ class MeasurementService:
         provider_factory: Callable[[SeoConnectionSnapshot, str], SeoAnswerProvider],
         *,
         parallel_models: int = 3,
+        limits: MeasurementLimits | None = None,
     ) -> None:
         self.repository, self.projects, self.connections = (
             repository,
@@ -59,7 +61,7 @@ class MeasurementService:
             search_settings,
             provider_factory,
         )
-        self.worker = MeasurementWorker(repository, parallel_models=parallel_models)
+        self.worker = MeasurementWorker(repository, parallel_models=parallel_models, limits=limits)
         self.tasks: dict[str, asyncio.Task[None]] = {}
         self.events: dict[str, asyncio.Event] = {}
 

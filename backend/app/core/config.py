@@ -82,6 +82,15 @@ def parse_parallel_models(value: str | None) -> int:
     return count if 1 <= count <= 5 else 3
 
 
+def parse_measurement_limit(value: str | None, default: int) -> int:
+    """Bound process-local concurrency; malformed values use the default."""
+    try:
+        count = int(value) if value is not None else default
+    except (ValueError, TypeError):
+        return default
+    return count if 1 <= count <= 16 else default
+
+
 # Built-in connection templates. Empty means the app ships no preconfigured
 # connections and every connection is created by the user in the settings
 # screen. Fill this tuple to ship templates again; the preset code paths stay
@@ -117,6 +126,10 @@ class Settings:
     seo_llm_model: str | None = None
     seo_llm_api_key: str | None = None
     measurement_parallel_models: int = 3
+    measurement_global_models: int = 5
+    measurement_per_connection: int = 2
+    measurement_global_sentiment: int = 3
+    measurement_global_search: int = 2
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -132,6 +145,18 @@ class Settings:
             seo_llm_api_key=first_value(source, SEO_LLM_API_KEY_VARIABLES),
             measurement_parallel_models=parse_parallel_models(
                 source.get("AI_TRACKER_MEASUREMENT_PARALLEL_MODELS")
+            ),
+            measurement_global_models=parse_measurement_limit(
+                source.get("AI_TRACKER_MEASUREMENT_GLOBAL_MODELS"), 5
+            ),
+            measurement_per_connection=parse_measurement_limit(
+                source.get("AI_TRACKER_MEASUREMENT_PER_CONNECTION"), 2
+            ),
+            measurement_global_sentiment=parse_measurement_limit(
+                source.get("AI_TRACKER_MEASUREMENT_GLOBAL_SENTIMENT"), 3
+            ),
+            measurement_global_search=parse_measurement_limit(
+                source.get("AI_TRACKER_MEASUREMENT_GLOBAL_SEARCH"), 2
             ),
         )
 

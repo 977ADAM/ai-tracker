@@ -30,6 +30,7 @@ from app.integrations.seo_answer import build_seo_answer_provider
 from app.service.config import ConfigService
 from app.service.connections import ConnectionService
 from app.service.measurements import MeasurementService
+from app.service.measurement_limits import MeasurementLimits
 from app.service.project_generation import ProjectGenerationService
 from app.service.projects import ProjectService
 from app.service.provider_settings import ProviderSettingsService
@@ -122,6 +123,12 @@ def build_container(
         search_settings,
         lambda snapshot, key: build_seo_answer_provider(snapshot, key, settings, text_factory=factory),
         parallel_models=settings.measurement_parallel_models,
+        limits=MeasurementLimits(
+            models=settings.measurement_global_models,
+            per_connection=settings.measurement_per_connection,
+            sentiment=settings.measurement_global_sentiment,
+            search=settings.measurement_global_search,
+        ),
     )
     projects = ProjectService(project_repository, measurement_repository, connections)
     return Container(
