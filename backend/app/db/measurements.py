@@ -419,59 +419,70 @@ class MeasurementRepository(ProjectStorage):
                 ) previous ON TRUE""",
                 (list(project_ids), SUMMARY_METRIC_VERSION),
             ).fetchall()
-            if not selected:
-                return {}
-            rows = {row["id"]: row for row in selected}
-            previous_ids = sorted(
+            reports = self._reports_for_rows(db, selected)
+            result = {}
+            for report in reports:
+                result.setdefault(report["project_id"], {})[report["status"]] = report
+            return result
+
+    def _reports_for_rows(self, db, selected):
+        """Build reports and their comparisons in batches on one connection.
+
+        Each selected row supplies its current-version cache and the ID of its
+        preceding compatible completed measurement. Only cache misses require
+        reading evidence. The number of statements is independent of page size.
+        """
+        if not selected:
+            return []
+        rows = {row["id"]: row for row in selected}
+        previous_ids = sorted(
+            {
+                row["previous_id"]
+                for row in selected
+                if row["previous_id"] and row["previous_id"] not in rows
+            }
+        )
+        if previous_ids:
+            rows.update(
                 {
-                    row["previous_id"]
-                    for row in selected
-                    if row["previous_id"] and row["previous_id"] not in rows
+                    row["id"]: row
+                    for row in db.execute(
+                        """SELECT m.*, s.aggregates AS cached_aggregates
+                           FROM project_measurements m
+                           LEFT JOIN measurement_summaries s ON s.measurement_id=m.id
+                               AND s.metric_version=? AND m.status='completed'
+                           WHERE m.id=ANY(?)""",
+                        (SUMMARY_METRIC_VERSION, previous_ids),
+                    )
                 }
             )
-            if previous_ids:
-                rows.update(
-                    {
-                        row["id"]: row
-                        for row in db.execute(
-                            """SELECT m.*, s.aggregates AS cached_aggregates
-                               FROM project_measurements m
-                               LEFT JOIN measurement_summaries s ON s.measurement_id=m.id
-                                   AND s.metric_version=? AND m.status='completed'
-                               WHERE m.id=ANY(?)""",
-                            (SUMMARY_METRIC_VERSION, previous_ids),
-                        )
-                    }
-                )
-            model_rows = defaultdict(list)
-            search_rows = defaultdict(list)
-            ids = [id for id, row in rows.items() if row["cached_aggregates"] is None]
-            if ids:
-                for row in db.execute(
-                    "SELECT * FROM project_model_rows WHERE measurement_id=ANY(?) ORDER BY measurement_id,query_index,connection_id",
-                    (ids,),
-                ):
-                    model_rows[row["measurement_id"]].append(row)
-                for row in db.execute(
-                    "SELECT * FROM project_search_rows WHERE measurement_id=ANY(?) ORDER BY measurement_id,query_index",
-                    (ids,),
-                ):
-                    search_rows[row["measurement_id"]].append(row)
-            snapshots = {
-                id: self._snapshot_from_aggregates(row, row["cached_aggregates"])
-                if row["cached_aggregates"] is not None
-                else self._build_snapshot(row, model_rows[id], search_rows[id])
-                for id, row in rows.items()
-            }
-            result = {}
-            for row in selected:
-                # Comparisons must use the unmodified snapshot, not another
-                # dashboard report whose comparison has already been attached.
-                report = self._with_comparison(
-                    dict(snapshots[row["id"]]), snapshots.get(row["previous_id"])
-                )
-                result.setdefault(row["project_id"], {})[row["status"]] = report
-            return result
+        model_rows = defaultdict(list)
+        search_rows = defaultdict(list)
+        ids = [id for id, row in rows.items() if row["cached_aggregates"] is None]
+        if ids:
+            for row in db.execute(
+                "SELECT * FROM project_model_rows WHERE measurement_id=ANY(?) ORDER BY measurement_id,query_index,connection_id",
+                (ids,),
+            ):
+                model_rows[row["measurement_id"]].append(row)
+            for row in db.execute(
+                "SELECT * FROM project_search_rows WHERE measurement_id=ANY(?) ORDER BY measurement_id,query_index",
+                (ids,),
+            ):
+                search_rows[row["measurement_id"]].append(row)
+        snapshots = {
+            id: self._snapshot_from_aggregates(row, row["cached_aggregates"])
+            if row["cached_aggregates"] is not None
+            else self._build_snapshot(row, model_rows[id], search_rows[id])
+            for id, row in rows.items()
+        }
+        # Do not attach comparison data to the shared source snapshots.
+        return [
+            self._with_comparison(
+                dict(snapshots[row["id"]]), snapshots.get(row["previous_id"])
+            )
+            for row in selected
+        ]
 
     def list_page(self, project_id, cursor=None, limit=20):
         if not 1 <= limit <= 100:
@@ -490,10 +501,27 @@ class MeasurementRepository(ProjectStorage):
             args.extend(value)
         with self.connection() as db:
             rows = db.execute(
-                f"SELECT * FROM project_measurements WHERE project_id=? {where} ORDER BY created_at DESC,id DESC LIMIT ?",
-                (*args, limit + 1),
+                f"""WITH selected AS (
+                    SELECT * FROM project_measurements
+                    WHERE project_id=? {where}
+                    ORDER BY created_at DESC,id DESC LIMIT ?
+                )
+                SELECT selected.*, previous.id AS previous_id, s.aggregates AS cached_aggregates
+                FROM selected
+                LEFT JOIN measurement_summaries s ON s.measurement_id=selected.id
+                    AND s.metric_version=? AND selected.status='completed'
+                LEFT JOIN LATERAL (
+                    SELECT id FROM project_measurements
+                    WHERE project_id=selected.project_id
+                      AND comparison_key=selected.comparison_key
+                      AND status='completed'
+                      AND (created_at,id)<(selected.created_at,selected.id)
+                    ORDER BY created_at DESC,id DESC LIMIT 1
+                ) previous ON TRUE
+                ORDER BY selected.created_at DESC,selected.id DESC""",
+                (*args, limit + 1, SUMMARY_METRIC_VERSION),
             ).fetchall()
-            items = [self._get(db, row["id"]) for row in rows[:limit]]
+            items = self._reports_for_rows(db, rows[:limit])
         return {
             "items": items,
             "cursor": cursor_encode([items[-1]["created_at"], items[-1]["id"]])

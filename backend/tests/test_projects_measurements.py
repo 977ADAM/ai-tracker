@@ -126,6 +126,123 @@ def test_the_history_page_reads_a_whole_page_on_one_connection(database_dsn):
     assert borrowed == 1
 
 
+def test_history_batches_cached_reports_and_preserves_cursor(database_dsn, monkeypatch):
+    runs = MeasurementRepository(database_dsn)
+    p = ProjectRepository(database_dsn).create(normalize_project(project()))
+    created = []
+    for i in range(5):
+        run = runs.create(p["id"], snapshot(), {})
+        runs.save_answer(
+            run,
+            (0, "m1"),
+            SeoAnswer(
+                "Додопицца" if i % 2 else "Другой бренд",
+                "text", "not_requested", (), (), "test", None,
+            ),
+        )
+        runs.finish(run, "completed")
+        created.append(run)
+
+    # Force timestamp ties to verify the ID tie-breaker in both the cursor
+    # and the preceding-measurement lookup.
+    with runs.connection(True) as db:
+        db.execute(
+            "UPDATE project_measurements SET created_at=? WHERE project_id=?",
+            ("2026-01-01T00:00:00+00:00", p["id"]),
+        )
+    ordered = sorted(created, reverse=True)
+    expected = [runs.get(id) for id in ordered]
+    for current, previous in zip(expected, expected[1:]):
+        assert current["comparison"]["previous_id"] == previous["id"]
+    assert "previous_id" not in expected[-1]["comparison"]
+
+    statements = []
+    execute = database.Connection.execute
+
+    def counted(self, sql, params=()):
+        statements.append(sql)
+        return execute(self, sql, params)
+
+    monkeypatch.setattr(database.Connection, "execute", counted)
+    first = runs.list_page(p["id"], limit=2)
+    assert first["items"] == expected[:2]
+    assert len(statements) == 2  # Page plus the previous report outside it.
+    statements.clear()
+    second = runs.list_page(p["id"], cursor=first["cursor"], limit=2)
+    assert second["items"] == expected[2:4]
+    assert len(statements) == 2
+    statements.clear()
+    third = runs.list_page(p["id"], cursor=second["cursor"], limit=2)
+    assert third == {"items": expected[4:], "cursor": None}
+    assert len(statements) == 1
+    statements.clear()
+    assert runs.list_page(p["id"], limit=100) == {"items": expected, "cursor": None}
+    assert len(statements) == 1
+
+
+def test_history_batches_cache_misses_and_incompatible_measurements(database_dsn, monkeypatch):
+    runs = MeasurementRepository(database_dsn)
+    p = ProjectRepository(database_dsn).create(normalize_project(project()))
+
+    def create(saved_snapshot, status, day):
+        run = runs.create(p["id"], saved_snapshot, {})
+        runs.save_answer(
+            run, (0, "m1"),
+            SeoAnswer("Додопицца", "text", "not_requested", (), (), "test", None),
+        )
+        if status != "running":
+            runs.finish(run, status)
+        with runs.connection(True) as db:
+            db.execute(
+                "UPDATE project_measurements SET created_at=? WHERE id=?",
+                (f"2026-01-{day:02d}T00:00:00+00:00", run),
+            )
+        return run
+
+    first = create(snapshot(), "completed", 1)
+    different = snapshot()
+    different["classifier"]["model"] = "other"
+    incompatible = create(different, "completed", 2)
+    last = create(snapshot(), "completed", 3)
+    cancelled = create(snapshot(), "cancelled", 4)
+    active = create(snapshot(), "running", 5)
+    with runs.connection(True) as db:
+        db.execute("DELETE FROM measurement_summaries WHERE measurement_id=?", (last,))
+        db.execute(
+            "UPDATE measurement_summaries SET metric_version='obsolete',aggregates='{}'::jsonb WHERE measurement_id=?",
+            (first,),
+        )
+    ids = [active, cancelled, last, incompatible, first]
+    expected = [runs.get(id) for id in ids]
+    assert expected[2]["comparison"]["previous_id"] == first
+
+    statements = []
+    execute = database.Connection.execute
+
+    def counted(self, sql, params=()):
+        statements.append((sql, params))
+        return execute(self, sql, params)
+
+    monkeypatch.setattr(database.Connection, "execute", counted)
+    page = runs.list_page(p["id"], limit=2)
+    assert page["items"] == expected[:2]
+    assert len(statements) == 4  # Includes previous outside the page and cache misses.
+    statements.clear()
+    rest = runs.list_page(p["id"], cursor=page["cursor"], limit=3)
+    assert rest == {"items": expected[2:], "cursor": None}
+    assert len(statements) == 3
+    statements.clear()
+    assert runs.list_page(p["id"]) == {"items": expected, "cursor": None}
+    assert len(statements) == 3
+    for sql, params in statements[1:]:
+        assert set(params[0]) == {active, cancelled, last, first}
+        assert incompatible not in params[0]  # Its valid cache is sufficient.
+
+    runs.delete(first)
+    assert runs.list_page(p["id"])["items"][2] == runs.get(last)
+    assert "previous_id" not in runs.get(last)["comparison"]
+
+
 def test_dashboard_batches_reports_and_preserves_comparison(database_dsn, monkeypatch):
     projects = ProjectRepository(database_dsn)
     runs = MeasurementRepository(database_dsn)
