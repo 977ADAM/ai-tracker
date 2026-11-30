@@ -10,26 +10,29 @@
     onStart,
     onRename,
   }: {
-    project: Pick<Project, 'id' | 'name' | 'brand'>;
+    project: Pick<Project, 'id' | 'name' | 'brand' | 'revision'>;
     view?: 'mentions' | 'sources';
     ready?: boolean;
     active?: boolean;
     busy?: boolean;
     onStart: () => void;
-    onRename: (name: string) => Promise<void>;
+    onRename: (name: string, revision: number, id: string) => Promise<void>;
   } = $props();
   let editing = $state(false),
     name = $state(''),
     error = $state('');
+  let editRevision = 0;
+  let editId = '';
   async function rename(e: SubmitEvent) {
     e.preventDefault();
+    if (busy) return;
     error = '';
     if (!name.trim()) {
       error = 'Укажите название проекта';
       return;
     }
     try {
-      await onRename(name.trim());
+      await onRename(name.trim(), editRevision, editId);
       editing = false;
     } catch (e) {
       error = e instanceof Error ? e.message : 'Не удалось изменить название';
@@ -37,6 +40,8 @@
   }
   function edit() {
     name = project.name;
+    editRevision = project.revision;
+    editId = project.id;
     editing = true;
     error = '';
   }

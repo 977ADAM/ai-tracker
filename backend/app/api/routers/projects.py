@@ -8,7 +8,8 @@ from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, ConfigDict
 
 from app.api.deps.dependencies import ContainerDep
-from app.api.schemas.projects import ProjectRequest, ProjectResponse
+from app.api.schemas.common import ErrorResponse
+from app.api.schemas.projects import ProjectRequest, ProjectResponse, ProjectUpdateRequest
 from app.core.errors import ValidationError
 from app.domain.prompt_import import parse_prompt_file
 
@@ -51,9 +52,15 @@ def get_project(id: str, container: ContainerDep) -> dict:
     return container.projects.get(id)
 
 
-@router.put("/{id}", response_model=ProjectResponse)
-def update_project(id: str, payload: ProjectRequest, container: ContainerDep) -> dict:
-    return container.projects.update(id, payload.model_dump())
+@router.put(
+    "/{id}", response_model=ProjectResponse,
+    responses={409: {"model": ErrorResponse, "description": "Project revision conflict"}},
+)
+def update_project(id: str, payload: ProjectUpdateRequest, container: ContainerDep) -> dict:
+    return container.projects.update(
+        id, payload.model_dump(exclude={"expected_revision"}),
+        expected_revision=payload.expected_revision,
+    )
 
 
 @router.delete("/{id}", status_code=204)

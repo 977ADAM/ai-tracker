@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from app.core.errors import (
     AppError,
     ConfigurationError,
+    ProjectRevisionConflict,
     RunConflict,
     RunNotFound,
     StorageError,
@@ -26,6 +27,7 @@ STATUS_BY_ERROR: tuple[tuple[type[AppError], int], ...] = (
     (StorageError, 503),
     (RunNotFound, 404),
     (RunConflict, 409),
+    (ProjectRevisionConflict, 409),
 )
 
 INVALID_REQUEST_MESSAGE = "Некорректный запрос"

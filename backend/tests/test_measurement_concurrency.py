@@ -121,3 +121,32 @@ def test_delete_rechecks_active_measurements_after_project_lock(database_dsn):
         with pytest.raises(RunConflict):
             future.result(timeout=5)
     assert projects.get(p["id"])["id"] == p["id"]
+
+
+
+def test_concurrent_project_updates_cannot_overwrite_same_revision(database_dsn):
+    from app.core.errors import ProjectRevisionConflict
+
+    projects = ProjectRepository(database_dsn)
+    p = projects.create(normalize_project(project()))
+    winner = normalize_project(project(name="Первый"))
+    loser = normalize_project(project(name="Второй"))
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with projects.connection(True) as db:
+            db.execute("SELECT id FROM projects WHERE id=? FOR UPDATE", (p["id"],))
+            future = executor.submit(projects.update, p["id"], loser, p["revision"])
+            try:
+                assert waits_for_lock(db, future)
+                from app.db.project_storage import encode, stamp
+
+                db.execute(
+                    "UPDATE projects SET input_json=?,revision=revision+1,updated_at=? WHERE id=?",
+                    (encode(winner), stamp(), p["id"]),
+                )
+            finally:
+                db.commit()
+        with pytest.raises(ProjectRevisionConflict):
+            future.result(timeout=5)
+    current = projects.get(p["id"])
+    assert current["name"] == winner["name"]
+    assert current["revision"] == p["revision"] + 1

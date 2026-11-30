@@ -146,11 +146,15 @@
       busy = false;
     }
   }
-  async function renameProject(name: string) {
+  async function renameProject(name: string, revision: number, id: string) {
+    if (busy) return;
+    if (project.id !== id || project.revision !== revision)
+      throw new Error('Проект уже изменён. Сохраните свои правки отдельно и обновите страницу');
     mutation++;
     busy = true;
     try {
       const payload = {
+        expected_revision: revision,
         name,
         brand: project.brand,
         site_url: project.site_url,

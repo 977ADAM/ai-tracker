@@ -1,6 +1,6 @@
 """Allowlisted project payloads; domain validation owns business limits."""
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ProjectQuerySchema(BaseModel):
@@ -29,6 +29,10 @@ class ProjectRequest(BaseModel):
     connection_ids: list[str] = []
     yandex_enabled: bool = False
     yandex_region: int = 213
+
+
+class ProjectUpdateRequest(ProjectRequest):
+    expected_revision: int | None = Field(default=None, strict=True, ge=1)
 
 
 class ProjectResponse(ProjectRequest):

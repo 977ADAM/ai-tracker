@@ -32,5 +32,9 @@ class RunNotFound(AppError):
     """A saved run ID is unknown or was deleted."""
 
 
+class ProjectRevisionConflict(AppError):
+    """The project was changed since the editor loaded it."""
+
+
 class RunConflict(AppError):
     """An operation needs a terminal run but the run is still active."""

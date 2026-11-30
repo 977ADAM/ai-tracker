@@ -588,3 +588,28 @@ def test_progress_matches_full_report_without_loading_evidence(client, database_
     check()
     runs.delete(mid)
     assert client.get(path).status_code == 404
+
+
+
+def test_project_update_revision_contract(client):
+    payload = project(connection_ids=[])
+    created = client.post("/api/projects", json=payload).json()
+    path = f"/api/projects/{created['id']}"
+    revision = created["revision"]
+    first = client.put(path, json={**payload, "name": "Первый", "expected_revision": revision})
+    assert first.status_code == 200
+    assert first.json()["revision"] == revision + 1
+    assert "expected_revision" not in first.json()
+    stale = client.put(path, json={**payload, "name": "Второй", "expected_revision": revision})
+    assert stale.status_code == 409
+    assert "Проект уже изменён" in stale.json()["detail"]
+    assert client.get(path).json() == first.json()
+    for invalid in (0, -1, True, "1", 1.5):
+        assert client.put(path, json={**payload, "expected_revision": invalid}).status_code == 400
+    # The creation contract is unchanged; old PUT clients still work.
+    assert client.post("/api/projects", json={**payload, "expected_revision": 1}).status_code == 400
+    legacy = client.put(path, json=payload)
+    assert legacy.status_code == 200
+    assert legacy.json()["revision"] == revision + 2
+    assert client.delete(path).status_code == 204
+    assert client.put(path, json={**payload, "expected_revision": revision}).status_code == 404

@@ -11,6 +11,7 @@
     initial = null,
     providers = [],
   }: { initial?: Project | null; providers?: PublicProvider[] } = $props();
+  const draftProject = untrack(() => initial ? { id: initial.id, revision: initial.revision } : null);
   let name = $state(untrack(() => initial?.name ?? ''));
   let brand = $state(untrack(() => initial?.brand ?? ''));
   let site = $state(untrack(() => initial?.site_url ?? ''));
@@ -80,9 +81,9 @@
         yandex_region: region,
       };
       const p = await projectRequest<Project>(
-        initial ? `/api/projects/${initial.id}` : '/api/projects',
-        initial ? 'PUT' : 'POST',
-        payload,
+        draftProject ? `/api/projects/${draftProject.id}` : '/api/projects',
+        draftProject ? 'PUT' : 'POST',
+        draftProject ? { ...payload, expected_revision: draftProject.revision } : payload,
       );
       notify(initial ? 'Настройки проекта сохранены' : 'Проект создан');
       await goto(resolve('/projects/[id]', { id: p.id }));

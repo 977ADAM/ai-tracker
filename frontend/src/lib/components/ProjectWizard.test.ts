@@ -52,6 +52,7 @@ it('generates on opening an unfinished step and displays the search sources', as
     ),
   );
   expect(fetch.mock.calls[0][0]).toBe('/api/projects/p1');
+  expect(JSON.parse(fetch.mock.calls[0][1].body).expected_revision).toBe(1);
   expect(fetch.mock.calls[1][0]).toBe('/api/projects/p1/generate');
 });
 it('uses save labels when configuring an existing project', () => {
@@ -140,4 +141,25 @@ it('prevents deleting competitors while regeneration can restore them', async ()
   await waitFor(() =>
     expect(screen.queryByRole('button', { name: 'Удалить конкурента 1' })).toBeNull(),
   );
+});
+
+
+it('uses the last saved revision and does not start a measurement on conflict', async () => {
+  const current = { ...project, queries: [{ text: 'Pizza?', category: null }], connection_ids: ['m1'] };
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ ...current, revision: 2 })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Проект уже изменён' }), { status: 409 }));
+  vi.stubGlobal('fetch', fetcher);
+  const { fireEvent } = await import('@testing-library/svelte');
+  render(ProjectWizard, { initial: current, providers: [] });
+  await fireEvent.click(screen.getByRole('button', { name: /Бренд и сайт/ }));
+  await fireEvent.click(screen.getByRole('button', { name: '✓ Далее' }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect((screen.getByRole('button', { name: /Запуск/ }) as HTMLButtonElement).disabled).toBe(false));
+  await fireEvent.click(screen.getByRole('button', { name: /Запуск/ }));
+  await fireEvent.click(screen.getByRole('button', { name: '↻ Сохранить и запустить проверку' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('Проект уже изменён');
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(fetcher.mock.calls[0][1].body).expected_revision).toBe(1);
+  expect(JSON.parse(fetcher.mock.calls[1][1].body).expected_revision).toBe(2);
 });

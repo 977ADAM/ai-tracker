@@ -3,7 +3,12 @@
 import json
 from uuid import uuid4
 
-from app.core.errors import RunConflict, RunNotFound, ValidationError
+from app.core.errors import (
+    ProjectRevisionConflict,
+    RunConflict,
+    RunNotFound,
+    ValidationError,
+)
 from app.db.project_storage import (
     ProjectStorage,
     cursor_decode,
@@ -43,14 +48,26 @@ class ProjectRepository(ProjectStorage):
                 raise RunNotFound("Проект не найден")
             return self.public(row)
 
-    def update(self, id: str, input: dict) -> dict:
+    def update(self, id: str, input: dict, expected_revision: int | None = None) -> dict:
+        # Compare and update in one statement: PostgreSQL rechecks the revision
+        # after waiting for a concurrent writer. RETURNING also avoids a race
+        # with a subsequent update between committing and reading our response.
+        sql = "UPDATE projects SET input_json=?,revision=revision+1,updated_at=? WHERE id=?"
+        args = (encode(input), stamp(), id)
+        if expected_revision is not None:
+            sql += " AND revision=?"
+            args += (expected_revision,)
         with self.connection(True) as db:
-            if not db.execute(
-                "UPDATE projects SET input_json=?,revision=revision+1,updated_at=? WHERE id=?",
-                (encode(input), stamp(), id),
-            ).rowcount:
+            row = db.execute(sql + " RETURNING *", args).fetchone()
+            if row is None:
+                if expected_revision is not None and db.execute(
+                    "SELECT 1 FROM projects WHERE id=?", (id,)
+                ).fetchone():
+                    raise ProjectRevisionConflict(
+                        "Проект уже изменён. Сохраните свои правки отдельно и обновите страницу"
+                    )
                 raise RunNotFound("Проект не найден")
-        return self.get(id)
+            return self.public(row)
 
     def list_page(self, cursor=None, limit=20):
         if not 1 <= limit <= 100:

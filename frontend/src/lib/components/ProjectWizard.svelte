@@ -14,6 +14,7 @@
     providers = [],
   }: { initial?: Project | null; providers?: PublicProvider[] } = $props();
   let id = $state<string | null>(untrack(() => initial?.id ?? null));
+  let revision = $state<number | null>(untrack(() => initial?.revision ?? null));
   let name = $state(untrack(() => initial?.name ?? ''));
   let brand = $state(untrack(() => initial?.brand ?? ''));
   let site = $state(untrack(() => initial?.site_url.replace(/^https?:\/\//, '') ?? ''));
@@ -85,12 +86,14 @@
     };
   }
   async function save() {
+    if (id && revision === null) throw new Error('Обновите страницу проекта');
     const p = await projectRequest<Project>(
       id ? `/api/projects/${id}` : '/api/projects',
       id ? 'PUT' : 'POST',
-      payload(),
+      id ? { ...payload(), expected_revision: revision } : payload(),
     );
     id = p.id;
+    revision = p.revision;
     name = p.name;
   }
   async function pause() {

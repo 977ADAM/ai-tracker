@@ -17,11 +17,11 @@ class ProjectService:
             self.connections.require(id)
         return self.repository.create(p)
 
-    def update(self, id, payload):
+    def update(self, id, payload, expected_revision: int | None = None):
         p = normalize_project(payload)
         for connection_id in p["connection_ids"]:
             self.connections.require(connection_id)
-        return self.repository.update(id, p)
+        return self.repository.update(id, p, expected_revision=expected_revision)
 
     def get(self, id):
         return self.repository.get(id)
