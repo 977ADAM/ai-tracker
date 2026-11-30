@@ -99,13 +99,15 @@ def _first_mention_paragraph(text: str, company_name: str, host: str) -> int | N
 
 
 def _source_counts(
-    models: Sequence[ModelRowValue], host: str, include_subdomains: bool = True
+    models: Sequence[ModelRowValue], host: str, include_subdomains: bool = True,
+    *, limit: int | None = SOURCE_LIMIT,
 ) -> list[SourceMetric]:
     """The most cited external domains of the completed web searches.
 
     ``answers`` counts the rows that cited the domain at least once and
     ``citations`` counts every citation of it; the user's own host and its
-    subdomains are skipped, and the top twenty stay.
+    subdomains are skipped according to the site scope. By default the top
+    twenty stay; analytics can request all domains with ``limit=None``.
     """
     citations: dict[str, int] = {}
     answers: dict[str, int] = {}
@@ -128,7 +130,7 @@ def _source_counts(
     ranked = sorted(citations, key=lambda domain: (-answers[domain], -citations[domain], domain))
     return [
         {"domain": domain, "answers": answers[domain], "citations": citations[domain]}
-        for domain in ranked[:SOURCE_LIMIT]
+        for domain in ranked[:limit]
     ]
 
 

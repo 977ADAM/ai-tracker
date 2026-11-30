@@ -17,6 +17,7 @@ from app.core import database
 from app.core.errors import RunNotFound, ValidationError
 from app.db.measurements import SUMMARY_METRIC_VERSION, MeasurementRepository
 from app.db.project_storage import ProjectStorage, cursor_decode, cursor_encode
+from app.domain.analytics import MeasurementCost
 from app.domain.project_types import MeasurementDraft, ModelReportRow, SearchReportRow
 
 MAX_PAGE_SIZE = 100
@@ -233,3 +234,50 @@ class AnalyticsRepository(ProjectStorage):
                 'searches': {id: [MeasurementRepository.search_row(row, snapshots[id])
                                   for row in searches[id]] for id in ids},
             }
+
+    def read_costs(self, project_id: str, measurement_ids: Sequence[str]) -> dict[str, MeasurementCost]:
+        """Ledger totals by measurement, not by attempt date or live tariff.
+
+        Return zero attempts and NULL cost for historical runs without ledger
+        rows. Like read_evidence, reject unknown/foreign/active measurement IDs.
+        """
+        if (isinstance(measurement_ids, (str, bytes)) or len(measurement_ids) > MAX_PAGE_SIZE
+                or any(not isinstance(id, str) or not id for id in measurement_ids)):
+            raise ValidationError("Некорректный пакет замеров аналитики")
+        ids = list(dict.fromkeys(measurement_ids))
+        with self.connection() as db:
+            self._begin_read(db, project_id)
+            if not ids:
+                return {}
+            rows = db.execute(f"""SELECT m.id AS measurement_id,
+                    count(u.id) AS attempts,
+                    count(u.id) FILTER (WHERE u.cost_status='calculated') AS priced_attempts,
+                    count(u.id) FILTER (WHERE u.cost_status='unknown') AS unknown_attempts,
+                    count(u.id) FILTER (WHERE u.cost_status='unpriced') AS unpriced_attempts,
+                    count(u.id) FILTER (WHERE u.outcome='started') AS started_attempts,
+                    sum(u.cost_usd) AS known_cost_usd,
+                    count(DISTINCT (mr.query_index,mr.connection_id)) FILTER (
+                        WHERE u.operation='model' AND u.outcome='success' AND mr.status='success'
+                    ) AS recorded_model_successes,
+                    count(DISTINCT (mr.query_index,mr.connection_id)) FILTER (
+                        WHERE u.operation='sentiment' AND u.outcome='success'
+                        AND mr.status='success' AND mr.sentiment_status='completed'
+                    ) AS recorded_sentiment_successes,
+                    count(DISTINCT sr.query_index) FILTER (
+                        WHERE u.operation='search_submit' AND u.outcome='success' AND sr.status='success'
+                    ) AS recorded_search_successes
+                FROM project_measurements m LEFT JOIN api_usage u
+                    ON u.measurement_id=m.id AND u.project_id=m.project_id
+                LEFT JOIN project_model_rows mr ON mr.measurement_id=m.id
+                    AND mr.query_index=u.query_index AND mr.connection_id=u.connection_id
+                LEFT JOIN project_search_rows sr ON sr.measurement_id=m.id
+                    AND sr.query_index=u.query_index
+                WHERE m.project_id=? AND m.id=ANY(?) AND m.status IN {TERMINAL_SQL}
+                GROUP BY m.id""", (project_id, ids)).fetchall()
+            if len(rows) != len(ids):
+                raise RunNotFound("Замер не найден")
+            result = {}
+            for row in rows:
+                value = dict(row)
+                result[value.pop('measurement_id')] = value
+            return result
