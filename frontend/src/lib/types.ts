@@ -1,4 +1,5 @@
 export type ApiPath =
+  | '/api/pricing'
   | '/api/config'
   | '/api/version'
   | '/api/providers'
@@ -64,4 +65,20 @@ export type SeoSettingsTest = {
   ok: boolean;
   model: string | null;
   error: string | null;
+};
+
+
+export type PricingRates = {
+  input_per_million: string | null;
+  output_per_million: string | null;
+  cached_per_million: string | null;
+  creation_per_million: string | null;
+  search_per_thousand: string | null;
+};
+export type PricingRecord = PricingRates & {
+  id: string;
+  provider: string;
+  model: string;
+  revision: number;
+  created_at: string;
 };

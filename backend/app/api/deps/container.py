@@ -20,6 +20,7 @@ from app.core.config import Settings
 from app.db.api_usage import ApiUsageRepository
 from app.db.connections import ConnectionRepository
 from app.db.measurements import MeasurementRepository
+from app.db.pricing import PricingRepository
 from app.db.projects import ProjectRepository
 from app.db.schedules import ScheduleRepository
 from app.db.search_settings import SearchSettingsRepository
@@ -65,6 +66,7 @@ class Container:
     measurements: MeasurementService
     scheduler: Scheduler
     schedules: ScheduleSettingsService
+    pricing: PricingRepository
 
 
 def build_container(
@@ -160,5 +162,6 @@ def build_container(
         measurements=measurements,
         scheduler=Scheduler(schedule_repository, measurements,
                             enabled=settings.scheduler_enabled),
+        pricing=PricingRepository(settings.database_url),
         schedules=ScheduleSettingsService(schedule_repository, enabled=settings.scheduler_enabled),
     )

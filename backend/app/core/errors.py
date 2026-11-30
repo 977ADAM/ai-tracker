@@ -49,3 +49,7 @@ class RunConflict(AppError):
 
 class ScheduleRevisionConflict(AppError):
     """The schedule was edited since the client loaded it."""
+
+
+class PricingRevisionConflict(AppError):
+    """The tariff was edited since the client loaded it."""

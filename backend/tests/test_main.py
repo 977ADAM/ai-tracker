@@ -24,12 +24,12 @@ def test_the_lifespan_closes_every_background_worker():
         async def close(self) -> None:
             self.closed += 1
 
-    measurements, search = Closer(), Closer()
+    measurements, search, scheduler = Closer(), Closer(), Closer()
     application = SimpleNamespace(
         state=SimpleNamespace(
             settings=SimpleNamespace(config_dir="/tmp/ai-tracker-test"),
             container=SimpleNamespace(
-                measurements=measurements, search=search, search_client=None,
+                measurements=measurements, search=search, scheduler=scheduler, search_client=None,
             ),
         ),
     )
@@ -38,9 +38,10 @@ def test_the_lifespan_closes_every_background_worker():
         async with lifespan(application):
             assert measurements.started == 1
             assert measurements.closed == 0
+            assert scheduler.started == 1 and scheduler.closed == 0
 
     asyncio.run(run())
-    assert (measurements.closed, search.closed) == (1, 1)
+    assert (measurements.closed, search.closed, scheduler.closed) == (1, 1, 1)
 
 
 def test_the_module_level_app_is_ready_for_uvicorn():

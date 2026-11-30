@@ -12,6 +12,7 @@ from app.api.diagnostics import REQUEST_ID_HEADER, route_template
 from app.core.errors import (
     AppError,
     ConfigurationError,
+    PricingRevisionConflict,
     ProjectRevisionConflict,
     RunConflict,
     RunNotFound,
@@ -31,6 +32,7 @@ STATUS_BY_ERROR: tuple[tuple[type[AppError], int], ...] = (
     (RunConflict, 409),
     (ProjectRevisionConflict, 409),
     (ScheduleRevisionConflict, 409),
+    (PricingRevisionConflict, 409),
 )
 
 INVALID_REQUEST_MESSAGE = "Некорректный запрос"

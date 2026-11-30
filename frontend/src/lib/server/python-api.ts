@@ -1,6 +1,7 @@
 import type {
   ApiPath,
   PublicProvider,
+  PricingRecord,
   SettingsProvider,
   YandexSearchSettings,
   SeoSettings,
@@ -123,7 +124,7 @@ function validPath(path: ApiPath): boolean {
     path === '/api/seo/settings/test'
   )
     return true;
-  if (path === '/api/config' || path === '/api/version') return true;
+  if (path === '/api/config' || path === '/api/version' || path === '/api/pricing') return true;
   if (path === '/api/providers' || path === '/api/providers/settings') return true;
   if (path === '/api/search/settings' || path === '/api/search/settings/credentials') return true;
   if (path.startsWith('/api/providers/settings/')) {
@@ -379,6 +380,31 @@ async function loadSearchSettings(): Promise<{
   }
 }
 
+function publicPricing(value: unknown): PricingRecord {
+  const item = record(value);
+  function rate(raw: unknown): string | null {
+    if (raw === null) return null;
+    if (typeof raw !== 'string' || !/^[0-9]{1,7}(?:\.[0-9]{1,8})?$/.test(raw))
+      throw new Error('Invalid tariff');
+    return raw;
+  }
+  if (typeof item.revision !== 'number' || !Number.isSafeInteger(item.revision) || item.revision < 1)
+    throw new Error('Invalid tariff revision');
+  if (typeof item.model !== 'string') throw new Error('Invalid tariff model');
+  return {
+    id: requiredString(item.id),
+    provider: requiredString(item.provider),
+    model: item.model,
+    revision: item.revision,
+    created_at: requiredString(item.created_at),
+    input_per_million: rate(item.input_per_million),
+    output_per_million: rate(item.output_per_million),
+    cached_per_million: rate(item.cached_per_million),
+    creation_per_million: rate(item.creation_per_million),
+    search_per_thousand: rate(item.search_per_thousand),
+  };
+}
+
 export async function proxyJson(
   request: Request,
   path: ApiPath,
@@ -393,6 +419,8 @@ export async function proxyJson(
     searchSettingsPath &&
     !(path === '/api/search/settings' ? ['GET', 'PUT'].includes(method) : method === 'DELETE')
   )
+    return json({ detail: 'Недопустимый метод' }, 405);
+  if (path === '/api/pricing' && !['GET', 'PUT'].includes(method))
     return json({ detail: 'Недопустимый метод' }, 405);
   if (path === '/api/version' && method !== 'GET')
     return json({ detail: 'Недопустимый метод' }, 405);
@@ -459,6 +487,12 @@ export async function proxyJson(
         { detail: typeof detail === 'string' ? detail : 'Ошибка Python API' },
         upstream.status,
       );
+    }
+    if (path === '/api/pricing') {
+      if (method === 'PUT') return json(publicPricing(value), upstream.status);
+      const items = record(value).items;
+      if (!Array.isArray(items)) throw new Error('Invalid tariffs');
+      return json({ items: items.map(publicPricing) }, upstream.status);
     }
     if (path === '/api/seo/settings' || path === '/api/seo/settings/credentials')
       return json(publicSeoSettings(value), upstream.status);

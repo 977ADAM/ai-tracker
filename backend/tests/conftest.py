@@ -53,6 +53,7 @@ ENV_KEY_VARIABLES = (
 # `alembic_version` is deliberately absent: the schema must stay at head.
 APPLICATION_TABLES = (
     "api_usage",
+    "model_pricing",
     "schedule_runs",
     "project_schedules",
     "measurement_summaries",

@@ -55,8 +55,11 @@ def test_usage_migration_preserves_existing_measurements_and_refuses_destructive
         assert source_fingerprints(dsn) == before
         with database.connect(dsn) as db:
             assert db.execute("SELECT count(*) FROM api_usage").fetchone()[0] == 0
-        repo = ApiUsageRepository(dsn)
-        repo.begin("c", "connection_test", "example.com", "model", None, None, None, None)
+        # This test deliberately runs at revision 0006, before pricing columns exist.
+        with database.connect(dsn) as db:
+            db.execute("INSERT INTO api_usage (id, operation, provider, model) VALUES (?, ?, ?, ?)",
+                       ("c", "connection_test", "example.com", "model"))
+            db.commit()
         result = run_alembic(dsn, "downgrade", "0005_project_schedules")
         assert result.returncode != 0
         assert "Export and explicitly clear usage data before downgrade" in result.stderr + result.stdout

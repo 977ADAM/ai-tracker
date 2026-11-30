@@ -6,14 +6,15 @@
   import ConfigPanel from '$lib/components/ConfigPanel.svelte';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
   import SearchSettingsPanel from '$lib/components/SearchSettingsPanel.svelte';
+  import PricingPanel from '$lib/components/PricingPanel.svelte';
   import SeoSettingsPanel from '$lib/components/SeoSettingsPanel.svelte';
 
   let { children, data } = $props();
 
   const FOCUSABLE =
     'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-  type SettingsTab = 'models' | 'search' | 'seo';
-  const SETTINGS_TABS: readonly SettingsTab[] = ['models', 'search', 'seo'];
+  type SettingsTab = 'models' | 'search' | 'seo' | 'pricing';
+  const SETTINGS_TABS: readonly SettingsTab[] = ['models', 'search', 'seo', 'pricing'];
 
   let settingsOpen = $state(false);
   let opener = $state<HTMLButtonElement | null>(null);
@@ -25,6 +26,11 @@
   let modelTab = $state<HTMLButtonElement | null>(null);
   let searchTab = $state<HTMLButtonElement | null>(null);
   let seoTab = $state<HTMLButtonElement | null>(null);
+  let pricingTab = $state<HTMLButtonElement | null>(null);
+  let pricingVisited = $state(false);
+  $effect(() => {
+    if (activeTab === 'pricing') pricingVisited = true;
+  });
 
   function resetConfig() {
     configWindow = false;
@@ -33,12 +39,14 @@
   function open() {
     resetConfig();
     activeTab = 'models';
+    pricingVisited = false;
     settingsOpen = true;
   }
 
   function tabElement(tab: SettingsTab): HTMLButtonElement | null {
     if (tab === 'models') return modelTab;
-    return tab === 'search' ? searchTab : seoTab;
+    if (tab === 'search') return searchTab;
+    return tab === 'seo' ? seoTab : pricingTab;
   }
 
   function onTabKeydown(event: KeyboardEvent) {
@@ -224,7 +232,7 @@
             role="tablist"
             aria-label="Разделы настроек"
             tabindex="-1"
-            class="flex shrink-0 gap-1 px-4 pb-1.5 sm:w-44 sm:flex-col sm:pb-3 lg:w-48"
+            class="flex shrink-0 flex-wrap gap-1 px-4 pb-1.5 sm:w-44 sm:flex-col sm:flex-nowrap sm:pb-3 lg:w-48"
             onkeydown={onTabKeydown}
           >
             <button
@@ -299,6 +307,17 @@
               </svg>
               Служебная LLM
             </button>
+            <button
+              type="button"
+              id="settings-pricing-tab"
+              role="tab"
+              aria-controls="settings-pricing-panel"
+              aria-selected={activeTab === 'pricing'}
+              tabindex={activeTab === 'pricing' ? 0 : -1}
+              bind:this={pricingTab}
+              onclick={() => (activeTab = 'pricing')}
+              class={`inline-flex min-h-8 items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-shell-ink transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shell-accent sm:w-full ${activeTab === 'pricing' ? 'bg-shell-active' : ''}`}
+            >Тарифы</button>
           </div>
 
           <div
@@ -333,6 +352,18 @@
             class="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pt-0.5 pb-4 sm:px-4"
           >
             <SeoSettingsPanel settings={data.seoSettings} loadError={data.seoSettingsError} />
+          </div>
+          <div
+            id="settings-pricing-panel"
+            role="tabpanel"
+            aria-labelledby="settings-pricing-tab"
+            tabindex="0"
+            hidden={activeTab !== 'pricing'}
+            class="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pt-0.5 pb-4 sm:px-4"
+          >
+            {#if pricingVisited}
+              <PricingPanel />
+            {/if}
           </div>
         </div>
       </div>

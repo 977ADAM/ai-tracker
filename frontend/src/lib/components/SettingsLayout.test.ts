@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import Layout from '../../routes/+layout.svelte';
 
 vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn().mockResolvedValue(undefined) }));
+afterEach(() => vi.unstubAllGlobals());
 
 const data = {
   providers: [],
@@ -67,19 +68,22 @@ describe('settings dialog navigation', () => {
     expect(document.getElementById(models.getAttribute('aria-controls')!)?.hidden).toBe(false);
   });
 
-  it('keeps Models as the default tab while making all three tabs reachable', async () => {
+  it('keeps Models as the default tab while making all four tabs reachable', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ items: [] }))));
     await openSettings();
     const tabs = screen.getByRole('tablist', { name: 'Разделы настроек' });
     const models = within(tabs).getByRole('tab', { name: 'Модели' });
     const search = within(tabs).getByRole('tab', { name: 'Поисковые системы' });
     const seo = within(tabs).getByRole('tab', { name: 'Служебная LLM' });
-    expect([models, search, seo].map((tab) => tab.getAttribute('aria-selected'))).toEqual([
+    const pricing = within(tabs).getByRole('tab', { name: 'Тарифы' });
+    expect([models, search, seo, pricing].map((tab) => tab.getAttribute('aria-selected'))).toEqual([
       'true',
+      'false',
       'false',
       'false',
     ]);
     expect(models.getAttribute('tabindex')).toBe('0');
-    for (const tab of [search, seo]) {
+    for (const tab of [search, seo, pricing]) {
       expect(tab.getAttribute('tabindex')).toBe('-1');
       expect(document.getElementById(tab.getAttribute('aria-controls')!)).toBeTruthy();
       expect(document.getElementById(tab.getAttribute('aria-controls')!)?.hidden).toBe(true);
@@ -94,14 +98,17 @@ describe('settings dialog navigation', () => {
     expect(seo.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(seo);
     await fireEvent.keyDown(seo, { key: 'ArrowRight' });
+    expect(pricing.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(pricing);
+    await fireEvent.keyDown(pricing, { key: 'ArrowRight' });
     expect(models.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(models);
 
     // End jumps to the last tab and Home comes back to Models.
     await fireEvent.keyDown(models, { key: 'End' });
-    expect(seo.getAttribute('aria-selected')).toBe('true');
-    expect(document.activeElement).toBe(seo);
-    await fireEvent.keyDown(seo, { key: 'Home' });
+    expect(pricing.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(pricing);
+    await fireEvent.keyDown(pricing, { key: 'Home' });
     expect(models.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(models);
   });

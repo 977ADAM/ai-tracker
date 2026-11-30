@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from app.api.routers import (
     config,
     measurements,
+    pricing,
     projects,
     provider_settings,
     providers,
@@ -22,6 +23,7 @@ api_router.include_router(provider_settings.router)
 api_router.include_router(providers.router)
 api_router.include_router(search_settings.router)
 api_router.include_router(seo_settings.router)
+api_router.include_router(pricing.router)
 api_router.include_router(projects.router)
 api_router.include_router(schedules.router)
 api_router.include_router(measurements.router)
