@@ -5,6 +5,7 @@ from __future__ import annotations
 import httpx
 
 from app.core.errors import ProviderError
+from app.core.retry_policy import parse_retry_after
 
 CONNECT_TIMEOUT = 20
 READ_TIMEOUT = 60
@@ -65,6 +66,10 @@ class OpenAIChatClient:
         if response.status_code in (401, 403):
             raise ProviderError("Ошибка авторизации: проверьте ключ API", kind="authorization")
         if response.status_code == 429:
-            raise ProviderError("Превышен лимит запросов API. Повторите позже", kind="rate_limit")
+            raise ProviderError("Превышен лимит запросов API. Повторите позже", kind="rate_limit",
+                                status_code=response.status_code,
+                                retry_after=parse_retry_after(response.headers.get("Retry-After")))
         if not 200 <= response.status_code < 300:
-            raise ProviderError("Сервис модели временно недоступен", kind="unavailable")
+            raise ProviderError("Сервис модели временно недоступен", kind="unavailable",
+                                status_code=response.status_code,
+                                retry_after=parse_retry_after(response.headers.get("Retry-After")))

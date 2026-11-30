@@ -7,6 +7,7 @@ from time import perf_counter
 
 from app.core import diagnostics
 from app.core.errors import AppError, ProviderError, RunNotFound
+from app.core.retry_policy import POLL_RETRIES, can_retry_poll, poll_backoff
 from app.domain.sentiment import SYSTEM, sentiment_input
 from app.service.async_database import run_db
 from app.service.measurement_limits import MeasurementLimits
@@ -171,6 +172,7 @@ class MeasurementWorker:
                     try:
                         answer = task.result()
                     except Exception as exc:  # noqa: BLE001 - isolate external failure
+                        self.limits.note_failure("model", exc, connection_id)
                         if not await run_db(
                             self.repository.save_answer, id, key, None,
                             external_error(exc, "model", "Не удалось получить ответ модели"),
@@ -205,6 +207,7 @@ class MeasurementWorker:
                                 classifier.classify(p["brand"], answer.text), self.sentiment_timeout
                             )
                         except Exception as exc:  # noqa: BLE001 - isolate external failure
+                            self.limits.note_failure("sentiment", exc)
                             await run_db(
                                 self.repository.save_sentiment, id, key, None,
                                 external_error(exc, "sentiment", "Не удалось определить тональность"),
@@ -276,18 +279,52 @@ class MeasurementWorker:
                                 gateway.submit, q["text"], p.get("yandex_region", 213)
                             )
                         except Exception as exc:  # noqa: BLE001 - external boundary
+                            self.limits.note_failure("search", exc)
                             await search_failed(exc)
                             continue
                         if not await run_db(
                             self.repository.save_search_operation, id, i, operation
                         ):
                             return
+                        async def wait_poll(delay):
+                            if cancel_event.is_set():
+                                return
+                            remaining = deadline - asyncio.get_running_loop().time()
+                            if remaining <= 0 or delay >= remaining:
+                                raise TimeoutError
+                            if delay > 0:
+                                try:
+                                    await asyncio.wait_for(cancel_event.wait(), delay)
+                                except TimeoutError:
+                                    pass
+
+                        retries = 0  # Total retry budget per submitted operation.
                         while not cancel_event.is_set():
                             try:
+                                while not cancel_event.is_set():
+                                    delay = self.limits.cooldown_remaining("search")
+                                    if not delay:
+                                        break
+                                    await wait_poll(delay)
+                                if cancel_event.is_set():
+                                    return
                                 docs = await search_call(gateway.result, operation)
                             except Exception as exc:  # noqa: BLE001 - external boundary
+                                self.limits.note_failure("search", exc)
+                                if retries < POLL_RETRIES and can_retry_poll(exc):
+                                    delay = max(poll_backoff(retries),
+                                                self.limits.cooldown_remaining("search"))
+                                    retries += 1
+                                    try:
+                                        await wait_poll(delay)
+                                    except TimeoutError:
+                                        await search_failed(exc)
+                                        break
+                                    continue
                                 await search_failed(exc)
                                 break
+                            if cancel_event.is_set():
+                                return
                             if docs is not None:
                                 await run_db(self.repository.save_search_result, id, i, docs)
                                 break

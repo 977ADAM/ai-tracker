@@ -11,6 +11,7 @@ from __future__ import annotations
 import httpx
 
 from app.core.errors import ProviderError
+from app.core.retry_policy import parse_retry_after
 
 CONNECT_TIMEOUT = 20.0
 READ_TIMEOUT = 60.0
@@ -70,6 +71,10 @@ class SeoLlmClient:
         if response.status_code in (401, 403):
             raise ProviderError(AUTHORIZATION_ERROR, kind="authorization")
         if response.status_code == 429:
-            raise ProviderError(RATE_LIMIT_ERROR, kind="rate_limit")
+            raise ProviderError(RATE_LIMIT_ERROR, kind="rate_limit",
+                                status_code=response.status_code,
+                                retry_after=parse_retry_after(response.headers.get("Retry-After")))
         if not 200 <= response.status_code < 300:
-            raise ProviderError(UNAVAILABLE_ERROR, kind="unavailable")
+            raise ProviderError(UNAVAILABLE_ERROR, kind="unavailable",
+                                status_code=response.status_code,
+                                retry_after=parse_retry_after(response.headers.get("Retry-After")))

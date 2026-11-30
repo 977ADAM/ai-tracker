@@ -9,6 +9,7 @@ from typing import Self
 import httpx
 
 from app.core.errors import ProviderError
+from app.core.retry_policy import parse_retry_after
 from app.domain.seo_answer import Citation, SearchResult, SeoAnswer, normalize_sources
 
 SEARCH_ENDPOINT = "https://api.deepseek.com/anthropic/v1/messages"
@@ -65,7 +66,7 @@ class DeepSeekWebClient:
                 "x-api-key": self.api_key, "Authorization": f"Bearer {self.api_key}",
                 "anthropic-version": "2023-06-01", "Accept": "application/json",
             }, json=body) as response:
-                self._check_status(response.status_code)
+                self._check_status(response.status_code, response.headers.get("Retry-After"))
                 data = bytearray()
                 async for chunk in response.aiter_bytes():
                     data.extend(chunk)
@@ -80,15 +81,17 @@ class DeepSeekWebClient:
             raise ProviderError(INVALID_ANSWER, kind="payload") from exc
 
     @staticmethod
-    def _check_status(status: int) -> None:
+    def _check_status(status: int, retry_after: str | None = None) -> None:
         if status in (401, 403):
             raise ProviderError("Ошибка авторизации: проверьте ключ API DeepSeek", kind="authorization")
         if status == 429:
-            raise ProviderError("Превышен лимит запросов API DeepSeek", kind="rate_limit")
+            raise ProviderError("Превышен лимит запросов API DeepSeek", kind="rate_limit",
+                                status_code=status, retry_after=parse_retry_after(retry_after))
         if status == 400:
             raise ProviderError("DeepSeek отклонил запрос: проверьте поддержку веб-поиска выбранной моделью", kind="rejected")
         if not 200 <= status < 300:
-            raise ProviderError("Сервис поиска DeepSeek временно недоступен", kind="unavailable")
+            raise ProviderError("Сервис поиска DeepSeek временно недоступен", kind="unavailable",
+                                status_code=status, retry_after=parse_retry_after(retry_after))
 
 
 def _optional_text(value: object) -> str | None:

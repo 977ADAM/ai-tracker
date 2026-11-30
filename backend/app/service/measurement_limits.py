@@ -10,6 +10,7 @@ from time import monotonic
 from typing import Literal
 
 from app.core.measurement_rate_config import MeasurementRateConfig, RatePolicy
+from app.core.retry_policy import cooldown_seconds
 
 Kind = Literal["model", "sentiment", "search"]
 WINDOW_SECONDS = 60.0
@@ -96,9 +97,25 @@ class MeasurementLimits:
         self.rates = rates if rates is not None else MeasurementRateConfig()
         self._clock = clock
         self._windows: dict[tuple[Kind, str | None], RateWindow] = {}
+        self._cooldowns: dict[tuple[Kind, str | None], float] = {}
         self._active: dict[Kind, int] = dict.fromkeys(self.capacity, 0)
         self._connections: dict[str, int] = {}
         self._changed = asyncio.Event()
+
+    def cooldown_remaining(self, kind: Kind, connection_id: str | None = None) -> float:
+        key = (kind, connection_id if kind == "model" else None)
+        remaining = self._cooldowns.get(key, 0.0) - self._clock()
+        if remaining <= 0:
+            self._cooldowns.pop(key, None)
+            return 0.0
+        return remaining
+
+    def note_failure(self, kind: Kind, error: Exception,
+                     connection_id: str | None = None) -> None:
+        delay = cooldown_seconds(error)
+        if delay > 0:
+            key = (kind, connection_id if kind == "model" else None)
+            self._cooldowns[key] = max(self._cooldowns.get(key, 0.0), self._clock() + delay)
 
     def policy(self, kind: Kind, connection_id: str | None = None) -> RatePolicy:
         if kind == "model":
@@ -127,7 +144,8 @@ class MeasurementLimits:
                 self._windows[key] = RateWindow(policy, self._clock)
             window = self._windows[key]
         while not stopped():
-            available = self._active[kind] < self.capacity[kind]
+            available = (self._active[kind] < self.capacity[kind]
+                         and not self.cooldown_remaining(kind, connection_id))
             if connection_id is not None:
                 available = available and self._connections.get(connection_id, 0) < self.per_connection
             if available and (window is None or window.available(token_cost)):

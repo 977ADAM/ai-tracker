@@ -27,9 +27,12 @@ class StorageError(AppError):
 class ProviderError(AppError):
     """A provider call failed with a safe message and a machine-readable kind."""
 
-    def __init__(self, message: str = "", *, kind: str = "provider") -> None:
+    def __init__(self, message: str = "", *, kind: str = "provider",
+                 status_code: int | None = None, retry_after: float | None = None) -> None:
         super().__init__(message)
         self.kind = kind
+        self.status_code = status_code
+        self.retry_after = retry_after
 
 
 class RunNotFound(AppError):

@@ -185,7 +185,7 @@ def test_search_storage_error_is_not_an_external_error():
 def test_provider_error_classification_and_no_retry(caplog):
     async def scenario():
         repo = RecordingRepository()
-        limited = Provider(error=ProviderError('Превышен лимит', kind='rate_limit'))
+        limited = Provider(error=ProviderError('Превышен лимит', kind='rate_limit', retry_after=0))
         unknown = Provider(error=RuntimeError('secret-upstream-body'))
         await MeasurementWorker(repo).run(
             'm', asyncio.Event(), {'limited': limited, 'unknown': unknown, 'ok': Provider()}, Classifier()

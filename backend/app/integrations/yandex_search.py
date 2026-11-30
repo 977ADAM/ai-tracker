@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 import httpx
 
 from app.core.errors import ProviderError
+from app.core.retry_policy import parse_retry_after
 from app.domain.search import TOP_RESULTS, SearchDocument
 
 SEARCH_ASYNC_URL = "https://searchapi.api.cloud.yandex.net/v2/web/searchAsync"
@@ -102,7 +103,8 @@ class YandexSearchGateway:
                     "authorization" if response.status_code in (401, 403) else
                     "unavailable" if response.status_code >= 500 else "rejected")
             message = "Превышен лимит запросов API Яндекса" if kind == "rate_limit" else SUBMIT_FAILED
-            raise ProviderError(message, kind=kind)
+            raise ProviderError(message, kind=kind, status_code=response.status_code,
+                                retry_after=parse_retry_after(response.headers.get("Retry-After")))
         try:
             payload = response.json()
             operation_id = payload["id"]
@@ -122,7 +124,8 @@ class YandexSearchGateway:
                     "authorization" if response.status_code in (401, 403) else
                     "unavailable" if response.status_code >= 500 else "rejected")
             message = "Превышен лимит запросов API Яндекса" if kind == "rate_limit" else RESULT_FAILED
-            raise ProviderError(message, kind=kind)
+            raise ProviderError(message, kind=kind, status_code=response.status_code,
+                                retry_after=parse_retry_after(response.headers.get("Retry-After")))
         try:
             operation = response.json()
         except ValueError as exc:
