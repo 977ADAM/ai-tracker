@@ -21,6 +21,10 @@ from app.domain.projects import (
 )
 from app.domain.seo_answer import answer_from_dict
 
+# Version of the report calculation, independent of the snapshot comparison key.
+# Bump when changing the persisted aggregate structure or formulas.
+SUMMARY_METRIC_VERSION = "project-metrics-v2"
+
 
 class MeasurementRepository(ProjectStorage):
     @staticmethod
@@ -209,6 +213,11 @@ class MeasurementRepository(ProjectStorage):
                     "UPDATE project_measurements SET status=?,finished_at=? WHERE id=?",
                     (status, stamp(), id),
                 )
+                if status == "completed":
+                    # The measurement row is locked until both the terminal state
+                    # and the derived report are committed together.
+                    row = self.require(db, id)
+                    self._store_summary(db, row)
 
     def cancel(self, id):
         self.finish(id, "cancelled")
@@ -271,6 +280,16 @@ class MeasurementRepository(ProjectStorage):
         }
 
     def _snapshot(self, db, row):
+        if row["status"] == "completed":
+            cached = db.execute(
+                "SELECT aggregates FROM measurement_summaries WHERE measurement_id=? AND metric_version=?",
+                (row["id"], SUMMARY_METRIC_VERSION),
+            ).fetchone()
+            if cached is not None:
+                return self._snapshot_from_aggregates(row, cached["aggregates"])
+        return self._compute_snapshot(db, row)
+
+    def _compute_snapshot(self, db, row):
         models = db.execute(
             "SELECT * FROM project_model_rows WHERE measurement_id=? ORDER BY query_index,connection_id",
             (row["id"],),
@@ -288,6 +307,12 @@ class MeasurementRepository(ProjectStorage):
         models = [self.model_row(r, snapshot) for r in model_rows]
         searches = [self.search_row(r, snapshot) for r in search_rows]
         aggregates = build_measurement_report(snapshot, models, searches)
+        return self._snapshot_from_aggregates(row, aggregates, snapshot)
+
+    @staticmethod
+    def _snapshot_from_aggregates(row, aggregates, snapshot=None):
+        if snapshot is None:
+            snapshot = json.loads(row["snapshot_json"])
         return {
             "id": row["id"],
             "project_id": row["project_id"],
@@ -302,6 +327,38 @@ class MeasurementRepository(ProjectStorage):
             "aggregates": aggregates,
             "comparison": None,
         }
+
+    def _store_summary(self, db, row):
+        aggregates = self._compute_snapshot(db, row)["aggregates"]
+        db.execute(
+            """INSERT INTO measurement_summaries (measurement_id,metric_version,aggregates)
+               VALUES(?,?,CAST(? AS jsonb))
+               ON CONFLICT (measurement_id) DO UPDATE SET
+                   metric_version=EXCLUDED.metric_version,
+                   aggregates=EXCLUDED.aggregates, created_at=now()""",
+            (row["id"], SUMMARY_METRIC_VERSION, encode(aggregates)),
+        )
+
+    def backfill_summaries(self, batch_size: int = 20) -> int:
+        """Rebuild missing or obsolete summaries from saved rows, in one batch.
+
+        Lock each measurement against deletion while computing its report.
+        No external calls, and an unsuccessful batch is rolled back.
+        """
+        if not 1 <= batch_size <= 100:
+            raise ValidationError("Некорректный размер пакета агрегатов")
+        with self.connection(True) as db:
+            rows = db.execute(
+                """SELECT m.* FROM project_measurements m
+                   WHERE m.status='completed' AND NOT EXISTS (
+                       SELECT 1 FROM measurement_summaries s
+                       WHERE s.measurement_id=m.id AND s.metric_version=?
+                   ) ORDER BY m.created_at,m.id LIMIT ? FOR UPDATE OF m""",
+                (SUMMARY_METRIC_VERSION, batch_size),
+            ).fetchall()
+            for row in rows:
+                self._store_summary(db, row)
+            return len(rows)
 
     def get(self, id):
         with self.connection() as db:
@@ -348,8 +405,10 @@ class MeasurementRepository(ProjectStorage):
                     WHERE project_id=ANY(?) AND status IN ('completed','running')
                     ORDER BY project_id,status,created_at DESC,id DESC
                 )
-                SELECT selected.*, previous.id AS previous_id
+                SELECT selected.*, previous.id AS previous_id, s.aggregates AS cached_aggregates
                 FROM selected
+                LEFT JOIN measurement_summaries s ON s.measurement_id=selected.id
+                    AND s.metric_version=? AND selected.status='completed'
                 LEFT JOIN LATERAL (
                     SELECT id FROM project_measurements
                     WHERE project_id=selected.project_id
@@ -358,7 +417,7 @@ class MeasurementRepository(ProjectStorage):
                       AND (created_at,id)<(selected.created_at,selected.id)
                     ORDER BY created_at DESC,id DESC LIMIT 1
                 ) previous ON TRUE""",
-                (list(project_ids),),
+                (list(project_ids), SUMMARY_METRIC_VERSION),
             ).fetchall()
             if not selected:
                 return {}
@@ -375,26 +434,33 @@ class MeasurementRepository(ProjectStorage):
                     {
                         row["id"]: row
                         for row in db.execute(
-                            "SELECT * FROM project_measurements WHERE id=ANY(?)",
-                            (previous_ids,),
+                            """SELECT m.*, s.aggregates AS cached_aggregates
+                               FROM project_measurements m
+                               LEFT JOIN measurement_summaries s ON s.measurement_id=m.id
+                                   AND s.metric_version=? AND m.status='completed'
+                               WHERE m.id=ANY(?)""",
+                            (SUMMARY_METRIC_VERSION, previous_ids),
                         )
                     }
                 )
             model_rows = defaultdict(list)
             search_rows = defaultdict(list)
-            ids = list(rows)
-            for row in db.execute(
-                "SELECT * FROM project_model_rows WHERE measurement_id=ANY(?) ORDER BY measurement_id,query_index,connection_id",
-                (ids,),
-            ):
-                model_rows[row["measurement_id"]].append(row)
-            for row in db.execute(
-                "SELECT * FROM project_search_rows WHERE measurement_id=ANY(?) ORDER BY measurement_id,query_index",
-                (ids,),
-            ):
-                search_rows[row["measurement_id"]].append(row)
+            ids = [id for id, row in rows.items() if row["cached_aggregates"] is None]
+            if ids:
+                for row in db.execute(
+                    "SELECT * FROM project_model_rows WHERE measurement_id=ANY(?) ORDER BY measurement_id,query_index,connection_id",
+                    (ids,),
+                ):
+                    model_rows[row["measurement_id"]].append(row)
+                for row in db.execute(
+                    "SELECT * FROM project_search_rows WHERE measurement_id=ANY(?) ORDER BY measurement_id,query_index",
+                    (ids,),
+                ):
+                    search_rows[row["measurement_id"]].append(row)
             snapshots = {
-                id: self._build_snapshot(row, model_rows[id], search_rows[id])
+                id: self._snapshot_from_aggregates(row, row["cached_aggregates"])
+                if row["cached_aggregates"] is not None
+                else self._build_snapshot(row, model_rows[id], search_rows[id])
                 for id, row in rows.items()
             }
             result = {}

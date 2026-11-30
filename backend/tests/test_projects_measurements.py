@@ -385,3 +385,50 @@ def test_generation_proposes_fields_without_saving_or_starting(database_dsn):
     assert value["proposal"]["brand_aliases"] == ["Додошка", "dodo"]
     assert projects.get(p["id"])["brand_description"] == ""
     assert value["kind"] == "description"
+
+
+def test_completed_summary_matches_raw_report_and_skips_recalculation(database_dsn, monkeypatch):
+    from app.domain import measurement_report
+
+    runs = MeasurementRepository(database_dsn)
+    p = ProjectRepository(database_dsn).create(normalize_project(project()))
+    id = runs.create(p["id"], snapshot(), {})
+    runs.save_answer(id, (0, "m1"), SeoAnswer("Додопицца", "text", "not_requested", (), (), "test", None))
+    runs.finish(id, "completed")
+    with runs.connection() as db:
+        raw = runs._compute_snapshot(db, runs.require(db, id))
+        saved = db.execute("SELECT aggregates FROM measurement_summaries WHERE measurement_id=?", (id,)).fetchone()
+        assert saved["aggregates"] == raw["aggregates"]
+
+    def unexpected(*args):
+        pytest.fail("completed report must not be recomputed")
+
+    monkeypatch.setattr(measurement_report, "build_measurement_report", unexpected)
+    assert runs.get(id)["aggregates"] == raw["aggregates"]
+    assert runs.list_page(p["id"])["items"][0] == runs.get(id)
+    assert runs.dashboard_measurements([p["id"]])[p["id"]]["completed"] == runs.get(id)
+    runs.delete(id)
+    with runs.connection() as db:
+        assert db.execute("SELECT 1 FROM measurement_summaries WHERE measurement_id=?", (id,)).fetchone() is None
+
+
+def test_summary_backfill_missing_and_stale(database_dsn):
+    runs = MeasurementRepository(database_dsn)
+    p = ProjectRepository(database_dsn).create(normalize_project(project()))
+    first = runs.create(p["id"], snapshot(), {})
+    runs.finish(first, "completed")
+    second = runs.create(p["id"], snapshot(), {})
+    runs.finish(second, "completed")
+    active = runs.create(p["id"], snapshot(), {})
+    expected = [runs.get(id) for id in (first, second)]
+    with runs.connection(True) as db:
+        db.execute("DELETE FROM measurement_summaries WHERE measurement_id=?", (first,))
+        db.execute("UPDATE measurement_summaries SET metric_version='obsolete',aggregates='{}'::jsonb WHERE measurement_id=?", (second,))
+    assert [runs.get(id) for id in (first, second)] == expected
+    assert runs.backfill_summaries(batch_size=1) == 1
+    assert runs.backfill_summaries(batch_size=1) == 1
+    assert runs.backfill_summaries(batch_size=1) == 0
+    assert [runs.get(id) for id in (first, second)] == expected
+    runs.cancel(active)
+    with runs.connection() as db:
+        assert db.execute("SELECT 1 FROM measurement_summaries WHERE measurement_id=?", (active,)).fetchone() is None
