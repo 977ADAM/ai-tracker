@@ -121,6 +121,7 @@ def build_container(
         measurement_repository, project_repository, connections, seo_settings_service,
         search_settings,
         lambda snapshot, key: build_seo_answer_provider(snapshot, key, settings, text_factory=factory),
+        parallel_models=settings.measurement_parallel_models,
     )
     projects = ProjectService(project_repository, measurement_repository, connections)
     return Container(

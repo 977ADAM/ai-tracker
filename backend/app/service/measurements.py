@@ -46,6 +46,8 @@ class MeasurementService:
         seo_settings: SeoSettingsService,
         search_settings: SearchSettingsService,
         provider_factory: Callable[[SeoConnectionSnapshot, str], SeoAnswerProvider],
+        *,
+        parallel_models: int = 3,
     ) -> None:
         self.repository, self.projects, self.connections = (
             repository,
@@ -57,6 +59,7 @@ class MeasurementService:
             search_settings,
             provider_factory,
         )
+        self.worker = MeasurementWorker(repository, parallel_models=parallel_models)
         self.tasks: dict[str, asyncio.Task[None]] = {}
         self.events: dict[str, asyncio.Event] = {}
 
@@ -147,7 +150,7 @@ class MeasurementService:
         event = asyncio.Event()
         self.events[id] = event
         task = asyncio.create_task(
-            MeasurementWorker(self.repository).run(
+            self.worker.run(
                 id,
                 event,
                 providers,

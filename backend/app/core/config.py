@@ -72,6 +72,16 @@ def parse_allowed_hosts(value: str | None) -> tuple[str, ...]:
     hosts = tuple(part.strip() for part in value.split(",") if part.strip())
     return hosts or DEFAULT_ALLOWED_HOSTS
 
+
+def parse_parallel_models(value: str | None) -> int:
+    """Per-measurement model pipeline cap; invalid values use the safe default."""
+    try:
+        count = int(value) if value is not None else 3
+    except (ValueError, TypeError):
+        return 3
+    return count if 1 <= count <= 5 else 3
+
+
 # Built-in connection templates. Empty means the app ships no preconfigured
 # connections and every connection is created by the user in the settings
 # screen. Fill this tuple to ship templates again; the preset code paths stay
@@ -106,6 +116,7 @@ class Settings:
     seo_llm_endpoint: str | None = None
     seo_llm_model: str | None = None
     seo_llm_api_key: str | None = None
+    measurement_parallel_models: int = 3
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -119,6 +130,9 @@ class Settings:
             seo_llm_endpoint=first_value(source, SEO_LLM_ENDPOINT_VARIABLES),
             seo_llm_model=first_value(source, SEO_LLM_MODEL_VARIABLES),
             seo_llm_api_key=first_value(source, SEO_LLM_API_KEY_VARIABLES),
+            measurement_parallel_models=parse_parallel_models(
+                source.get("AI_TRACKER_MEASUREMENT_PARALLEL_MODELS")
+            ),
         )
 
     @property
