@@ -13,9 +13,11 @@ export async function projectRequest<T>(
   path: string,
   method = 'GET',
   payload?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch(`${base}${path}`, {
     method,
+    ...(signal ? { signal } : {}),
     headers: payload === undefined ? undefined : { 'content-type': 'application/json' },
     body: payload === undefined ? undefined : JSON.stringify(payload),
   });

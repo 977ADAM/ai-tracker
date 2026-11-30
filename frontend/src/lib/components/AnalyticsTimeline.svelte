@@ -28,6 +28,7 @@
   let selectedIndex = $state(0);
   let disposed = false;
   let pending = false;
+  let controller: AbortController | undefined;
   let points = $derived(report?.timeline ?? []);
   let geometry = $derived(timelineGeometry(points, metric));
   let selected = $derived(points[selectedIndex]);
@@ -44,11 +45,12 @@
   async function load() {
     if (pending || disposed) return;
     pending = true;
+    controller = new AbortController();
     loading = true;
     error = '';
     report = null;
     try {
-      const result = await getAnalyticsTimeline(overview.project_id, timelineQuery(overview));
+      const result = await getAnalyticsTimeline(overview.project_id, timelineQuery(overview), controller.signal);
       if (disposed) return;
       if (!sameTimelineScope(overview, result)) {
         throw new Error('Данные замеров изменились. Обновите отчёт целиком.');
@@ -75,6 +77,7 @@
     void load();
     return () => {
       disposed = true;
+      controller?.abort();
     };
   });
 </script>

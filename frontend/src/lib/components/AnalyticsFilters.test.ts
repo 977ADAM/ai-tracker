@@ -1,0 +1,62 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { afterEach, expect, it, vi } from 'vitest';
+import AnalyticsFilters from './AnalyticsFilters.svelte';
+import { overviewFixture } from '$lib/analytics-test-fixture';
+import { presetDates } from '$lib/analytics-filters';
+import type { AnalyticsModel, AnalyticsPrompt, AnalyticsQuery } from '$lib/analytics-types';
+
+const modelKey = 'a'.repeat(64);
+const metrics = overviewFixture().metrics;
+const models: AnalyticsModel[] = [{
+  ...metrics, model_key: modelKey, connection_id: 'c1', name: 'DeepSeek', kind: 'deepseek', model: 'deepseek-chat', answer_mode: 'plain',
+}];
+const prompts: AnalyticsPrompt[] = [
+  { ...metrics, text: 'a', group: 'A', category: 'sales' },
+  { ...metrics, text: 'b', group: 'B', category: 'info' },
+];
+function mount(applied: AnalyticsQuery = {}) {
+  const onApply = vi.fn();
+  render(AnalyticsFilters, {
+    applied, series: [{ series_key: 's1', measurement_count: 2, completed_count: 2, first_created_at: '2026-11-01', last_created_at: '2026-11-30', last_completed_at: '2026-11-30' }], models, prompts, optionsLoading: false, optionsError: '', onApply, onRetry: vi.fn(),
+  });
+  return onApply;
+}
+afterEach(cleanup);
+
+it('applies the selected preset with concrete UTC dates', async () => {
+  const onApply = mount();
+  await fireEvent.click(screen.getByRole('button', { name: '90 дней' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
+  expect(onApply).toHaveBeenCalledWith(expect.objectContaining(presetDates(90)));
+});
+
+it('combines stable model keys and valid prompt groups and categories', async () => {
+  const onApply = mount();
+  await fireEvent.change(screen.getByLabelText('Модель'), { target: { value: modelKey } });
+  await fireEvent.change(screen.getByLabelText('Группа промптов'), { target: { value: 'A' } });
+  const category = screen.getByLabelText('Категория промптов');
+  expect(within(category).queryByRole('option', { name: 'info' })).toBeNull();
+  await fireEvent.change(category, { target: { value: 'sales' } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
+  expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ model_key: modelKey, group: 'A', category: 'sales' }));
+});
+
+it('clears incompatible sample selection when changing series', async () => {
+  const onApply = mount({ model_key: modelKey, group: 'A', category: 'sales' });
+  await fireEvent.change(screen.getByLabelText('Серия замеров'), { target: { value: 's1' } });
+  expect((screen.getByLabelText('Модель') as HTMLSelectElement).disabled).toBe(true);
+  await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
+  expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ series_key: 's1', model_key: undefined, group: undefined, category: undefined }));
+});
+
+it('validates a reversed custom period and allows reset', async () => {
+  const onApply = mount({ start_date: '2026-11-01', end_date: '2026-11-30' });
+  await fireEvent.click(screen.getByRole('button', { name: 'Свой период' }));
+  await fireEvent.change(screen.getByLabelText('Начало периода'), { target: { value: '2026-12-01' } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
+  expect(screen.getByRole('alert').textContent).toContain('корректный период');
+  expect(onApply).not.toHaveBeenCalled();
+  await fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
+  expect(onApply).toHaveBeenCalledWith({});
+});

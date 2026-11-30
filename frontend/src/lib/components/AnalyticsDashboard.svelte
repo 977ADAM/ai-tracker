@@ -1,42 +1,110 @@
 <script lang="ts">
   import { base } from '$app/paths';
-  import { onMount } from 'svelte';
-  import { getAnalyticsOverview } from '$lib/analytics-client';
+  import { untrack } from 'svelte';
+  import { getAnalyticsModels, getAnalyticsOverview, getAnalyticsPrompts, getAnalyticsSeries } from '$lib/analytics-client';
   import { analyticsKpis, analyticsWarning } from '$lib/analytics-format';
-  import type { AnalyticsOverview } from '$lib/analytics-types';
+  import { analyticsSearch, optionsScope, parseAnalyticsQuery } from '$lib/analytics-filters';
+  import { timelineQuery } from '$lib/analytics-timeline';
+  import type { AnalyticsModel, AnalyticsOverview, AnalyticsPrompt, AnalyticsQuery, AnalyticsSeriesItem } from '$lib/analytics-types';
   import type { Project } from '$lib/project-types';
   import AnalyticsTimeline from './AnalyticsTimeline.svelte';
+  import AnalyticsFilters from './AnalyticsFilters.svelte';
 
-  let { project }: { project: Pick<Project, 'id' | 'name' | 'brand'> } = $props();
+  let { project, search = '', onSearch }: {
+    project: Pick<Project, 'id' | 'name' | 'brand'>;
+    search?: string;
+    onSearch?: (search: string) => void;
+  } = $props();
+  let localSearch = $state<string | null>(null);
+  let currentSearch = $derived(onSearch ? search : localSearch ?? search);
   let report = $state<AnalyticsOverview | null>(null);
   let loading = $state(true);
   let error = $state('');
-  let disposed = false;
-  let pending = false;
+  let series = $state<AnalyticsSeriesItem[]>([]);
+  let models = $state<AnalyticsModel[]>([]);
+  let prompts = $state<AnalyticsPrompt[]>([]);
+  let optionsLoading = $state(true);
+  let optionsError = $state('');
+  let revision = $state(0);
+  let formRevision = $state(0);
+  let parsed = $derived.by(() => {
+    try { return { query: parseAnalyticsQuery(currentSearch), error: '' }; }
+    catch (e) { return { query: {}, error: e instanceof Error ? e.message : 'Некорректная ссылка' }; }
+  });
   let cards = $derived(report ? analyticsKpis(report) : []);
 
-  async function load() {
-    if (pending || disposed) return;
-    pending = true;
-    loading = true;
-    error = '';
-    report = null;
+  function load() { revision += 1; }
+
+  function apply(query: AnalyticsQuery) {
+    const next = analyticsSearch(currentSearch, query);
+    if (next === currentSearch) { formRevision += 1; load(); }
+    else if (onSearch) onSearch(next);
+    else localSearch = next;
+  }
+
+  async function loadOptions(id: string, query: AnalyticsQuery, signal: AbortSignal) {
     try {
-      const result = await getAnalyticsOverview(project.id);
-      if (!disposed) report = result;
+      const [modelReport, promptReport] = await Promise.all([
+        getAnalyticsModels(id, optionsScope(query), signal),
+        getAnalyticsPrompts(id, optionsScope(query), signal),
+      ]);
+      if (signal.aborted) return;
+      if (modelReport.series_key !== promptReport.series_key ||
+          (query.series_key !== undefined && modelReport.series_key !== query.series_key) ||
+          [modelReport, promptReport].some((item) =>
+            (query.start_date !== undefined && item.period.start_date !== query.start_date) ||
+            (query.end_date !== undefined && item.period.end_date !== query.end_date) ||
+            item.filters.complete_only !== (query.complete_only ?? true) ||
+            item.filters.model_key !== null || item.filters.connection_id !== null ||
+            item.filters.group !== null || item.filters.category !== null))
+        throw new Error('Серия изменилась. Обновите варианты фильтров.');
+      models = modelReport.models;
+      prompts = promptReport.prompts;
     } catch (e) {
-      if (!disposed) error = e instanceof Error ? e.message : 'Не удалось загрузить аналитику';
-    } finally {
-      pending = false;
-      if (!disposed) loading = false;
+      if (!signal.aborted) optionsError = e instanceof Error ? e.message : 'Не удалось загрузить варианты фильтров';
     }
   }
 
-  onMount(() => {
-    void load();
-    return () => {
-      disposed = true;
-    };
+  async function loadReport(id: string, query: AnalyticsQuery, invalid: string, signal: AbortSignal) {
+    loading = true;
+    error = '';
+    report = null;
+    series = [];
+    models = [];
+    prompts = [];
+    optionsLoading = true;
+    optionsError = '';
+    // Series are independent of the selected date range. A failure must not hide KPIs.
+    const seriesTask = getAnalyticsSeries(id, signal).then((result) => {
+      if (!signal.aborted) series = result.items;
+    }).catch((e: unknown) => {
+      if (!signal.aborted) optionsError = e instanceof Error ? e.message : 'Не удалось загрузить серии';
+    });
+    let scope = query;
+    try {
+      if (invalid) throw new Error(invalid);
+      const result = await getAnalyticsOverview(id, query, signal);
+      if (signal.aborted) return;
+      report = result;
+      scope = timelineQuery(result);
+    } catch (e) {
+      if (!signal.aborted) error = e instanceof Error ? e.message : 'Не удалось загрузить аналитику';
+    } finally {
+      if (!signal.aborted) loading = false;
+    }
+    if (signal.aborted) return;
+    await Promise.all([seriesTask, ...(invalid ? [] : [loadOptions(id, scope, signal)])]);
+    if (!signal.aborted) optionsLoading = false;
+  }
+
+  $effect(() => {
+    const id = project.id;
+    const { query, error: invalid } = parsed;
+    // Refresh and URL navigation both invalidate the previous request generation.
+    void revision;
+    const controller = new AbortController();
+    untrack(() => { void loadReport(id, query, invalid, controller.signal); });
+    return () => controller.abort();
   });
 </script>
 
@@ -82,6 +150,10 @@
     </nav>
   </header>
 
+  {#key `${currentSearch}:${formRevision}`}
+    <AnalyticsFilters applied={parsed.query} {series} {models} {prompts} {optionsLoading} {optionsError} onApply={apply} onRetry={load} />
+  {/key}
+
   <section aria-label="Отчёт аналитики" aria-busy={loading} class="space-y-4">
     {#if loading}
       <p role="status" class="rounded-xl border border-line bg-white p-4 text-sm text-muted">
@@ -101,7 +173,7 @@
         <h2 class="text-sm font-semibold">Период отчёта</h2>
         <p class="mt-1 text-sm text-ink">{report.period.start_date} — {report.period.end_date}, {report.period.timezone}</p>
         <p class="mt-1 text-xs text-muted">
-          {report.series_key ? 'Последняя завершённая серия' : 'Нет завершённой серии'} ·
+          {report.series_key ? `Серия: ${report.series_key.slice(0, 12)}` : 'Нет выбранной серии'} ·
           {report.filters.complete_only ? 'Только полные замеры' : 'Все завершённые и неполные замеры'}.
           Включено: {report.measurements.included} из {report.measurements.total}. Исключено: {report.measurements.excluded}.
         </p>
@@ -119,7 +191,7 @@
       {#if report.measurements.included === 0}
         <div class="rounded-xl border border-line bg-white p-6 text-center">
           <h2 class="font-semibold">Нет данных для аналитики</h2>
-          <p class="mt-2 text-sm text-muted">В этом периоде нет полных замеров выбранной серии. Перейдите к истории замеров.</p>
+          <p class="mt-2 text-sm text-muted">Нет замеров, соответствующих выбранным фильтрам. Измените фильтры или перейдите к истории замеров.</p>
           <a href={`${base}/projects/${project.id}`} class="mt-3 inline-block text-sm font-medium text-accent underline">К замерам</a>
         </div>
       {:else}
@@ -139,7 +211,9 @@
           «—» означает отсутствие данных, а не ноль. Расходы — расчётная стоимость в USD, не счёт
           провайдера. Доля присутствия относится только к отслеживаемым брендам.
         </p>
-        <AnalyticsTimeline overview={report} />
+        {#key report}
+          <AnalyticsTimeline overview={report} />
+        {/key}
       {/if}
     {/if}
   </section>

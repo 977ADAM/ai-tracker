@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import AnalyticsDashboard from './AnalyticsDashboard.svelte';
 import { overviewFixture, timelineFixture } from '$lib/analytics-test-fixture';
@@ -8,6 +8,13 @@ vi.mock('$app/paths', () => ({ base: '/clustering/tracker' }));
 const project = { id: 'p1', name: 'Pizza', brand: 'Pizza' };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 const isTimeline = (url: string) => url.includes('/analytics/timeline');
+const optionsResponse = (url: string) => {
+  if (url.includes('/analytics/series')) return json({ project_id: 'p1', items: [{ series_key: 'series', measurement_count: 3, completed_count: 2, first_created_at: '2026-11-01', last_created_at: '2026-11-30', last_completed_at: '2026-11-30' }] });
+  if (url.includes('/analytics/models')) return json({ ...overviewFixture(), models: [] });
+  if (url.includes('/analytics/prompts')) return json({ ...overviewFixture(), prompts: [], groups: [] });
+  return null;
+};
+const isReport = (url: string) => url.includes('/analytics/overview') || isTimeline(url);
 const refresh = () => screen.getByRole('button', { name: 'Обновить отчёт' }) as HTMLButtonElement;
 afterEach(() => {
   cleanup();
@@ -17,9 +24,11 @@ afterEach(() => {
 it('renders loading, real metrics, period, and base-aware navigation', async () => {
   let finish!: (response: Response) => void;
   const fetcher = vi.fn((url: string) =>
-    isTimeline(url)
-      ? Promise.resolve(json(timelineFixture()))
-      : new Promise<Response>((resolve) => (finish = resolve)),
+    optionsResponse(url)
+      ? Promise.resolve(optionsResponse(url)!)
+      : isTimeline(url)
+        ? Promise.resolve(json(timelineFixture()))
+        : new Promise<Response>((resolve) => (finish = resolve)),
   );
   vi.stubGlobal('fetch', fetcher);
   render(AnalyticsDashboard, { project });
@@ -27,6 +36,7 @@ it('renders loading, real metrics, period, and base-aware navigation', async () 
   expect(refresh().disabled).toBe(true);
   expect(screen.getByRole('link', { name: 'Замеры' }).getAttribute('href')).toBe('/clustering/tracker/projects/p1');
   expect(screen.getByRole('link', { name: 'Настройки' }).getAttribute('href')).toBe('/clustering/tracker/projects/p1/settings');
+  await waitFor(() => expect(finish).toBeDefined());
   finish(json(overviewFixture()));
   const cards = await screen.findByRole('region', { name: 'Ключевые показатели' });
   expect(within(cards).getAllByRole('article')).toHaveLength(8);
@@ -34,13 +44,14 @@ it('renders loading, real metrics, period, and base-aware navigation', async () 
   expect(screen.getByText('2026-11-01 — 2026-11-30, UTC')).toBeTruthy();
   expect(refresh().disabled).toBe(false);
   await screen.findByRole('img', { name: /График:/ });
-  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher.mock.calls.filter(([url]) => isReport(url))).toHaveLength(2);
 });
 
 it('shows an API error and retries successfully', async () => {
+  let calls = 0;
   const fetcher = vi.fn((url: string) =>
-    Promise.resolve(json(isTimeline(url) ? timelineFixture() : overviewFixture())),
-  ).mockResolvedValueOnce(json({ detail: 'Хранилище недоступно' }, 503));
+    Promise.resolve(optionsResponse(url) ?? (isTimeline(url) ? json(timelineFixture()) : ++calls === 1 ? json({ detail: 'Хранилище недоступно' }, 503) : json(overviewFixture()))),
+  );
   vi.stubGlobal('fetch', fetcher);
   render(AnalyticsDashboard, { project });
   expect((await screen.findByRole('alert')).textContent).toContain('Хранилище недоступно');
@@ -49,14 +60,14 @@ it('shows an API error and retries successfully', async () => {
   expect(await screen.findByRole('region', { name: 'Ключевые показатели' })).toBeTruthy();
   await screen.findByRole('img', { name: /График:/ });
   expect(screen.queryByRole('alert')).toBeNull();
-  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(fetcher.mock.calls.filter(([url]) => isReport(url))).toHaveLength(3);
 });
 
 it('shows an empty state instead of fabricated metrics', async () => {
   const report = overviewFixture();
   report.measurements = { total: 1, included: 0, excluded: 1, excluded_incomplete: 1, excluded_sample: 0 };
   report.warnings = ['incomplete_measurements_excluded', 'no_measurements'];
-  vi.stubGlobal('fetch', async () => json(report));
+  vi.stubGlobal('fetch', async (url: string) => optionsResponse(url) ?? json(report));
   render(AnalyticsDashboard, { project });
   expect(await screen.findByRole('heading', { name: 'Нет данных для аналитики' })).toBeTruthy();
   expect(screen.getByText('Неполные замеры исключены из расчёта.')).toBeTruthy();
@@ -69,6 +80,8 @@ it('refreshes without creating a measurement or keeping stale KPIs', async () =>
   let overviewCalls = 0;
   const fetcher = vi.fn((url: string, options: RequestInit) => {
     expect(options.method).toBe('GET');
+    const optionsResult = optionsResponse(url);
+    if (optionsResult) return Promise.resolve(optionsResult);
     if (isTimeline(url)) return Promise.resolve(json(timelineFixture(current)));
     if (++overviewCalls === 1) return Promise.resolve(json(current));
     return new Promise<Response>((resolve) => (finish = resolve));
@@ -82,13 +95,14 @@ it('refreshes without creating a measurement or keeping stale KPIs', async () =>
   const updated = overviewFixture();
   updated.metrics.visibility = 0;
   current = updated;
+  await waitFor(() => expect(finish).toBeDefined());
   finish(json(updated));
   const heading = await screen.findByRole('heading', { name: 'Видимость бренда (AI Visibility)' });
   expect(within(heading.closest('article')!).getByText(/^0\s*%$/)).toBeTruthy();
   await screen.findByRole('img', { name: /График:/ });
-  expect(fetcher).toHaveBeenCalledTimes(4);
+  expect(fetcher.mock.calls.filter(([url]) => isReport(url))).toHaveLength(4);
   expect(fetcher.mock.calls.filter(([url]) => isTimeline(url))).toHaveLength(2);
-  for (const [url, options] of fetcher.mock.calls) {
+  for (const [url, options] of fetcher.mock.calls.filter(([url]) => isReport(url))) {
     expect(url).toMatch(/^\/clustering\/tracker\/api\/projects\/p1\/analytics\/(overview|timeline\?)/);
     expect(options.method).toBe('GET');
   }
@@ -102,7 +116,7 @@ it('displays zero coverage separately from unavailable visibility and partial ex
   report.metrics.coverage = 0;
   report.cost = { ...report.cost!, status: 'partial', cost_usd: null, cost_per_mention_usd: null };
   report.warnings = ['ledger_cost_incomplete'];
-  vi.stubGlobal('fetch', async (url: string) => json(isTimeline(url) ? timelineFixture(report) : report));
+  vi.stubGlobal('fetch', async (url: string) => optionsResponse(url) ?? json(isTimeline(url) ? timelineFixture(report) : report));
   render(AnalyticsDashboard, { project });
   const cards = await screen.findByRole('region', { name: 'Ключевые показатели' });
   const visibility = within(cards).getByRole('heading', { name: 'Видимость бренда (AI Visibility)' });
@@ -115,9 +129,64 @@ it('displays zero coverage separately from unavailable visibility and partial ex
 
 it('keeps overview KPIs visible if timeline loading fails', async () => {
   vi.stubGlobal('fetch', async (url: string) =>
-    isTimeline(url) ? json({ detail: 'Динамика недоступна' }, 503) : json(overviewFixture()),
+    optionsResponse(url) ?? (isTimeline(url) ? json({ detail: 'Динамика недоступна' }, 503) : json(overviewFixture())),
   );
   render(AnalyticsDashboard, { project });
   expect((await screen.findByRole('alert')).textContent).toContain('Динамика недоступна');
   expect(screen.getByRole('region', { name: 'Ключевые показатели' })).toBeTruthy();
+});
+
+
+it('applies URL filters and ignores a late response from an aborted request', async () => {
+  let finish!: (response: Response) => void;
+  let firstSignal: AbortSignal | undefined;
+  const fetcher = vi.fn((url: string, init: RequestInit) => {
+    const options = optionsResponse(url);
+    if (options) return Promise.resolve(options);
+    if (isTimeline(url)) return Promise.resolve(json(timelineFixture()));
+    if (!url.includes('complete_only=false')) {
+      firstSignal = init.signal ?? undefined;
+      return new Promise<Response>((resolve) => (finish = resolve));
+    }
+    const current = overviewFixture();
+    current.metrics.visibility = 0;
+    current.filters.complete_only = false;
+    return Promise.resolve(json(current));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(AnalyticsDashboard, { project });
+  await waitFor(() => expect(finish).toBeDefined());
+  await fireEvent.click(screen.getByRole('checkbox', { name: 'Только полные замеры' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
+  const cards = await screen.findByRole('region', { name: 'Ключевые показатели' });
+  expect(firstSignal?.aborted).toBe(true);
+  finish(json(overviewFixture()));
+  await Promise.resolve();
+  expect(within(cards).getByText(/^0\s*%$/)).toBeTruthy();
+  expect(within(cards).queryByText(/65\s*%/)).toBeNull();
+  expect(fetcher.mock.calls.some(([url]) => isTimeline(url) && url.includes('complete_only=false'))).toBe(true);
+});
+
+it('restores a shared URL and handles navigation back to unfiltered analytics', async () => {
+  const fetcher = vi.fn(async (url: string) => optionsResponse(url) ?? json(isTimeline(url) ? timelineFixture() : overviewFixture()));
+  vi.stubGlobal('fetch', fetcher);
+  const onSearch = vi.fn();
+  const result = render(AnalyticsDashboard, { project, search: '?group=A+%26+B', onSearch });
+  await screen.findByRole('region', { name: 'Ключевые показатели' });
+  expect(fetcher.mock.calls.some(([url]) => url.includes('/overview?group=A+%26+B'))).toBe(true);
+  await fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
+  expect(onSearch).toHaveBeenCalledWith('');
+  await result.rerender({ project, search: '', onSearch });
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => url.endsWith('/overview'))).toBe(true));
+});
+
+it('does not request a report for an invalid URL, but allows reset', async () => {
+  const fetcher = vi.fn(async (url: string) => optionsResponse(url) ?? json(overviewFixture()));
+  vi.stubGlobal('fetch', fetcher);
+  const onSearch = vi.fn();
+  render(AnalyticsDashboard, { project, search: '?start_date=2026-11-01', onSearch });
+  expect((await screen.findByRole('alert')).textContent).toContain('Укажите обе даты');
+  expect(fetcher.mock.calls.some(([url]) => isReport(url))).toBe(false);
+  await fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
+  expect(onSearch).toHaveBeenCalledWith('');
 });

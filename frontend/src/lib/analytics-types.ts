@@ -121,3 +121,21 @@ export type AnalyticsPoint = {
 };
 
 export type AnalyticsTimeline = AnalyticsMetadata & { timeline: AnalyticsPoint[] };
+
+export type AnalyticsModels = AnalyticsMetadata & { models: AnalyticsModel[] };
+
+export type AnalyticsVisibilityMetrics = Pick<
+  AnalyticsMetrics,
+  'planned_answers' | 'successful_answers' | 'brand_mentions' | 'visibility' | 'coverage' | 'sentiment' | 'positive_sentiment'
+>;
+
+export type AnalyticsPrompt = AnalyticsVisibilityMetrics & {
+  text: string;
+  category: string | null;
+  group: string | null;
+};
+
+export type AnalyticsPrompts = AnalyticsMetadata & {
+  prompts: AnalyticsPrompt[];
+  groups: (AnalyticsVisibilityMetrics & { name: string })[];
+};

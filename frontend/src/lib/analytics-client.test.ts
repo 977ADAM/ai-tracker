@@ -84,3 +84,22 @@ it('preserves timeline errors and rejects invalid IDs', async () => {
   expect(fetcher).not.toHaveBeenCalled();
   await expect(getAnalyticsTimeline('p1')).rejects.toMatchObject({ status: 503 });
 });
+
+it('forwards AbortSignal for a filtered report', async () => {
+  const controller = new AbortController();
+  const fetcher = vi.fn(async () => new Response(JSON.stringify(overviewFixture())));
+  vi.stubGlobal('fetch', fetcher);
+  await getAnalyticsOverview('p1', { complete_only: false }, controller.signal);
+  expect(fetcher).toHaveBeenCalledWith(`${prefix}/overview?complete_only=false`, expect.objectContaining({ signal: controller.signal }));
+});
+
+it('loads historical model and prompt options without changing the existing GET contract', async () => {
+  const { getAnalyticsModels, getAnalyticsPrompts } = await import('./analytics-client');
+  const models = { ...overviewFixture(), models: [] };
+  const prompts = { ...overviewFixture(), prompts: [], groups: [] };
+  const fetcher = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/models') ? models : prompts)));
+  vi.stubGlobal('fetch', fetcher);
+  expect(await getAnalyticsModels('p1', { series_key: 's&1' })).toEqual(models);
+  expect(await getAnalyticsPrompts('p1', { complete_only: false })).toEqual(prompts);
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([`${prefix}/models?series_key=s%261`, `${prefix}/prompts?complete_only=false`]);
+});
