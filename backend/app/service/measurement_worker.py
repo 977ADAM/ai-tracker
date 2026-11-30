@@ -2,6 +2,9 @@
 
 import asyncio
 import logging
+from time import perf_counter
+
+from app.core import diagnostics
 
 from app.core.errors import AppError, RunNotFound
 
@@ -17,6 +20,7 @@ class MeasurementWorker:
         self.repository = repository
 
     async def run(self, id, cancel_event, providers, classifier, gateway=None):
+        started = perf_counter()
         deferred_close = set()
         try:
             if cancel_event.is_set():
@@ -123,7 +127,7 @@ class MeasurementWorker:
         except asyncio.CancelledError:
             self.repository.finish(id, "interrupted")
         except Exception:
-            log.exception("Ошибка выполнения замера")
+            log.error("Ошибка выполнения замера: measurement_id=%s request_id=%s", id, diagnostics.request_id.get())
             self.repository.finish(id, "failed")
         finally:
             for connection_id, provider in providers.items():
@@ -132,3 +136,7 @@ class MeasurementWorker:
                         provider.close()
                     except Exception:  # noqa: BLE001 - external client boundary; safe diagnostics only
                         log.warning("Не удалось закрыть клиент замера")
+            log.info(
+                "measurement_worker measurement_id=%s request_id=%s duration_ms=%.3f",
+                id, diagnostics.request_id.get(), diagnostics.elapsed_ms(started),
+            )

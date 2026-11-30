@@ -8,6 +8,7 @@ from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.api.diagnostics import REQUEST_ID_HEADER, route_template
 from app.core.errors import (
     AppError,
     ConfigurationError,
@@ -69,5 +70,9 @@ async def request_validation_handler(request: Request, error: RequestValidationE
 
 async def unhandled_error_handler(request: Request, error: Exception) -> JSONResponse:
     """Keep an unexpected crash JSON-shaped and free of internals."""
-    log.exception("Необработанная ошибка при обработке %s", request.url.path)
-    return JSONResponse({"detail": "Внутренняя ошибка сервиса"}, status_code=500)
+    # ServerErrorMiddleware calls this handler outside user middleware.
+    # Recover the generated ID from scope.state, not incoming headers.
+    id = getattr(request.state, "request_id", None)
+    log.error("unhandled_error request_id=%s route=%s", id or "-", route_template(request.scope))
+    headers = {REQUEST_ID_HEADER: id} if id else None
+    return JSONResponse({"detail": "Внутренняя ошибка сервиса"}, status_code=500, headers=headers)

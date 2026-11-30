@@ -4,6 +4,7 @@ import logging
 import os
 import threading
 from collections.abc import Iterator, Mapping, Sequence
+from time import perf_counter
 from typing import Any, Self
 
 import psycopg
@@ -11,6 +12,7 @@ import psycopg_pool
 from psycopg import errors as psycopg_errors
 from psycopg.rows import dict_row
 
+from app.core import diagnostics
 from app.core.config import DATABASE_URL_VARIABLE, DEFAULT_DATABASE_URL
 
 Error = psycopg.Error
@@ -219,9 +221,17 @@ class Connection:
     def execute(self, sql: str, params: Sequence[Any] = ()) -> Result:
         if _ignored(sql):
             return Result(self.raw.cursor())
-        if _PLACEHOLDER in sql:
-            return Result(self.raw.cursor().execute(_translate(sql), _adapt_params(params)))
-        return Result(self.raw.cursor().execute(sql))
+        started = perf_counter()
+        failed = True
+        try:
+            if _PLACEHOLDER in sql:
+                result = Result(self.raw.cursor().execute(_translate(sql), _adapt_params(params)))
+            else:
+                result = Result(self.raw.cursor().execute(sql))
+            failed = False
+            return result
+        finally:
+            diagnostics.log_sql(LOGGER, sql, started, failed=failed)
 
     def executescript(self, script: str) -> None:
         for statement in _split_script(script):
@@ -310,6 +320,24 @@ def close_pools() -> None:
         created.close()
 
 
+def _log_pool_acquire(created: psycopg_pool.ConnectionPool, started: float, *, failed: bool) -> None:
+    duration = diagnostics.elapsed_ms(started)
+    slow = failed or duration >= diagnostics.settings.pool_ms
+    if not slow and not LOGGER.isEnabledFor(logging.DEBUG):
+        return
+    # get_stats() is a snapshot, not pop_stats(): do not reset shared counters.
+    try:
+        stats = created.get_stats()
+    except Exception:  # noqa: BLE001 - diagnostics must not hide a pool error
+        stats = {}
+    LOGGER.log(
+        logging.WARNING if slow else logging.DEBUG,
+        "db_pool_acquire request_id=%s duration_ms=%.3f failed=%s size=%s available=%s waiting=%s",
+        diagnostics.request_id.get(), duration, failed,
+        stats.get("pool_size"), stats.get("pool_available"), stats.get("requests_waiting"),
+    )
+
+
 def connect(dsn: str | None = None, *, autocommit: bool = False) -> Connection:
     """Borrow one connection from the process pool of that database.
 
@@ -321,10 +349,15 @@ def connect(dsn: str | None = None, *, autocommit: bool = False) -> Connection:
     if autocommit:
         return Connection(psycopg.connect(url, row_factory=dict_row, autocommit=True))
     created = pool(url)
+    started = perf_counter()
+    failed = True
     try:
         raw = created.getconn(timeout=POOL_TIMEOUT_SECONDS)
+        failed = False
     except psycopg_pool.PoolError as exc:
         raise OperationalError(str(exc)) from exc
+    finally:
+        _log_pool_acquire(created, started, failed=failed)
     return Connection(raw, pool=created)
 
 

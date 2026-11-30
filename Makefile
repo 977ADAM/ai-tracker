@@ -37,7 +37,7 @@ migrate-down:
 migration:
 	cd backend && uv run alembic revision -m "$(name)"
 backend:
-	@uv --directory backend run fastapi dev
+	@cd backend && uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --no-access-log
 
 frontend:
 	cd frontend && npm run dev

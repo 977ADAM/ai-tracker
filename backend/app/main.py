@@ -14,6 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.deps import build_container
+from app.api.diagnostics import RequestDiagnosticsMiddleware
 from app.api.errors import (
     app_error_handler,
     request_validation_handler,
@@ -21,7 +22,7 @@ from app.api.errors import (
 )
 from app.api.openapi import install_openapi
 from app.api.router import api_router
-from app.core import database
+from app.core import database, diagnostics
 from app.core.config import Settings, load_env_file
 from app.core.errors import AppError
 from app.version import application_version
@@ -38,6 +39,7 @@ log = logging.getLogger("ai_tracker")
 # Credentials come from the environment; the repository `.env` only fills the
 # gaps, so an explicitly exported variable always wins.
 load_env_file()
+diagnostics.configure_from_env()
 
 
 @asynccontextmanager
@@ -70,6 +72,7 @@ app.state.settings = settings
 app.state.container = container
 
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
+app.add_middleware(RequestDiagnosticsMiddleware)
 app.add_exception_handler(AppError, app_error_handler)
 app.add_exception_handler(RequestValidationError, request_validation_handler)
 app.add_exception_handler(Exception, unhandled_error_handler)

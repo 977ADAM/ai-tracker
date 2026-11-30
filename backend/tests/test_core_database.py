@@ -139,3 +139,36 @@ def test_closing_the_pools_lets_a_later_use_create_them_again(database_dsn: str)
     second = database.pool(database_dsn)
     assert second is not first
     assert second.closed is False
+
+
+def test_slow_sql_and_pool_diagnostics_without_database(caplog, monkeypatch):
+    from app.core import diagnostics
+
+    class Cursor:
+        def execute(self, sql, params):
+            assert sql == "SELECT %s"
+            assert params == ("private-parameter",)
+            return self
+
+    class Raw:
+        def cursor(self):
+            return Cursor()
+
+    class Pool:
+        def getconn(self, *, timeout):
+            return Raw()
+
+        def get_stats(self):
+            return {"pool_size": 4, "pool_available": 2, "requests_waiting": 1,
+                    "private-extra": "private-stat"}
+
+    monkeypatch.setattr(database, "pool", lambda _: Pool())
+    monkeypatch.setattr(diagnostics, "elapsed_ms", lambda _: 200.0)
+    with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
+        connection = database.connect("private-dsn")
+        connection.execute("SELECT ?", ("private-parameter",))
+    assert "db_pool_acquire" in caplog.text
+    assert "size=4 available=2 waiting=1" in caplog.text
+    assert "sql_execute" in caplog.text
+    assert "operation=SELECT" in caplog.text
+    assert "private-" not in caplog.text

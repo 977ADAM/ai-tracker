@@ -51,4 +51,4 @@ EXPOSE 8000
 # Migrations are their own step, not part of this entrypoint: several replicas of
 # this image would otherwise race on `alembic upgrade head` at once. Run them
 # separately (`make migrate`, or the `migrate` service of docker-compose.yml).
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

@@ -39,6 +39,9 @@ services:
     environment:
       AI_TRACKER_CONFIG_DIR: /data
       AI_TRACKER_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      AI_TRACKER_SLOW_HTTP_MS: ${AI_TRACKER_SLOW_HTTP_MS:-300}
+      AI_TRACKER_SLOW_SQL_MS: ${AI_TRACKER_SLOW_SQL_MS:-100}
+      AI_TRACKER_SLOW_POOL_MS: ${AI_TRACKER_SLOW_POOL_MS:-100}
       # The container talks to the `postgres` service, not to Postgres.app.
       AI_TRACKER_DATABASE_URL: postgresql://ai_tracker:ai_tracker@postgres:5432/ai-tracker
     volumes:

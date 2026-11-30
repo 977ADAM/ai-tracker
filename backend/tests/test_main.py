@@ -99,3 +99,4 @@ def test_an_unexpected_error_stays_json_shaped_and_silent(make_client):
     assert response.status_code == 500
     assert response.json() == {"detail": "Внутренняя ошибка сервиса"}
     assert "private traceback" not in response.text
+    assert len(response.headers["X-Request-ID"]) == 32
