@@ -232,3 +232,14 @@ def test_priced_but_partially_missing_ledger_is_not_a_complete_cost():
     result = total.result(4)
     assert result['missing_success_records'] == 3
     assert result['known_cost_usd'] == Decimal('0.12') and result['cost_usd'] is None
+
+
+def test_timeline_rollup_skips_only_unused_details():
+    saved = draft(rows=[row(0, 'a', 'Brand Rival', urls=['https://external.example.com'])])
+    full, point = Rollup(), Rollup()
+    full.add(saved['snapshot'], saved['aggregates'])
+    point.add(saved['snapshot'], saved['aggregates'], details=False)
+    assert point.metrics() == full.metrics()
+    for key in ('models', 'competitors'):
+        assert point.breakdowns(False, details=False)[key] == full.breakdowns(False)[key]
+    assert not point.prompts and not point.groups and not point.search

@@ -200,3 +200,26 @@ def test_export_openapi_binary_contract(api):
     assert set(operation['responses']['200']['content']) == {
         'text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}
     assert '422' not in operation['responses']
+
+
+def test_dashboard_matches_legacy_projections_with_single_page_scan(api):
+    client, spy, repo = api
+    result = client.get(PATH + '/dashboard' + PERIOD)
+    assert result.status_code == 200, result.text
+    assert result.headers['cache-control'] == 'no-store'
+    data = result.json()
+    assert len([c for c in repo.calls if c[0] == 'page']) == 1
+    spy.dashboard.assert_called_once()
+    spy.report.assert_not_called()
+    assert data['option_models'] == data['models']
+    assert data['option_prompts'] == data['prompts']
+    assert data['option_error'] is None
+    for endpoint, fields in [('overview', ('metrics', 'cost')), ('timeline', ('timeline',)),
+                             ('models', ('models',)), ('competitors', ('competitors',)),
+                             ('prompts', ('prompts', 'groups')), ('sources', ('sources',)),
+                             ('search', ('search',))]:
+        legacy = client.get(PATH + '/' + endpoint + PERIOD).json()
+        for field in fields:
+            assert data[field] == legacy[field]
+    assert client.get(PATH + '/dashboard?group=x&group=y').status_code == 400
+    assert client.post(PATH + '/dashboard').status_code == 405

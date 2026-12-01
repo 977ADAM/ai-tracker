@@ -30,9 +30,11 @@ class FakeRepository:
             reports = [r for k, r in self.items if k == key]
             completed = [r for r in reports if r['status'] == 'completed']
             result.append({'series_key': key, 'completed_count': len(completed),
-                           'last_completed_at': max((r['created_at'] for r in completed), default=''),
+                           'measurement_count': len(reports),
+                           'first_created_at': min(r['created_at'] for r in reports),
+                           'last_completed_at': max((r['created_at'] for r in completed), default=None),
                            'last_created_at': max(r['created_at'] for r in reports)})
-        return sorted(result, key=lambda s: (s['last_completed_at'], s['last_created_at']), reverse=True)
+        return sorted(result, key=lambda s: (s['last_completed_at'] or '', s['last_created_at']), reverse=True)
 
     def read_page(self, project_id, filters, cursor):
         assert project_id == 'p' and not filters.complete_only
@@ -204,3 +206,35 @@ def test_cost_query_uses_bound_project_and_ids_and_checks_all_requested_ids(monk
         repo.read_costs('p', ['a', 'foreign'])
     with pytest.raises(ValidationError):
         repo.read_costs('p', ['a'] * 101)
+
+
+def test_dashboard_reuses_pages_and_unfiltered_options_with_exact_model_predicate():
+    snap = snapshot()
+    rows = [row(i, c, 'Brand') for i in range(2) for c in ('a', 'b')]
+    saved = draft('m', snap, rows)
+    repo = FakeRepository([('s', saved)], evidence={'m': (rows, [])})
+    service = AnalyticsService(repo)
+    sample = SampleFilter(model_key=connection_key(snap['connections'][0]), group='sales')
+    result = service.dashboard('p', PERIOD, sample=sample)
+    assert result['metrics']['planned_answers'] == 1
+    assert len(result['models']) == len(result['prompts']) == 1
+    assert len(result['option_models']) == len(result['option_prompts']) == 2
+    assert result['option_error'] is None
+    assert len([c for c in repo.calls if c[0] == 'page']) == 1
+    assert len([c for c in repo.calls if c[0] == 'evidence']) == 1
+    assert next(c[2]['connection_id'] for c in repo.calls if c[0] == 'evidence') == 'a'
+    assert not any(c[0] == 'costs' for c in repo.calls)
+    repo.calls.clear()
+    all_rows = service.dashboard('p', PERIOD, sample=SampleFilter())
+    assert all_rows['option_models'] == all_rows['models']
+    assert all_rows['option_prompts'] == all_rows['prompts']
+    assert len([c for c in repo.calls if c[0] == 'page']) == 1
+    assert next(c[2]['include_searches'] for c in repo.calls if c[0] == 'evidence') is False
+
+
+def test_dashboard_options_include_measurements_excluded_by_sample():
+    repo = FakeRepository([('s', draft('m'))])
+    result = AnalyticsService(repo).dashboard('p', PERIOD, sample=SampleFilter(group='missing'))
+    assert result['measurements']['included'] == 0
+    assert result['measurements']['excluded_sample'] == 1
+    assert len(result['option_models']) == 2 and len(result['option_prompts']) == 2

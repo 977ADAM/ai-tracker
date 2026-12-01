@@ -261,3 +261,11 @@ class AnalyticsExportReport(AnalyticsOverview, AnalyticsTimeline, AnalyticsModel
                             AnalyticsCompetitors, AnalyticsPrompts, AnalyticsSources,
                             AnalyticsSearchResponse):
     """Union of the existing public projections, for one export calculation."""
+
+
+class AnalyticsDashboardReport(AnalyticsExportReport):
+    """All dashboard sections and filter options in one consistent response."""
+    series: list[AnalyticsSeriesItem]
+    option_models: list[AnalyticsModel]
+    option_prompts: list[AnalyticsPrompt]
+    option_error: str | None

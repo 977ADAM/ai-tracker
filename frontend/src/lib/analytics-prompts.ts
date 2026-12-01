@@ -56,7 +56,16 @@ export async function getPromptReport(
   overview: AnalyticsOverview,
   signal?: AbortSignal,
 ): Promise<AnalyticsPrompts> {
-  const report = await getAnalyticsPrompts(overview.project_id, timelineQuery(overview), signal);
+  return validatePromptReport(
+    overview,
+    await getAnalyticsPrompts(overview.project_id, timelineQuery(overview), signal),
+  );
+}
+
+export function validatePromptReport(
+  overview: AnalyticsOverview,
+  report: AnalyticsPrompts,
+): AnalyticsPrompts {
   if (
     !report.period ||
     !report.filters ||

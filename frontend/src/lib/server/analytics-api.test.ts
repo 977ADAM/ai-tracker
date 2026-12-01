@@ -192,3 +192,51 @@ describe('analytics BFF', () => {
     expect((await proxyProjects(request('/overview'), path + '/overview', 'GET')).status).toBe(502);
   });
 });
+
+it('projects dashboard data, keeps exact money and strips private nested fields', async () => {
+  const expected = {
+    ...base,
+    filters: { ...base.filters, include_sources: true },
+    metrics,
+    cost,
+    timeline: [],
+    models: [model],
+    competitors: [competitor],
+    prompts: [],
+    groups: [],
+    sources: [],
+    search: [],
+    series: [],
+    option_models: [model],
+    option_prompts: [],
+    option_error: null,
+  };
+  const fetcher = upstream({
+    ...expected,
+    private: 'secret',
+    option_models: [{ ...model, private: 'secret' }],
+  });
+  const result = await proxyProjects(request('/dashboard'), path + '/dashboard', 'GET');
+  expect(result.status).toBe(200);
+  expect(result.headers.get('cache-control')).toBe('no-store');
+  expect(await result.json()).toEqual(expected);
+  expect(fetcher).toHaveBeenCalledWith(
+    expect.stringContaining('/dashboard'),
+    expect.objectContaining({ method: 'GET' }),
+  );
+});
+
+it('rejects invalid dashboard parameters and cross-project data', async () => {
+  const fetcher = upstream({ ...base, project_id: 'other' });
+  expect(
+    (
+      await proxyProjects(
+        request('/dashboard?group=a&group=b'),
+        path + '/dashboard?group=a&group=b',
+        'GET',
+      )
+    ).status,
+  ).toBe(400);
+  expect(fetcher).not.toHaveBeenCalled();
+  expect((await proxyProjects(request('/dashboard'), path + '/dashboard', 'GET')).status).toBe(502);
+});

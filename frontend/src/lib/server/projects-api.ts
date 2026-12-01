@@ -2,6 +2,7 @@ import { apiOrigin, sameOriginRequest } from './python-api';
 import { analyticsPath, publicAnalytics, validateAnalyticsPath } from './analytics-api';
 import {
   analyticsExportRoute,
+  boundedBody,
   proxyAnalyticsExport,
   validateAnalyticsExportPath,
 } from './analytics-export-api';
@@ -517,12 +518,20 @@ function projection(path: string, value: unknown, method: string): unknown {
   return u.pathname.startsWith('/api/projects/') ? publicProject(value) : publicMeasurement(value);
 }
 async function upstream(path: string, init: RequestInit = {}) {
+  const dashboard = analyticsPath.exec(path.split('?')[0])?.[2] === 'dashboard';
+  const timeout = AbortSignal.timeout(
+    dashboard ? 60000 : path.endsWith('/generate') ? 125000 : 10000,
+  );
   const response = await fetch(apiOrigin() + path, {
     ...init,
     redirect: 'error',
-    signal: AbortSignal.timeout(path.endsWith('/generate') ? 125000 : 10000),
+    signal: dashboard && init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
   });
   if (response.status === 204) return { response, value: null };
+  if (dashboard) {
+    const bytes = await boundedBody(response, response.ok ? 16 * 1024 * 1024 : 64 * 1024);
+    return { response, value: JSON.parse(new TextDecoder().decode(bytes)) as unknown };
+  }
   const text = await response.text();
   if (new TextEncoder().encode(text).length > 5 * 1024 * 1024)
     throw new Error('Ответ слишком большой');
@@ -573,6 +582,7 @@ export async function proxyProjects(
     const { response, value } = await upstream(path, {
       method,
       body,
+      signal: request.signal,
       headers: body ? { 'content-type': 'application/json' } : undefined,
     });
     if (response.status === 204) return new Response(null, { status: 204 });

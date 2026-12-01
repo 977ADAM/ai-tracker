@@ -2,6 +2,7 @@
   import { base } from '$app/paths';
   import { untrack } from 'svelte';
   import {
+    getAnalyticsDashboard,
     getAnalyticsModels,
     getAnalyticsOverview,
     getAnalyticsPrompts,
@@ -11,6 +12,7 @@
   import { analyticsSearch, optionsScope, parseAnalyticsQuery } from '$lib/analytics-filters';
   import { timelineQuery } from '$lib/analytics-timeline';
   import type {
+    AnalyticsDashboardReport,
     AnalyticsModel,
     AnalyticsOverview,
     AnalyticsPrompt,
@@ -36,6 +38,7 @@
   let localSearch = $state<string | null>(null);
   let currentSearch = $derived(onSearch ? search : (localSearch ?? search));
   let report = $state<AnalyticsOverview | null>(null);
+  let bundle = $state<AnalyticsDashboardReport | undefined>(undefined);
   let loading = $state(true);
   let error = $state('');
   let series = $state<AnalyticsSeriesItem[]>([]);
@@ -106,11 +109,36 @@
     loading = true;
     error = '';
     report = null;
+    bundle = undefined;
     series = [];
     models = [];
     prompts = [];
     optionsLoading = true;
     optionsError = '';
+    if (!invalid) {
+      try {
+        const result = await getAnalyticsDashboard(id, query, signal);
+        if (signal.aborted) return;
+        if (result) {
+          bundle = result;
+          report = result;
+          series = result.series;
+          models = result.option_models;
+          prompts = result.option_prompts;
+          optionsError = result.option_error ?? '';
+          loading = false;
+          optionsLoading = false;
+          return;
+        }
+      } catch (e) {
+        if (!signal.aborted) {
+          error = e instanceof Error ? e.message : 'Не удалось загрузить аналитику';
+          loading = false;
+          optionsLoading = false;
+        }
+        return;
+      }
+    }
     // Series are independent of the selected date range. A failure must not hide KPIs.
     const seriesTask = getAnalyticsSeries(id, signal)
       .then((result) => {
@@ -290,9 +318,9 @@
           провайдера. Доля присутствия относится только к отслеживаемым брендам.
         </p>
         {#key report}
-          <AnalyticsTimeline overview={report} showCompetitors />
-          <AnalyticsSourcesSearch overview={report} />
-          <AnalyticsPrompts overview={report} />
+          <AnalyticsTimeline overview={report} showCompetitors initial={bundle} onReload={load} />
+          <AnalyticsSourcesSearch overview={report} initial={bundle} onReload={load} />
+          <AnalyticsPrompts overview={report} initial={bundle} onReload={load} />
         {/key}
       {/if}
     {/if}

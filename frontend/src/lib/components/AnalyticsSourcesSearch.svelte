@@ -7,14 +7,21 @@
     getAnalyticsSources,
     sortSearchSites,
     sourceFrequency,
+    validateSources,
+    validateSearch,
     type AnalyticsSearch,
     type AnalyticsSources,
     type SearchSort,
     type SourceSort,
   } from '$lib/analytics-sources';
-  import type { AnalyticsOverview } from '$lib/analytics-types';
+  import type { AnalyticsDashboardReport, AnalyticsOverview } from '$lib/analytics-types';
 
-  let { overview }: { overview: AnalyticsOverview } = $props();
+  let {
+    overview,
+    initial,
+    onReload,
+  }: { overview: AnalyticsOverview; initial?: AnalyticsDashboardReport; onReload?: () => void } =
+    $props();
   let sources = $state<AnalyticsSources | null>(null);
   let search = $state<AnalyticsSearch | null>(null);
   let sourcesLoading = $state(true);
@@ -78,7 +85,9 @@
     sources = null;
     page = 1;
     try {
-      const result = await getAnalyticsSources(overview, controller.signal);
+      const result = initial
+        ? validateSources(overview, initial)
+        : await getAnalyticsSources(overview, controller.signal);
       if (!controller.signal.aborted) sources = result;
     } catch (e) {
       if (!controller.signal.aborted)
@@ -96,7 +105,9 @@
     searchError = '';
     search = null;
     try {
-      const result = await getAnalyticsSearch(overview, controller.signal);
+      const result = initial
+        ? validateSearch(initial)
+        : await getAnalyticsSearch(overview, controller.signal);
       if (!controller.signal.aborted) search = result;
     } catch (e) {
       if (!controller.signal.aborted)
@@ -137,7 +148,7 @@
     <p role="alert" class="text-sm text-red-700">{sourcesError}</p>
     <button
       type="button"
-      onclick={loadSources}
+      onclick={initial && onReload ? onReload : loadSources}
       class="rounded-lg border border-line px-3 py-2 text-sm font-medium hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent"
       >Повторить загрузку источников</button
     >
@@ -276,7 +287,7 @@
     <p role="alert" class="text-sm text-red-700">{searchError}</p>
     <button
       type="button"
-      onclick={loadSearch}
+      onclick={initial && onReload ? onReload : loadSearch}
       class="rounded-lg border border-line px-3 py-2 text-sm font-medium hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent"
       >Повторить загрузку выдачи</button
     >

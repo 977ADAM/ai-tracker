@@ -1,5 +1,6 @@
-import { projectRequest } from '$lib/project-client';
+import { projectRequest, ProjectRequestError } from '$lib/project-client';
 import type {
+  AnalyticsDashboardReport,
   AnalyticsModels,
   AnalyticsPrompts,
   AnalyticsOverview,
@@ -10,7 +11,7 @@ import type {
 
 function analyticsPath(
   projectId: string,
-  endpoint: 'overview' | 'series' | 'timeline' | 'models' | 'prompts',
+  endpoint: 'overview' | 'series' | 'timeline' | 'models' | 'prompts' | 'dashboard',
 ): string {
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(projectId)) throw new Error('Некорректный ID проекта');
   return `/api/projects/${projectId}/analytics/${endpoint}`;
@@ -104,5 +105,54 @@ export async function getAnalyticsPrompts(
     !Array.isArray(result.groups)
   )
     throw new Error('Некорректный список промптов');
+  return result;
+}
+
+/** Only an absent route permits legacy mode, not a malformed or failed report. */
+export async function getAnalyticsDashboard(
+  projectId: string,
+  filters: AnalyticsQuery = {},
+  signal?: AbortSignal,
+): Promise<AnalyticsDashboardReport | null> {
+  let result: AnalyticsDashboardReport;
+  try {
+    result = await projectRequest<AnalyticsDashboardReport>(
+      analyticsPath(projectId, 'dashboard') + queryString(filters),
+      'GET',
+      undefined,
+      signal,
+    );
+  } catch (error) {
+    if (
+      !signal?.aborted &&
+      error instanceof ProjectRequestError &&
+      error.status === 404 &&
+      error.message === 'Not Found'
+    )
+      return null;
+    throw error;
+  }
+  if (
+    result?.project_id !== projectId ||
+    result.filters?.include_sources !== true ||
+    !result.metrics ||
+    !result.period ||
+    !result.measurements ||
+    ![
+      result.timeline,
+      result.models,
+      result.competitors,
+      result.prompts,
+      result.groups,
+      result.sources,
+      result.search,
+      result.series,
+      result.option_models,
+      result.option_prompts,
+    ].every(Array.isArray) ||
+    result.timeline.length !== result.measurements.included ||
+    (result.option_error !== null && typeof result.option_error !== 'string')
+  )
+    throw new Error('Некорректный сводный отчёт аналитики');
   return result;
 }

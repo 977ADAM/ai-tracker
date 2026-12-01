@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
 from app.api.deps.dependencies import ContainerDep
 from app.api.schemas.analytics import (
-    AnalyticsCompetitors, AnalyticsExportQuery, AnalyticsExportReport, AnalyticsModels, AnalyticsOverview, AnalyticsPrompts,
+    AnalyticsCompetitors, AnalyticsDashboardReport, AnalyticsExportQuery, AnalyticsExportReport, AnalyticsModels, AnalyticsOverview, AnalyticsPrompts,
     AnalyticsQuery, AnalyticsSearchResponse, AnalyticsSeriesResponse, AnalyticsSources,
     AnalyticsTimeline,
 )
@@ -49,6 +49,16 @@ def series(id: ProjectId, container: ContainerDep, request: Request, response: R
         raise ValidationError("Список серий не принимает фильтры")
     response.headers["Cache-Control"] = "no-store"
     return {"project_id": id, "items": container.analytics.list_series(id)}
+
+
+@router.get("/dashboard", response_model=AnalyticsDashboardReport)
+def dashboard(id: ProjectId, container: ContainerDep, filters: Filters, response: Response):
+    start, end = filters.dates()
+    response.headers["Cache-Control"] = "no-store"
+    return container.analytics.dashboard(
+        id, AnalyticsFilter(start, end, filters.series_key, filters.complete_only),
+        sample=SampleFilter(filters.connection_id, filters.model_key, filters.group, filters.category),
+    )
 
 
 @router.get("/overview", response_model=AnalyticsOverview)

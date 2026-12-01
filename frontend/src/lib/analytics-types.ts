@@ -148,3 +148,16 @@ export type AnalyticsPrompts = AnalyticsMetadata & {
   prompts: AnalyticsPrompt[];
   groups: (AnalyticsVisibilityMetrics & { name: string })[];
 };
+
+export type AnalyticsDashboardReport = AnalyticsOverview &
+  AnalyticsTimeline &
+  AnalyticsModels &
+  AnalyticsPrompts &
+  import('./analytics-competitors').AnalyticsCompetitors &
+  import('./analytics-sources').AnalyticsSources &
+  import('./analytics-sources').AnalyticsSearch & {
+    series: AnalyticsSeriesItem[];
+    option_models: AnalyticsModel[];
+    option_prompts: AnalyticsPrompt[];
+    option_error: string | null;
+  };

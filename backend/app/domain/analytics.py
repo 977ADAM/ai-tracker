@@ -255,7 +255,7 @@ class Rollup:
     duplicate_brand_names: bool = False
 
     def add(self, snapshot: MeasurementSnapshot, aggregates: Aggregates,
-            sources: Sequence[SourceMetric] = ()) -> None:
+            sources: Sequence[SourceMetric] = (), *, details: bool = True) -> None:
         self.counts.add(aggregates, aggregates['planned'])
         connections = {c['connection_id']: c for c in snapshot['connections']}
         for model in aggregates['models']:
@@ -281,6 +281,8 @@ class Rollup:
             _, counts = self.competitors.setdefault(key, ({'brand': rival['brand'],
                 'site_url': rival['site_url']}, Share()))
             counts.add({'successes': rival['mentioned'], 'denominator': rival['successful']})
+        if not details:
+            return
         model_count = len(connections)
         for query in aggregates['queries']:
             key = query_key(query)
@@ -313,8 +315,8 @@ class Rollup:
         return {**self.counts.result(), 'share_of_voice': ratio(mentions, total),
                 'share_of_voice_denominator': total}
 
-    def breakdowns(self, include_sources: bool) -> dict:
-        total = self.metrics()['share_of_voice_denominator']
+    def breakdowns(self, include_sources: bool, *, details: bool = True) -> dict:
+        total = self.counts.mentioned + sum(counts.successes for _, counts in self.competitors.values())
         competitors = [{**label, 'successful_answers': v.denominator, 'brand_mentions': v.successes,
                         'visibility': ratio(v.successes, v.denominator), 'share_of_voice': ratio(v.successes, total),
                         'competitive_gap_pp': percentage_gap(self.counts.mentioned, self.counts.successful,
@@ -327,8 +329,8 @@ class Rollup:
                                  if k not in ('position', 'citation', 'citation_rate')}}
                     for label, counts in items.values()]
         return {'models': [{**label, **v.result()} for label, v in self.models.values()],
-                'competitors': competitors, 'prompts': visibility_breakdown(self.prompts),
-                'groups': visibility_breakdown(self.groups),
+                'competitors': competitors, 'prompts': visibility_breakdown(self.prompts) if details else [],
+                'groups': visibility_breakdown(self.groups) if details else [],
                 'sources': sorted(({'domain': domain, **counts} for domain, counts in self.sources.items()),
                                   key=lambda x: (-x['answers'], -x['citations'], x['domain'])) if include_sources else None,
                 'search': [{**{k: v for k, v in x.items() if k != 'position_sum'},

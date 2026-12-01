@@ -91,7 +91,7 @@ def test_openapi_documents_every_operation(client):
         "/api/projects/{id}/analytics/timeline", "/api/projects/{id}/analytics/models",
         "/api/projects/{id}/analytics/competitors", "/api/projects/{id}/analytics/prompts",
         "/api/projects/{id}/analytics/sources", "/api/projects/{id}/analytics/search",
-        "/api/projects/{id}/analytics/export",
+        "/api/projects/{id}/analytics/export", "/api/projects/{id}/analytics/dashboard",
         "/api/providers", "/api/providers/{connection_id}",
         "/api/providers/settings", "/api/providers/settings/{group_id}",
         "/api/search/settings", "/api/search/settings/credentials",

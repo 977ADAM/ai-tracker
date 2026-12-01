@@ -75,3 +75,23 @@ export function timelineFixture(overview = overviewFixture()): AnalyticsTimeline
     })),
   };
 }
+
+export function dashboardFixture(
+  overview = overviewFixture(),
+): import('./analytics-types').AnalyticsDashboardReport {
+  return {
+    ...overview,
+    ...timelineFixture(overview),
+    filters: { ...overview.filters, include_sources: true },
+    models: [],
+    competitors: [],
+    prompts: [],
+    groups: [],
+    sources: [],
+    search: [],
+    series: [],
+    option_models: [],
+    option_prompts: [],
+    option_error: null,
+  };
+}

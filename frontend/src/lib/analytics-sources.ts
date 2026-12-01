@@ -54,7 +54,13 @@ export async function getAnalyticsSources(
   overview: AnalyticsOverview,
   signal?: AbortSignal,
 ): Promise<AnalyticsSources> {
-  const result = await getReport<AnalyticsSources>(overview, 'sources', signal);
+  return validateSources(overview, await getReport<AnalyticsSources>(overview, 'sources', signal));
+}
+
+export function validateSources(
+  overview: AnalyticsOverview,
+  result: AnalyticsSources,
+): AnalyticsSources {
   const denominator = overview.metrics.citation.denominator;
   if (
     !Array.isArray(result.sources) ||
@@ -80,7 +86,10 @@ export async function getAnalyticsSearch(
   overview: AnalyticsOverview,
   signal?: AbortSignal,
 ): Promise<AnalyticsSearch> {
-  const result = await getReport<AnalyticsSearch>(overview, 'search', signal);
+  return validateSearch(await getReport<AnalyticsSearch>(overview, 'search', signal));
+}
+
+export function validateSearch(result: AnalyticsSearch): AnalyticsSearch {
   if (
     !Array.isArray(result.search) ||
     result.search.some(

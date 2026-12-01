@@ -8,7 +8,8 @@ eligible. All reads in one operation see the same PostgreSQL snapshot.
 
 import json
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import TypedDict
@@ -116,6 +117,35 @@ def _page_query(project_id: str, filters: AnalyticsFilter, cursor: str | None,
 class AnalyticsRepository(ProjectStorage):
     """Read models for analytics; no summary writes, provider calls or schema changes."""
 
+    def __init__(self, dsn: str):
+        super().__init__(dsn)
+        self._snapshot_db: database.Connection | None = None
+        self._snapshot_project: str | None = None
+
+    @contextmanager
+    def snapshot(self, project_id: str) -> Iterator["AnalyticsRepository"]:
+        """A request-local reader; never change the shared repository or pool state."""
+        with self._read(project_id) as db:
+            reader = AnalyticsRepository(self.dsn)
+            reader._snapshot_db = db
+            reader._snapshot_project = project_id
+            try:
+                yield reader
+            finally:
+                reader._snapshot_db = None
+                reader._snapshot_project = None
+
+    @contextmanager
+    def _read(self, project_id: str) -> Iterator[database.Connection]:
+        if self._snapshot_db is not None:
+            if self._snapshot_project != project_id:
+                raise RunNotFound("Проект не найден")
+            yield self._snapshot_db
+        else:
+            with self.connection() as db:
+                self._begin_read(db, project_id)
+                yield db
+
     @staticmethod
     def _begin_read(db: database.Connection, project_id: str) -> None:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
@@ -124,8 +154,7 @@ class AnalyticsRepository(ProjectStorage):
 
     def list_series(self, project_id: str) -> list[AnalyticsSeries]:
         """All terminal series; latest completed series first (not necessarily full)."""
-        with self.connection() as db:
-            self._begin_read(db, project_id)
+        with self._read(project_id) as db:
             rows = db.execute(f"""SELECT comparison_key AS series_key,
                 count(*) AS measurement_count,
                 count(*) FILTER (WHERE status='completed') AS completed_count,
@@ -148,8 +177,7 @@ class AnalyticsRepository(ProjectStorage):
         """
         sql, params = _page_query(project_id, filters, cursor, limit)
         reports = MeasurementRepository(self.dsn)
-        with self.connection() as db:
-            self._begin_read(db, project_id)
+        with self._read(project_id) as db:
             rows = db.execute(sql, params).fetchall()
             selected = rows[:limit]
             missing = [row['id'] for row in selected if row['cached_aggregates'] is None]
@@ -170,7 +198,7 @@ class AnalyticsRepository(ProjectStorage):
     @staticmethod
     def _raw_rows(db: database.Connection, project_id: str, ids: list[str],
                   connection_id: str | None = None, group: str | None = None,
-                  category: str | None = None) -> tuple[dict[str, list[database.Row]],
+                  category: str | None = None, *, include_searches: bool = True) -> tuple[dict[str, list[database.Row]],
                                                        dict[str, list[database.Row]]]:
         models: dict[str, list[database.Row]] = defaultdict(list)
         searches: dict[str, list[database.Row]] = defaultdict(list)
@@ -195,6 +223,8 @@ class AnalyticsRepository(ProjectStorage):
             models[row['measurement_id']].append(row)
         # Yandex search rows have no connection_id; model selection does not
         # change the search sample. Prompt filters apply to both kinds of rows.
+        if not include_searches:
+            return models, searches
         for row in db.execute(f"""SELECT r.* FROM project_search_rows r
                 JOIN project_measurements m ON m.id=r.measurement_id
                 WHERE {base} ORDER BY r.measurement_id,r.query_index""", tuple(params)):
@@ -203,7 +233,7 @@ class AnalyticsRepository(ProjectStorage):
 
     def read_evidence(self, project_id: str, measurement_ids: Sequence[str], *,
                       connection_id: str | None = None, group: str | None = None,
-                      category: str | None = None) -> AnalyticsEvidence:
+                      category: str | None = None, include_searches: bool = True) -> AnalyticsEvidence:
         """Batch raw rows (including errors and every citation) for at most 100 runs.
 
         Missing, foreign or active IDs are rejected as not found. Connection IDs
@@ -217,8 +247,7 @@ class AnalyticsRepository(ProjectStorage):
                for value in (connection_id, group, category)):
             raise ValidationError("Некорректный фильтр строк аналитики")
         ids = list(dict.fromkeys(measurement_ids))
-        with self.connection() as db:
-            self._begin_read(db, project_id)
+        with self._read(project_id) as db:
             if not ids:
                 return {'models': {}, 'searches': {}}
             snapshots = {row['id']: json.loads(row['snapshot_json']) for row in db.execute(
@@ -227,7 +256,8 @@ class AnalyticsRepository(ProjectStorage):
                 (project_id, ids))}
             if len(snapshots) != len(ids):
                 raise RunNotFound("Замер не найден")
-            models, searches = self._raw_rows(db, project_id, ids, connection_id, group, category)
+            models, searches = self._raw_rows(db, project_id, ids, connection_id, group, category,
+                                               include_searches=include_searches)
             return {
                 'models': {id: [MeasurementRepository.model_row(row, snapshots[id])
                                 for row in models[id]] for id in ids},
@@ -245,8 +275,7 @@ class AnalyticsRepository(ProjectStorage):
                 or any(not isinstance(id, str) or not id for id in measurement_ids)):
             raise ValidationError("Некорректный пакет замеров аналитики")
         ids = list(dict.fromkeys(measurement_ids))
-        with self.connection() as db:
-            self._begin_read(db, project_id)
+        with self._read(project_id) as db:
             if not ids:
                 return {}
             rows = db.execute(f"""SELECT m.id AS measurement_id,

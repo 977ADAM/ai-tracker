@@ -1,6 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { getAnalyticsOverview, getAnalyticsSeries, getAnalyticsTimeline } from './analytics-client';
-import { overviewFixture, timelineFixture } from './analytics-test-fixture';
+import {
+  getAnalyticsDashboard,
+  getAnalyticsOverview,
+  getAnalyticsSeries,
+  getAnalyticsTimeline,
+} from './analytics-client';
+import { dashboardFixture, overviewFixture, timelineFixture } from './analytics-test-fixture';
 
 vi.mock('$app/paths', () => ({ base: '/clustering/tracker' }));
 afterEach(() => vi.unstubAllGlobals());
@@ -132,4 +137,38 @@ it('loads historical model and prompt options without changing the existing GET 
     `${prefix}/models?series_key=s%261`,
     `${prefix}/prompts?complete_only=false`,
   ]);
+});
+
+it('loads all sections through one base-aware dashboard request', async () => {
+  const value = dashboardFixture();
+  const fetcher = vi.fn(async () => new Response(JSON.stringify(value)));
+  vi.stubGlobal('fetch', fetcher);
+  const signal = new AbortController().signal;
+  expect(
+    await getAnalyticsDashboard('p1', { group: 'A & B', complete_only: false }, signal),
+  ).toEqual(value);
+  expect(fetcher).toHaveBeenCalledWith(
+    `${prefix}/dashboard?group=A+%26+B&complete_only=false`,
+    expect.objectContaining({ method: 'GET', signal }),
+  );
+});
+
+it('uses legacy mode only for 404, and rejects malformed data', async () => {
+  vi.stubGlobal(
+    'fetch',
+    async () => new Response(JSON.stringify({ detail: 'Not Found' }), { status: 404 }),
+  );
+  expect(await getAnalyticsDashboard('p1')).toBeNull();
+  vi.stubGlobal(
+    'fetch',
+    async () => new Response(JSON.stringify({ detail: 'Проект не найден' }), { status: 404 }),
+  );
+  await expect(getAnalyticsDashboard('p1')).rejects.toThrow('Проект не найден');
+  vi.stubGlobal(
+    'fetch',
+    async () => new Response(JSON.stringify({ detail: 'Storage error' }), { status: 503 }),
+  );
+  await expect(getAnalyticsDashboard('p1')).rejects.toThrow('Storage error');
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify(overviewFixture())));
+  await expect(getAnalyticsDashboard('p1')).rejects.toThrow('Некорректный сводный отчёт аналитики');
 });

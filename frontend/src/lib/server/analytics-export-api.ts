@@ -24,7 +24,10 @@ const jsonError = (detail: string, status: number) =>
   });
 
 /** Read at most the permitted number of bytes, including when Content-Length is absent. */
-async function boundedBody(response: Response, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
+export async function boundedBody(
+  response: Response,
+  maxBytes: number,
+): Promise<Uint8Array<ArrayBuffer>> {
   if (!response.body) throw new Error('Пустой ответ');
   if (Number(response.headers.get('content-length')) > maxBytes) {
     await response.body.cancel();

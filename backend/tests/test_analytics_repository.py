@@ -233,3 +233,37 @@ def test_unit_evidence_query_combines_filters_without_interpolating():
         assert params[:4] == ('p', ['m'], group, 'commercial')
     assert calls[0][1][-1] == 'a' and 'r.connection_id=?' in calls[0][0]
     assert 'r.connection_id=?' not in calls[1][0]
+
+
+def test_unit_source_read_skips_yandex_query():
+    calls = []
+
+    class DB:
+        def execute(self, sql, params):
+            calls.append((sql, params))
+            return []
+
+    AnalyticsRepository._raw_rows(DB(), 'p', ['m'], include_searches=False)
+    assert len(calls) == 1 and 'project_model_rows' in calls[0][0]
+
+
+def test_snapshot_is_stable_across_committed_changes(history, database_dsn):
+    with history.snapshot('p') as reader:
+        before = reader.list_series('p')
+        page = reader.read_page('p', FILTER, limit=1)
+        costs = reader.read_costs('p', ['b'])
+        with database.connect(database_dsn) as writer:
+            seed(writer, 'new-after-snapshot', created='2026-11-30T23:59:59.999999+00:00')
+            writer.execute('DELETE FROM project_model_rows WHERE measurement_id=?', ('b',))
+            writer.execute("""INSERT INTO api_usage(id,project_id,measurement_id,query_index,connection_id,
+                operation,provider,model) VALUES('new-ledger','p','b',0,'a','model','openai','a')""")
+            writer.commit()
+        assert reader.list_series('p') == before
+        assert reader.read_page('p', FILTER, limit=1) == page
+        assert len(reader.read_evidence('p', ['b'])['models']['b']) == 4
+        assert reader.read_costs('p', ['b']) == costs
+        with pytest.raises(RunNotFound):
+            reader.list_series('other')
+    assert history.list_series('p') != before
+    assert history.read_evidence('p', ['b'])['models']['b'] == []
+    assert history.read_costs('p', ['b'])['b']['attempts'] == costs['b']['attempts'] + 1

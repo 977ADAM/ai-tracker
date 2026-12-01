@@ -217,7 +217,7 @@ function metadata(r: Record<string, unknown>) {
 }
 
 export const analyticsPath =
-  /^\/api\/projects\/([a-zA-Z0-9_-]{1,100})\/analytics\/(series|overview|timeline|models|competitors|prompts|sources|search)$/;
+  /^\/api\/projects\/([a-zA-Z0-9_-]{1,100})\/analytics\/(series|overview|timeline|models|competitors|prompts|sources|search|dashboard)$/;
 const filterKeys = [
   'start_date',
   'end_date',
@@ -258,6 +258,23 @@ export function publicAnalytics(pathname: string, value: unknown) {
     return { project_id: str(r.project_id), items: arr(r.items, seriesItem) };
   const base = metadata(r);
   switch (match[2]) {
+    case 'dashboard':
+      return {
+        ...base,
+        metrics: metrics(r.metrics),
+        cost: nullable(r.cost, cost),
+        timeline: arr(r.timeline, point),
+        models: arr(r.models, model),
+        competitors: arr(r.competitors, competitor),
+        prompts: arr(r.prompts, prompt),
+        groups: arr(r.groups, group),
+        sources: arr(r.sources, source),
+        search: arr(r.search, search),
+        series: arr(r.series, seriesItem),
+        option_models: arr(r.option_models, model),
+        option_prompts: arr(r.option_prompts, prompt),
+        option_error: nullable(r.option_error, str),
+      };
     case 'overview':
       return { ...base, metrics: metrics(r.metrics), cost: nullable(r.cost, cost) };
     case 'timeline':

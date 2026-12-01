@@ -18,13 +18,24 @@
     timelineX,
     type TimelineMetric,
   } from '$lib/analytics-timeline';
-  import type { AnalyticsOverview, AnalyticsTimeline } from '$lib/analytics-types';
+  import type {
+    AnalyticsDashboardReport,
+    AnalyticsOverview,
+    AnalyticsTimeline,
+  } from '$lib/analytics-types';
   import { measurementLabels } from '$lib/project-client';
 
   let {
     overview,
     showCompetitors = false,
-  }: { overview: AnalyticsOverview; showCompetitors?: boolean } = $props();
+    initial,
+    onReload,
+  }: {
+    overview: AnalyticsOverview;
+    showCompetitors?: boolean;
+    initial?: AnalyticsDashboardReport;
+    onReload?: () => void;
+  } = $props();
   let report = $state<AnalyticsTimeline | null>(null);
   let loading = $state(true);
   let error = $state('');
@@ -54,11 +65,13 @@
     error = '';
     report = null;
     try {
-      const result = await getAnalyticsTimeline(
-        overview.project_id,
-        timelineQuery(overview),
-        controller.signal,
-      );
+      const result =
+        initial ??
+        (await getAnalyticsTimeline(
+          overview.project_id,
+          timelineQuery(overview),
+          controller.signal,
+        ));
       if (disposed) return;
       if (!sameTimelineScope(overview, result)) {
         throw new Error('Данные замеров изменились. Обновите отчёт целиком.');
@@ -121,7 +134,7 @@
     <p role="alert" class="text-sm text-red-700">{error}</p>
     <button
       type="button"
-      onclick={load}
+      onclick={initial && onReload ? onReload : load}
       class="rounded-lg border border-line px-3 py-2 text-sm font-medium hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent"
     >
       Повторить загрузку динамики
@@ -285,5 +298,11 @@
 </section>
 
 {#if showCompetitors}
-  <AnalyticsCompetitors {overview} timeline={report} timelineLoading={loading} />
+  <AnalyticsCompetitors
+    {overview}
+    timeline={report}
+    timelineLoading={loading}
+    {initial}
+    {onReload}
+  />
 {/if}

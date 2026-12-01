@@ -115,7 +115,7 @@ def _source_counts(
         answer = row.seo_answer
         if answer is None or answer.search_status != "completed":
             continue
-        cited: list[str] = []
+        cited: set[str] = set()
         for citation in answer.citations:
             if normalize_source_url(citation.url) is None:
                 continue
@@ -123,8 +123,7 @@ def _source_counts(
             if domain == host or (include_subdomains and same_site_host(host, domain)):
                 continue
             citations[domain] = citations.get(domain, 0) + 1
-            if domain not in cited:
-                cited.append(domain)
+            cited.add(domain)
         for domain in cited:
             answers[domain] = answers.get(domain, 0) + 1
     ranked = sorted(citations, key=lambda domain: (-answers[domain], -citations[domain], domain))

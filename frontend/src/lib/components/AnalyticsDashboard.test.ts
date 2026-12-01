@@ -2,13 +2,14 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import AnalyticsDashboard from './AnalyticsDashboard.svelte';
-import { overviewFixture, timelineFixture } from '$lib/analytics-test-fixture';
+import { dashboardFixture, overviewFixture, timelineFixture } from '$lib/analytics-test-fixture';
 
 vi.mock('$app/paths', () => ({ base: '/clustering/tracker' }));
 const project = { id: 'p1', name: 'Pizza', brand: 'Pizza' };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 const isTimeline = (url: string) => url.includes('/analytics/timeline');
 const optionsResponse = (url: string) => {
+  if (url.includes('/analytics/dashboard')) return json({ detail: 'Not Found' }, 404);
   if (url.includes('/analytics/series'))
     return json({
       project_id: 'p1',
@@ -248,4 +249,55 @@ it('does not request a report for an invalid URL, but allows reset', async () =>
   expect(fetcher.mock.calls.some(([url]) => isReport(url))).toBe(false);
   await fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
   expect(onSearch).toHaveBeenCalledWith('');
+});
+
+it('loads every dashboard section with one GET and refreshes the entire snapshot', async () => {
+  let current = dashboardFixture();
+  const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+    expect(url).toContain('/analytics/dashboard');
+    expect(init.method).toBe('GET');
+    return json(current);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(AnalyticsDashboard, { project });
+  await screen.findByRole('img', { name: /График:/ });
+  await screen.findByRole('region', { name: 'Источники цитирования' });
+  await screen.findByRole('region', { name: 'Аналитика промптов' });
+  expect(fetcher.mock.calls).toHaveLength(1);
+  expect(fetcher.mock.calls[0][0]).toContain('/analytics/dashboard');
+  expect(fetcher.mock.calls[0][1].method).toBe('GET');
+  const changed = overviewFixture();
+  changed.metrics.visibility = 0;
+  current = dashboardFixture(changed);
+  await fireEvent.click(refresh());
+  const cards = await screen.findByRole('region', { name: 'Ключевые показатели' });
+  expect(within(cards).getByText(/^0\s*%$/)).toBeTruthy();
+  await screen.findByRole('img', { name: /График:/ });
+  expect(fetcher.mock.calls).toHaveLength(2);
+});
+
+it('cancels the previous bundled request and never renders its late response', async () => {
+  let finish!: (response: Response) => void;
+  let firstSignal: AbortSignal | undefined;
+  const fetcher = vi.fn((url: string, init: RequestInit) => {
+    if (!url.includes('complete_only=false')) {
+      firstSignal = init.signal ?? undefined;
+      return new Promise<Response>((resolve) => (finish = resolve));
+    }
+    const current = overviewFixture();
+    current.metrics.visibility = 0;
+    current.filters.complete_only = false;
+    return Promise.resolve(json(dashboardFixture(current)));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(AnalyticsDashboard, { project });
+  await waitFor(() => expect(finish).toBeDefined());
+  await fireEvent.click(screen.getByRole('checkbox', { name: 'Только полные замеры' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
+  const cards = await screen.findByRole('region', { name: 'Ключевые показатели' });
+  expect(firstSignal?.aborted).toBe(true);
+  finish(json(dashboardFixture()));
+  await screen.findByRole('img', { name: /График:/ });
+  expect(within(cards).getByText(/^0\s*%$/)).toBeTruthy();
+  expect(fetcher.mock.calls).toHaveLength(2);
 });

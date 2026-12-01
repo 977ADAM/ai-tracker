@@ -1,5 +1,6 @@
-"""Read-only project analytics. HTTP wiring is deliberately left to ANL-004."""
+"""Read-only project analytics over a single request-local snapshot."""
 
+from contextlib import nullcontext
 from dataclasses import replace
 
 from app.core.errors import ValidationError
@@ -20,18 +21,35 @@ class AnalyticsService:
 
     def report(self, project_id: str, filters: AnalyticsFilter, *,
                sample: SampleFilter | None = None, include_sources: bool = False) -> dict:
-        """One comparable series, inclusive UTC dates, chronological timeline.
+        """Read all pages, evidence and costs from one PostgreSQL snapshot."""
+        with self._snapshot(project_id) as reader:
+            return AnalyticsService(reader)._report(project_id, filters, sample=sample,
+                                                     include_sources=include_sources)
 
-        The default series is the latest completed series in project history,
-        even if the selected period is empty. With incomplete runs explicitly
-        allowed, the latest terminal series is a fallback if none completed.
-        Separate repository calls have separate transaction snapshots.
-        """
+    def _snapshot(self, project_id: str):
+        # In-memory repositories used by service tests need no database transaction.
+        if isinstance(self.repository, AnalyticsRepository):
+            return self.repository.snapshot(project_id)
+        return nullcontext(self.repository)
+
+    def dashboard(self, project_id: str, filters: AnalyticsFilter, *, sample: SampleFilter) -> dict:
+        """Report and available filters from the same snapshot, without cross-request caching."""
+        with self._snapshot(project_id) as reader:
+            service = AnalyticsService(reader)
+            series = service.list_series(project_id)
+            report = service._report(project_id, filters, sample=sample, include_sources=True,
+                                     series=series, include_options=True)
+            return {**report, 'series': series}
+
+    def _report(self, project_id: str, filters: AnalyticsFilter, *,
+                sample: SampleFilter | None = None, include_sources: bool = False,
+                series: list | None = None, include_options: bool = False) -> dict:
         if sample is None:
             sample = SampleFilter()
         if type(include_sources) is not bool:
             raise ValidationError('Некорректный фильтр источников')
-        series = self.list_series(project_id)
+        if series is None:
+            series = self.list_series(project_id)
         key = filters.series_key
         if key is not None and not any(s['series_key'] == key for s in series):
             raise ValidationError('Серия замеров не найдена')
@@ -41,6 +59,11 @@ class AnalyticsService:
                 key = series[0]['series_key']
 
         rollup = Rollup()
+        # The unfiltered options use whole-measurement aggregates already read
+        # for the filtered report. Do not query or build a second report.
+        options = Rollup() if include_options and sample.active else None
+        options_signature = None
+        options_error = None
         points = []
         warnings = set()
         total = excluded_incomplete = excluded_sample = included = 0
@@ -53,6 +76,7 @@ class AnalyticsService:
             while True:
                 page = self.repository.read_page(project_id, scope, cursor)
                 selected = []
+                selected_connections = set()
                 for item in page['items']:
                     report = item['report']
                     if item['series_key'] != key:
@@ -62,17 +86,33 @@ class AnalyticsService:
                     if filters.complete_only and not complete:
                         excluded_incomplete += 1
                         continue
+                    if options is not None and options_error is None:
+                        full_signature = sample_signature(report['snapshot'], SampleFilter())
+                        if options_signature is None:
+                            options_signature = full_signature
+                        elif options_signature != full_signature:
+                            options_error = 'Серия содержит несопоставимые наборы вариантов фильтров'
+                        if options_error is None:
+                            options.add(report['snapshot'], report['aggregates'])
                     indexes, connections = sample.select(report['snapshot'])
                     if sample.active and (not indexes or not connections):
                         excluded_sample += 1
                         continue
                     selected.append((report, complete))
+                    if sample.model_filtered:
+                        selected_connections.update(c['connection_id'] for c in connections)
                 ids = [r['id'] for r, _ in selected]
                 evidence = None
                 if ids and (sample.active or include_sources):
+                    # model_key includes the saved connection ID. Resolve it from
+                    # the selected snapshots, then push the exact predicate to SQL.
+                    connection_id = sample.connection_id
+                    if connection_id is None and sample.model_key and len(selected_connections) == 1:
+                        connection_id = next(iter(selected_connections))
                     evidence = self.repository.read_evidence(
-                        project_id, ids, connection_id=sample.connection_id,
+                        project_id, ids, connection_id=connection_id,
                         group=sample.group, category=sample.category,
+                        **({"include_searches": False} if not sample.active else {}),
                     )
                 costs = self.repository.read_costs(project_id, ids) if ids and not sample.active else {}
                 for report, complete in selected:
@@ -93,13 +133,13 @@ class AnalyticsService:
                     sources = exact_sources(snapshot, model_rows) if include_sources else []
                     rollup.add(snapshot, aggregates, sources)
                     point = Rollup()
-                    point.add(snapshot, aggregates)
+                    point.add(snapshot, aggregates, details=False)
                     point_cost = None
                     if not sample.active:
                         rollup.ledger.add(costs[id], aggregates)
                         point.ledger.add(costs[id], aggregates)
                         point_cost = point.ledger.result(point.counts.mentioned)
-                    breakdown = point.breakdowns(False)
+                    breakdown = point.breakdowns(False, details=False)
                     points.append({'measurement_id': id, 'created_at': report['created_at'],
                                    'status': report['status'], 'complete': complete,
                                    'metrics': point.metrics(), 'models': breakdown['models'],
@@ -131,7 +171,7 @@ class AnalyticsService:
             warnings.add('duplicate_brand_names_in_competitors')
         if rollup.counts.sentiment['unknown']:
             warnings.add('unknown_sentiment')
-        return {'project_id': project_id, 'metric_version': SUMMARY_METRIC_VERSION,
+        result = {'project_id': project_id, 'metric_version': SUMMARY_METRIC_VERSION,
                 'analytics_version': ANALYTICS_VERSION, 'series_key': key,
                 'period': {'start_date': filters.start_date.isoformat(),
                            'end_date': filters.end_date.isoformat(), 'timezone': 'UTC'},
@@ -143,6 +183,12 @@ class AnalyticsService:
                                  'excluded_incomplete': excluded_incomplete, 'excluded_sample': excluded_sample},
                 'metrics': rollup.metrics(), 'cost': cost, 'timeline': points,
                 **rollup.breakdowns(include_sources), 'warnings': sorted(warnings)}
+        if include_options:
+            choices = options.breakdowns(False) if options is not None else result
+            result['option_models'] = choices['models'] if options_error is None else []
+            result['option_prompts'] = choices['prompts'] if options_error is None else []
+            result['option_error'] = options_error
+        return result
 
     @staticmethod
     def _add_delta(point: dict, previous: dict | None) -> None:

@@ -1,5 +1,6 @@
 """Server-only aggregates from saved outcomes, never from model-written totals."""
 
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import asdict
 from typing import cast
@@ -46,10 +47,11 @@ def _metric(
             mentions_phrase(row.get("answer") or "", name) for name in (brand, *aliases)
         )
 
-    mentions = sum(matched(r) for r in answered)
+    mentions = 0
     sentiment: SentimentCounts = {"positive": 0, "neutral": 0, "negative": 0, "unknown": 0}
     for r in answered:
         if matched(r):
+            mentions += 1
             sentiment[(r.get("sentiment") or {}).get("label", "unknown")] += 1
     return {
         "successful": n,
@@ -81,9 +83,21 @@ def build_measurement_report(
         )
         for r in successful
     ]
+    # Index once instead of scanning all answers for every prompt and group.
+    # Preserve row order, group order and the treatment of out-of-range indexes.
+    group_by_index = {i: q.get("group") or "Без группы" for i, q in enumerate(p["queries"])}
+    by_query: dict[int, list[ModelReportRow]] = defaultdict(list)
+    by_connection: dict[str, list[ModelReportRow]] = defaultdict(list)
+    by_group: dict[str, list[ModelReportRow]] = {name: [] for name in group_by_index.values()}
+    for r in model_rows:
+        by_query[r["query_index"]].append(r)
+        by_connection[r["connection_id"]].append(r)
+        group_name = group_by_index.get(r["query_index"])
+        if group_name is not None:
+            by_group[group_name].append(r)
     models: list[ModelMetric] = []
     for c in snapshot["connections"]:
-        rows = [r for r in model_rows if r["connection_id"] == c["connection_id"]]
+        rows = by_connection[c["connection_id"]]
         metric = _metric(rows, p["brand"], host, p.get("brand_aliases", []))
         models.append(
             {
@@ -127,7 +141,7 @@ def build_measurement_report(
             "category": q.get("category"),
             "group": q.get("group"),
             **_metric(
-                [r for r in model_rows if r["query_index"] == i],
+                by_query[i],
                 p["brand"],
                 host,
                 p.get("brand_aliases", []),
@@ -135,20 +149,17 @@ def build_measurement_report(
         }
         for i, q in enumerate(p["queries"])
     ]
-    groups: dict[str, list[int]] = {}
-    for i, q in enumerate(p["queries"]):
-        groups.setdefault(q.get("group") or "Без группы", []).append(i)
     group_metrics: list[GroupMetric] = [
         {
             "name": name,
             **_metric(
-                [r for r in model_rows if r["query_index"] in indexes],
+                rows,
                 p["brand"],
                 host,
                 p.get("brand_aliases", []),
             ),
         }
-        for name, indexes in groups.items()
+        for name, rows in by_group.items()
     ]
     sources = source_counts(values, host, p.get("include_subdomains", True))
     competitors: list[CompetitorMetric] = []

@@ -1,10 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { getPromptReport, promptRows } from '$lib/analytics-prompts';
+  import { getPromptReport, promptRows, validatePromptReport } from '$lib/analytics-prompts';
   import type { AnalyticsOverview, AnalyticsPrompts } from '$lib/analytics-types';
   import AnalyticsPromptTable from './AnalyticsPromptTable.svelte';
 
-  let { overview }: { overview: AnalyticsOverview } = $props();
+  let {
+    overview,
+    initial,
+    onReload,
+  }: { overview: AnalyticsOverview; initial?: AnalyticsPrompts; onReload?: () => void } = $props();
   let report = $state<AnalyticsPrompts | null>(null);
   let loading = $state(true);
   let error = $state('');
@@ -18,7 +22,9 @@
     loading = true;
     error = '';
     try {
-      const result = await getPromptReport(overview, request.signal);
+      const result = initial
+        ? validatePromptReport(overview, initial)
+        : await getPromptReport(overview, request.signal);
       if (!request.signal.aborted) report = result;
     } catch (e) {
       if (!request.signal.aborted)
@@ -54,7 +60,7 @@
     <p role="alert" class="text-sm text-red-700">{error}</p>
     <button
       type="button"
-      onclick={load}
+      onclick={initial && onReload ? onReload : load}
       class="rounded-lg border border-line px-3 py-2 text-sm font-medium hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent"
       >Повторить загрузку промптов</button
     >

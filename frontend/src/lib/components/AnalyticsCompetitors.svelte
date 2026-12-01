@@ -24,10 +24,14 @@
     overview,
     timeline,
     timelineLoading,
+    initial,
+    onReload,
   }: {
     overview: AnalyticsOverview;
     timeline: AnalyticsTimeline | null;
     timelineLoading: boolean;
+    initial?: AnalyticsCompetitors;
+    onReload?: () => void;
   } = $props();
 
   let report = $state<AnalyticsCompetitors | null>(null);
@@ -80,7 +84,7 @@
     report = null;
     selectedIndex = undefined;
     try {
-      const result = await getAnalyticsCompetitors(overview, controller.signal);
+      const result = initial ?? (await getAnalyticsCompetitors(overview, controller.signal));
       if (disposed) return;
       const available = competitorRows(overview, result);
       selectedKeys = [
@@ -136,7 +140,7 @@
     <p role="alert" class="text-sm text-red-700">{error}</p>
     <button
       type="button"
-      onclick={load}
+      onclick={initial && onReload ? onReload : load}
       class="rounded-lg border border-line px-3 py-2 text-sm font-medium hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent"
     >
       Повторить загрузку конкурентов
