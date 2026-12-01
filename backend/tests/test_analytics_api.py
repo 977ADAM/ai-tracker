@@ -159,3 +159,44 @@ def test_default_period_and_openapi(api):
         'id', 'start_date', 'end_date', 'series_key', 'complete_only', 'connection_id', 'model_key', 'group', 'category'}
     assert '422' not in operation['responses'] and '400' in operation['responses']
     assert 'AnalyticsOverview' in schema['components']['schemas']
+
+
+@pytest.mark.parametrize('format,media_type', [
+    ('csv', 'text/csv'),
+    ('xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+])
+def test_export_uses_one_report_and_actual_filters(api, format, media_type):
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    client, spy, _ = api
+    result = client.get(f'{PATH}/export{PERIOD}&format={format}&series_key=s&complete_only=false&group=sales')
+    assert result.status_code == 200, result.text if result.status_code != 200 else ''
+    assert result.headers['content-type'].split(';')[0] == media_type
+    assert result.headers['cache-control'] == 'no-store'
+    assert result.headers['x-content-type-options'] == 'nosniff'
+    assert result.headers['content-disposition'] == f'attachment; filename="analytics-p-2026-11-01-2026-11-30.{format}"'
+    spy.report.assert_called_once_with('p', AnalyticsFilter(date(2026, 11, 1), date(2026, 11, 30), 's', False),
+                                       sample=SampleFilter(group='sales'), include_sources=True)
+    if format == 'xlsx':
+        with ZipFile(BytesIO(result.content)) as book:
+            assert book.testzip() is None
+    else:
+        assert result.content.startswith(b'\xef\xbb\xbf')
+
+
+@pytest.mark.parametrize('query', ['', '?format=pdf', '?format=csv&format=xlsx', '?format=xlsx&include_sources=true',
+                                    '?format=csv&start_date=2026-11-01', '?format=csv&group=a&group=b'])
+def test_export_rejects_bad_query_before_service(api, query):
+    client, spy, _ = api
+    assert client.get(PATH + '/export' + query).status_code == 400
+    spy.report.assert_not_called()
+
+
+def test_export_openapi_binary_contract(api):
+    client, _, _ = api
+    operation = client.get('/openapi.json').json()['paths']['/api/projects/{id}/analytics/export']['get']
+    assert 'format' in {p['name'] for p in operation['parameters']}
+    assert set(operation['responses']['200']['content']) == {
+        'text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}
+    assert '422' not in operation['responses']

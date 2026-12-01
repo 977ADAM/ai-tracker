@@ -91,6 +91,7 @@ def test_openapi_documents_every_operation(client):
         "/api/projects/{id}/analytics/timeline", "/api/projects/{id}/analytics/models",
         "/api/projects/{id}/analytics/competitors", "/api/projects/{id}/analytics/prompts",
         "/api/projects/{id}/analytics/sources", "/api/projects/{id}/analytics/search",
+        "/api/projects/{id}/analytics/export",
         "/api/providers", "/api/providers/{connection_id}",
         "/api/providers/settings", "/api/providers/settings/{group_id}",
         "/api/search/settings", "/api/search/settings/credentials",
@@ -102,7 +103,11 @@ def test_openapi_documents_every_operation(client):
             # 202 for a job that keeps running in the background.
             success = [status for status in ("200", "201", "202", "204") if status in operation["responses"]]
             assert len(success) == 1, (method, path)
-            if success[0] != "204":
+            if path.endswith("/analytics/export"):
+                content = operation["responses"]["200"]["content"]
+                assert set(content) == {"text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+                assert all(item["schema"] == {"type": "string", "format": "binary"} for item in content.values())
+            elif success[0] != "204":
                 assert operation["responses"][success[0]]["content"]["application/json"]["schema"], (method, path)
             # Schema violations answer 400, so an advertised 422 would be a lie.
             assert "422" not in operation["responses"], (method, path)

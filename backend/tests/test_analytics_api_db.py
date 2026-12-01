@@ -36,3 +36,16 @@ def test_series_and_project_isolation(client, history):
     assert result.status_code == 200, result.text
     assert result.json()['metrics']['planned_answers'] == 3
     assert result.json()['cost'] is None
+
+
+def test_export_saved_history_and_project_isolation(client, history):
+    import csv
+    from io import StringIO
+
+    params = {'format': 'csv', 'start_date': '2026-11-30', 'end_date': '2026-11-30', 'series_key': 's'}
+    result = client.get('/api/projects/p/analytics/export', params=params)
+    assert result.status_code == 200
+    rows = list(csv.DictReader(StringIO(result.content.decode('utf-8-sig'))))
+    assert next(row for row in rows if row['section'] == 'Overview')['brand_mentions'] == '12'
+    assert [row['measurement_id'] for row in rows if row['section'] == 'Timeline'] == ['a', 'b', 'c']
+    assert client.get('/api/projects/missing/analytics/export', params={'format': 'csv'}).status_code == 404

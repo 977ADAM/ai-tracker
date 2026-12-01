@@ -21,6 +21,7 @@
   import AnalyticsTimeline from './AnalyticsTimeline.svelte';
   import AnalyticsSourcesSearch from './AnalyticsSourcesSearch.svelte';
   import AnalyticsPrompts from './AnalyticsPrompts.svelte';
+  import AnalyticsExport from './AnalyticsExport.svelte';
   import AnalyticsFilters from './AnalyticsFilters.svelte';
 
   let {
@@ -239,6 +240,9 @@
             .measurements.total}. Исключено: {report.measurements.excluded}.
         </p>
       </section>
+      {#key report}
+        <AnalyticsExport overview={report} />
+      {/key}
       {#if report.warnings.length}
         <section
           aria-label="Предупреждения аналитики"

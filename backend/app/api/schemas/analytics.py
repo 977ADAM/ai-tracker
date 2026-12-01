@@ -251,3 +251,13 @@ class AnalyticsSources(AnalyticsMetadata):
 
 class AnalyticsSearchResponse(AnalyticsMetadata):
     search: list[AnalyticsSearch]
+
+
+class AnalyticsExportQuery(AnalyticsQuery):
+    format: Literal['csv', 'xlsx']
+
+
+class AnalyticsExportReport(AnalyticsOverview, AnalyticsTimeline, AnalyticsModels,
+                            AnalyticsCompetitors, AnalyticsPrompts, AnalyticsSources,
+                            AnalyticsSearchResponse):
+    """Union of the existing public projections, for one export calculation."""

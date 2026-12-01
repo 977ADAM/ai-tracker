@@ -1,5 +1,10 @@
 import { apiOrigin, sameOriginRequest } from './python-api';
 import { analyticsPath, publicAnalytics, validateAnalyticsPath } from './analytics-api';
+import {
+  analyticsExportRoute,
+  proxyAnalyticsExport,
+  validateAnalyticsExportPath,
+} from './analytics-export-api';
 import type {
   Project,
   ProjectInput,
@@ -308,6 +313,10 @@ const pathPattern =
   /^\/api\/(?:projects(?:\/[a-zA-Z0-9_-]{1,100}(?:\/(?:measurements|generate|budget|schedule(?:\/(?:preview|runs))?))?)?|measurements\/[a-zA-Z0-9_-]{1,100}(?:\/rows|\/cancel|\/progress)?)(?:\?[^#]*)?$/;
 function validatePath(path: string, method: string) {
   // Match the raw path before URL normalization (no traversal or fragments).
+  if (analyticsExportRoute.test(path.split('?')[0])) {
+    validateAnalyticsExportPath(path, method);
+    return;
+  }
   if (analyticsPath.test(path.split('?')[0]) && !path.includes('#')) {
     validateAnalyticsPath(new URL(path, 'http://local'), method);
     return;
@@ -534,6 +543,7 @@ export async function proxyProjects(
   } catch {
     return json({ detail: 'Некорректный запрос' }, 400);
   }
+  if (analyticsExportRoute.test(path.split('?')[0])) return proxyAnalyticsExport(request, path);
   let body: string | undefined;
   const maxBody = path === '/api/projects/import-prompts' ? 512 * 1024 : 65536;
   if (method !== 'GET') {
