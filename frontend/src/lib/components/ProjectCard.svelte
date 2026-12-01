@@ -8,11 +8,13 @@
   let {
     project,
     busy = false,
+    actionsDisabled = false,
     onStart = () => {},
     onDelete = () => {},
   }: {
     project: ProjectSummary;
     busy?: boolean;
+    actionsDisabled?: boolean;
     onStart?: () => void;
     onDelete?: () => void;
   } = $props();
@@ -60,7 +62,7 @@
             class="grid size-8 place-items-center rounded-lg text-muted hover:bg-subtle disabled:opacity-40"
             aria-label="Запустить замер"
             title="Запустить новый замер"
-            disabled={busy || !!project.active_measurement}
+            disabled={actionsDisabled || busy || !!project.active_measurement}
             onclick={onStart}
           >
             <svg
@@ -83,7 +85,7 @@
           class="grid size-8 place-items-center rounded-lg text-danger hover:bg-danger-soft disabled:opacity-40"
           aria-label={`Удалить проект ${project.name}`}
           title="Удалить проект"
-          disabled={busy || !!project.active_measurement}
+          disabled={actionsDisabled || busy || !!project.active_measurement}
           onclick={onDelete}
         >
           <svg
@@ -233,7 +235,7 @@
         <button
           type="button"
           onclick={onStart}
-          disabled={busy}
+          disabled={actionsDisabled || busy}
           class="mt-5 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-50"
         >
           {busy ? 'Запускаем…' : 'Запустить замер'}
