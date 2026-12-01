@@ -126,6 +126,10 @@ it('pins competitors to the applied Dashboard filters and discards a late previo
     if (url.includes('/analytics/prompts')) {
       return Promise.resolve(json({ ...overview, prompts: [], groups: [] }));
     }
+    if (url.includes('/analytics/sources') || url.includes('/analytics/search')) {
+      overview.filters.include_sources = url.includes('/analytics/sources');
+      return Promise.resolve(json({ ...overview, sources: [], search: [] }));
+    }
     if (url.includes('/analytics/timeline')) {
       const timeline = timelineFixture(overview);
       for (const point of timeline.timeline) point.competitors = [rival];

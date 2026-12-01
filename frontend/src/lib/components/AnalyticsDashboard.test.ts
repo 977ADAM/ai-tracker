@@ -31,6 +31,12 @@ const optionsResponse = (url: string) => {
     overview.filters.complete_only = !url.includes('complete_only=false');
     return json({ ...overview, competitors: [] });
   }
+  if (url.includes('/analytics/sources') || url.includes('/analytics/search')) {
+    const overview = overviewFixture();
+    overview.filters.complete_only = !url.includes('complete_only=false');
+    overview.filters.include_sources = url.includes('/analytics/sources');
+    return json({ ...overview, sources: [], search: [] });
+  }
   return null;
 };
 const isReport = (url: string) => url.includes('/analytics/overview') || isTimeline(url);

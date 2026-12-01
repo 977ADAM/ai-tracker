@@ -19,6 +19,7 @@
   } from '$lib/analytics-types';
   import type { Project } from '$lib/project-types';
   import AnalyticsTimeline from './AnalyticsTimeline.svelte';
+  import AnalyticsSourcesSearch from './AnalyticsSourcesSearch.svelte';
   import AnalyticsFilters from './AnalyticsFilters.svelte';
 
   let {
@@ -285,6 +286,7 @@
         </p>
         {#key report}
           <AnalyticsTimeline overview={report} showCompetitors />
+          <AnalyticsSourcesSearch overview={report} />
         {/key}
       {/if}
     {/if}
