@@ -8,7 +8,14 @@ import httpx
 import pytest
 
 from app.core.errors import ProviderError, StorageError, ValidationError
-from app.domain.api_usage import UsageStats, capture_search_submission, capture_usage, observation, parse_usage, provider_host
+from app.domain.api_usage import (
+    UsageStats,
+    capture_search_submission,
+    capture_usage,
+    observation,
+    parse_usage,
+    provider_host,
+)
 from app.integrations.deepseek_web import DeepSeekWebClient
 from app.integrations.openai_chat import OpenAIChatClient
 from app.integrations.seo_llm import SeoLlmClient
@@ -29,8 +36,16 @@ class Ledger:
     def begin(self, id, operation, provider, model, project, measurement, query, connection):
         if self.fail_begin:
             raise StorageError("database unavailable")
-        self.rows[id] = dict(operation=operation, provider=provider, model=model, project=project,
-                             measurement=measurement, query=query, connection=connection, outcome="started")
+        self.rows[id] = {
+            "operation": operation,
+            "provider": provider,
+            "model": model,
+            "project": project,
+            "measurement": measurement,
+            "query": query,
+            "connection": connection,
+            "outcome": "started",
+        }
 
     def finish(self, id, operation, outcome, duration_ms, stats):
         if self.fail_finish:

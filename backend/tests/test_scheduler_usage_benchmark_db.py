@@ -5,7 +5,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.scheduler_usage_benchmark import metered_restart, policy_case, scheduled_batch
+from tests.scheduler_usage_benchmark import (
+    metered_restart,
+    policy_case,
+    scheduled_batch,
+)
 
 
 @pytest.mark.parametrize("metered", [False, True])

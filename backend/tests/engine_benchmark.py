@@ -16,8 +16,8 @@ from types import SimpleNamespace
 
 from app.domain.projects import normalize_project
 from app.domain.search import SearchDocument
-from app.domain.seo_answer import SeoAnswer, SeoConnectionSnapshot
 from app.domain.sentiment import PROMPT_VERSION, SentimentResult
+from app.domain.seo_answer import SeoAnswer, SeoConnectionSnapshot
 from app.service.async_database import run_db
 from app.service.measurement_limits import MeasurementLimits
 from app.service.measurements import MeasurementService
@@ -138,7 +138,7 @@ def make_service(repo, projects, fixture, *, parallel, active, global_models, pe
         api_key=lambda _id: "synthetic-not-a-secret",
     )
     seo = SimpleNamespace(build_client=fixture.classifier_client)
-    search_settings = SimpleNamespace(public=lambda: {}, gateway_snapshot=lambda: fixture,
+    search_settings = SimpleNamespace(public=dict, gateway_snapshot=lambda: fixture,
                                       enabled=lambda: True)
     return ObservedService(repo, projects, connections, seo, search_settings, fixture.provider,
                            parallel_models=parallel, max_active=active, usage=usage,
@@ -180,8 +180,8 @@ def states(dsn, ids):
     from app.core import database
 
     with database.connect(dsn) as db:
-        return dict((row["id"], row["status"]) for row in db.execute(
-            "SELECT id,status FROM project_measurements WHERE id=ANY(?)", (ids,)).fetchall())
+        return {row["id"]: row["status"] for row in db.execute(
+            "SELECT id,status FROM project_measurements WHERE id=ANY(?)", (ids,)).fetchall()}
 
 
 def stored_counts(dsn, ids):
@@ -219,8 +219,21 @@ async def wait_terminal(dsn, ids, timeout):
 
 async def batch(dsn, repo, projects, args, *, sequential):
     name = "sequential" if sequential else "parallel"
-    caps = dict(parallel=1, active=1, global_models=1, per_connection=1, sentiment=1, search=1) if sequential else dict(
-        parallel=3, active=3, global_models=5, per_connection=2, sentiment=3, search=2)
+    caps = {
+        "parallel": 1,
+        "active": 1,
+        "global_models": 1,
+        "per_connection": 1,
+        "sentiment": 1,
+        "search": 1,
+    } if sequential else {
+        "parallel": 3,
+        "active": 3,
+        "global_models": 5,
+        "per_connection": 2,
+        "sentiment": 3,
+        "search": 2,
+    }
     ids, expected = await run_db(seed, repo, projects, name, args.prompts, args.models, args.projects)
     fifo = await run_db(repo.recovery_ids)
     fixture = Synthetic(args.delay_ms / 1000)
@@ -238,9 +251,17 @@ async def batch(dsn, repo, projects, args, *, sequential):
     require(fixture.calls == expected, f"{name}: unexpected or missing external calls")
     counts = await run_db(stored_counts, dsn, ids)
     model_count, search_count = args.projects * args.prompts * args.models, args.projects * args.prompts
-    require(counts == dict(model_rows=model_count, answers=model_count, sentiments=model_count,
-                           search_rows=search_count, search_success=search_count, summaries=args.projects),
-            f"{name}: incorrect stored results")
+    require(
+        counts == {
+            "model_rows": model_count,
+            "answers": model_count,
+            "sentiments": model_count,
+            "search_rows": search_count,
+            "search_success": search_count,
+            "summaries": args.projects,
+        },
+        f"{name}: incorrect stored results",
+    )
     stats = fixture.stats()
     require(service.peak_active <= caps["active"] and stats["peak_model"] <= caps["global_models"]
             and stats["peak_per_connection"] <= caps["per_connection"]
@@ -271,7 +292,14 @@ async def restart_case(dsn, repo, projects, *, fixture_factory=Synthetic, usage=
     cid = await run_db(repo.create, cp["id"], cancelled,
                        {"model_calls": 1, "sentiment_calls": 1, "search_calls": 1}, "queued")
     fixture = fixture_factory(0.005, gate_prompt="restart-q1")
-    caps = dict(parallel=1, active=1, global_models=1, per_connection=1, sentiment=1, search=1)
+    caps = {
+        "parallel": 1,
+        "active": 1,
+        "global_models": 1,
+        "per_connection": 1,
+        "sentiment": 1,
+        "search": 1,
+    }
     first = make_service(repo, projects, fixture, **caps, usage=usage)
     closing = None
     try:
@@ -309,8 +337,17 @@ async def restart_case(dsn, repo, projects, *, fixture_factory=Synthetic, usage=
             and by_index[1]["status"] == "error" and by_index[2]["status"] == "success",
             "Saved results or unknown send marker not preserved")
     counts = await run_db(stored_counts, dsn, [id])
-    require(counts == dict(model_rows=3, answers=2, sentiments=2, search_rows=3, search_success=3, summaries=1),
-            "Recovered stored totals are incorrect")
+    require(
+        counts == {
+            "model_rows": 3,
+            "answers": 2,
+            "sentiments": 2,
+            "search_rows": 3,
+            "search_success": 3,
+            "summaries": 1,
+        },
+        "Recovered stored totals are incorrect",
+    )
     return {"checks": {"waited_for_thread": True, "queued_cancelled": True,
                        "saved_answer_preserved": True, "sent_not_replayed": True,
                        "existing_search_polled": True, "pending_resumed": True},

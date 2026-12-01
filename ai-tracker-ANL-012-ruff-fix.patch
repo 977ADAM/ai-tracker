@@ -1,0 +1,1186 @@
+diff --git a/backend/app/api/deps/container.py b/backend/app/api/deps/container.py
+index 431f78d..12f67b1 100644
+--- a/backend/app/api/deps/container.py
++++ b/backend/app/api/deps/container.py
+@@ -37,13 +37,13 @@ from app.service.analytics import AnalyticsService
+ from app.service.api_usage import UsageTracker
+ from app.service.config import ConfigService
+ from app.service.connections import ConnectionService
+-from app.service.measurements import MeasurementService
+ from app.service.measurement_limits import MeasurementLimits
++from app.service.measurements import MeasurementService
+ from app.service.project_generation import ProjectGenerationService
+ from app.service.projects import ProjectService
+ from app.service.provider_settings import ProviderSettingsService
+-from app.service.scheduler import Scheduler
+ from app.service.schedule_settings import ScheduleSettingsService
++from app.service.scheduler import Scheduler
+ from app.service.search import SearchService
+ from app.service.search_settings import SearchSettingsService
+ from app.service.seo_settings import SeoSettingsService
+diff --git a/backend/app/api/routers/analytics.py b/backend/app/api/routers/analytics.py
+index e6881da..f5735f6 100644
+--- a/backend/app/api/routers/analytics.py
++++ b/backend/app/api/routers/analytics.py
+@@ -6,15 +6,30 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
+ 
+ from app.api.deps.dependencies import ContainerDep
+ from app.api.schemas.analytics import (
+-    AnalyticsCompetitors, AnalyticsDashboardReport, AnalyticsExportQuery, AnalyticsExportReport, AnalyticsModels, AnalyticsOverview, AnalyticsPrompts,
+-    AnalyticsQuery, AnalyticsSearchResponse, AnalyticsSeriesResponse, AnalyticsSources,
++    AnalyticsCompetitors,
++    AnalyticsDashboardReport,
++    AnalyticsExportQuery,
++    AnalyticsExportReport,
++    AnalyticsModels,
++    AnalyticsOverview,
++    AnalyticsPrompts,
++    AnalyticsQuery,
++    AnalyticsSearchResponse,
++    AnalyticsSeriesResponse,
++    AnalyticsSources,
+     AnalyticsTimeline,
+ )
+ from app.api.schemas.common import ErrorResponse
+ from app.core.errors import ValidationError
+ from app.db.analytics import AnalyticsFilter
+ from app.domain.analytics import SampleFilter
+-from app.domain.analytics_export import CSV_TYPE, XLSX_TYPE, csv_bytes, export_tables, xlsx_bytes
++from app.domain.analytics_export import (
++    CSV_TYPE,
++    XLSX_TYPE,
++    csv_bytes,
++    export_tables,
++    xlsx_bytes,
++)
+ 
+ router = APIRouter(
+     prefix="/projects/{id}/analytics", tags=["analytics"],
+diff --git a/backend/app/api/routers/projects.py b/backend/app/api/routers/projects.py
+index a62da69..0fe5ff1 100644
+--- a/backend/app/api/routers/projects.py
++++ b/backend/app/api/routers/projects.py
+@@ -9,7 +9,11 @@ from pydantic import BaseModel, ConfigDict
+ 
+ from app.api.deps.dependencies import ContainerDep
+ from app.api.schemas.common import ErrorResponse
+-from app.api.schemas.projects import ProjectRequest, ProjectResponse, ProjectUpdateRequest
++from app.api.schemas.projects import (
++    ProjectRequest,
++    ProjectResponse,
++    ProjectUpdateRequest,
++)
+ from app.core.errors import ValidationError
+ from app.domain.prompt_import import parse_prompt_file
+ 
+diff --git a/backend/app/api/routers/schedules.py b/backend/app/api/routers/schedules.py
+index e97f892..3f4898d 100644
+--- a/backend/app/api/routers/schedules.py
++++ b/backend/app/api/routers/schedules.py
+@@ -5,7 +5,11 @@ from fastapi import APIRouter, Query
+ from app.api.deps.dependencies import ContainerDep
+ from app.api.schemas.common import ErrorResponse
+ from app.api.schemas.schedules import (
+-    PreviewResponse, SchedulePreview, ScheduleResponse, ScheduleRunsResponse, ScheduleUpdate,
++    PreviewResponse,
++    SchedulePreview,
++    ScheduleResponse,
++    ScheduleRunsResponse,
++    ScheduleUpdate,
+ )
+ 
+ router = APIRouter(prefix="/projects/{id}/schedule", tags=["schedules"])
+diff --git a/backend/app/api/schemas/analytics.py b/backend/app/api/schemas/analytics.py
+index 161bd2d..60646be 100644
+--- a/backend/app/api/schemas/analytics.py
++++ b/backend/app/api/schemas/analytics.py
+@@ -4,7 +4,14 @@ from datetime import UTC, date, datetime, timedelta
+ from decimal import Decimal
+ from typing import Annotated, Literal
+ 
+-from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
++from pydantic import (
++    BaseModel,
++    ConfigDict,
++    Field,
++    field_serializer,
++    field_validator,
++    model_validator,
++)
+ 
+ Key = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+ FilterText = Annotated[str, Field(min_length=1, max_length=512)]
+diff --git a/backend/app/core/measurement_rate_config.py b/backend/app/core/measurement_rate_config.py
+index cc936e8..01f474d 100644
+--- a/backend/app/core/measurement_rate_config.py
++++ b/backend/app/core/measurement_rate_config.py
+@@ -49,7 +49,7 @@ class MeasurementRateConfig:
+         try:
+             data = json.loads(env.get(prefix + "CONNECTION_RATES", "").strip() or "{}")
+             if not isinstance(data, dict):
+-                raise ValueError
++                raise TypeError
+             connections = {}
+             for key, value in data.items():
+                 if not key.strip() or not isinstance(value, dict) or set(value) - {"rpm", "tpm"}:
+diff --git a/backend/app/core/retry_policy.py b/backend/app/core/retry_policy.py
+index 38a8b82..48a14a8 100644
+--- a/backend/app/core/retry_policy.py
++++ b/backend/app/core/retry_policy.py
+@@ -3,7 +3,7 @@
+ from __future__ import annotations
+ 
+ import math
+-from datetime import datetime, timezone
++from datetime import UTC, datetime
+ from email.utils import parsedate_to_datetime
+ 
+ from app.core.errors import ProviderError
+@@ -24,7 +24,7 @@ def parse_retry_after(value: str | None, *, now: datetime | None = None) -> floa
+         date = parsedate_to_datetime(value)
+         if date.tzinfo is None:
+             return None
+-        return max(0.0, (date - (now or datetime.now(timezone.utc))).total_seconds())
++        return max(0.0, (date - (now or datetime.now(UTC))).total_seconds())
+     except (ValueError, TypeError, OverflowError):
+         return None
+ 
+diff --git a/backend/app/db/api_usage.py b/backend/app/db/api_usage.py
+index 77dd00c..881840e 100644
+--- a/backend/app/db/api_usage.py
++++ b/backend/app/db/api_usage.py
+@@ -2,8 +2,8 @@
+ 
+ from app.core.errors import RunNotFound
+ from app.db.budgets import lock_project
+-from app.db.project_storage import ProjectStorage
+ from app.db.pricing import current_tariff
++from app.db.project_storage import ProjectStorage
+ from app.domain.pricing import calculate_cost
+ 
+ 
+diff --git a/backend/app/db/schedules.py b/backend/app/db/schedules.py
+index 78764d5..ebf20b2 100644
+--- a/backend/app/db/schedules.py
++++ b/backend/app/db/schedules.py
+@@ -3,7 +3,12 @@
+ from datetime import UTC, datetime
+ from uuid import uuid4
+ 
+-from app.core.errors import BudgetExceeded, RunNotFound, ScheduleRevisionConflict, ValidationError
++from app.core.errors import (
++    BudgetExceeded,
++    RunNotFound,
++    ScheduleRevisionConflict,
++    ValidationError,
++)
+ from app.db.budgets import require_budget
+ from app.db.measurements import MeasurementRepository
+ from app.db.project_storage import ProjectStorage, cursor_decode, cursor_encode
+@@ -64,12 +69,12 @@ class ScheduleRepository(ProjectStorage):
+             value = cursor_decode(cursor)
+             try:
+                 if not isinstance(value, str):
+-                    raise ValueError
++                    raise TypeError
+                 instant = datetime.fromisoformat(value)
+                 if instant.utcoffset() is None:
+                     raise ValueError
+                 instant = instant.astimezone(UTC)
+-            except (ValueError, OverflowError):
++            except (ValueError, TypeError, OverflowError):
+                 raise ValidationError("Некорректная страница истории запусков") from None
+             where += " AND scheduled_for<?"
+             args.append(instant)
+diff --git a/backend/app/domain/analytics.py b/backend/app/domain/analytics.py
+index fc93b13..7487230 100644
+--- a/backend/app/domain/analytics.py
++++ b/backend/app/domain/analytics.py
+@@ -18,8 +18,14 @@ from app.domain.answer_metrics import ModelRowValue, source_counts
+ from app.domain.matching import normalize_text
+ from app.domain.measurement_report import build_measurement_report
+ from app.domain.project_types import (
+-    Aggregates, ConnectionSnapshot, MeasurementDraft, MeasurementSnapshot,
+-    ModelReportRow, ProjectQuery, SearchReportRow, SourceMetric,
++    Aggregates,
++    ConnectionSnapshot,
++    MeasurementDraft,
++    MeasurementSnapshot,
++    ModelReportRow,
++    ProjectQuery,
++    SearchReportRow,
++    SourceMetric,
+ )
+ from app.domain.seo_answer import answer_from_dict
+ from app.domain.site_fetch import canonical_host
+diff --git a/backend/app/domain/answer_metrics.py b/backend/app/domain/answer_metrics.py
+index 9b1eee3..44c934a 100644
+--- a/backend/app/domain/answer_metrics.py
++++ b/backend/app/domain/answer_metrics.py
+@@ -15,8 +15,8 @@ from dataclasses import dataclass
+ from typing import Literal
+ 
+ from app.domain.matching import mentions_host, mentions_phrase, normalize_text
+-from app.domain.projects import mentions_project_domain
+ from app.domain.project_types import SourceMetric
++from app.domain.projects import mentions_project_domain
+ from app.domain.seo_answer import SeoAnswer, normalize_source_url
+ from app.domain.site_fetch import canonical_host, same_site_host
+ 
+diff --git a/backend/app/domain/pricing.py b/backend/app/domain/pricing.py
+index eebdef3..5ff21de 100644
+--- a/backend/app/domain/pricing.py
++++ b/backend/app/domain/pricing.py
+@@ -1,6 +1,6 @@
+ """USD tariff arithmetic. Missing billable counters are never treated as zero."""
+ 
+-from decimal import Decimal, ROUND_HALF_UP, localcontext
++from decimal import ROUND_HALF_UP, Decimal, localcontext
+ 
+ from app.domain.api_usage import UsageStats
+ 
+@@ -14,9 +14,7 @@ def calculate_cost(operation: str, stats: UsageStats, tariff) -> Decimal | None:
+     search_rate = tariff["search_per_thousand"]
+     with localcontext() as ctx:
+         ctx.prec = 48
+-        if search_rate == 0:
+-            search = Decimal(0)
+-        elif stats.search_calls == 0:
++        if search_rate == 0 or stats.search_calls == 0:
+             search = Decimal(0)
+         elif search_rate is None or stats.search_calls is None:
+             return None
+diff --git a/backend/app/domain/schedule_calendar.py b/backend/app/domain/schedule_calendar.py
+index 44609fd..dd210ac 100644
+--- a/backend/app/domain/schedule_calendar.py
++++ b/backend/app/domain/schedule_calendar.py
+@@ -1,7 +1,7 @@
+ """Shared calendar calculation for the scheduler; dates are local, instants UTC."""
+ 
++from collections.abc import Mapping
+ from datetime import UTC, datetime, time, timedelta
+-from typing import Mapping
+ from zoneinfo import ZoneInfo
+ 
+ 
+diff --git a/backend/app/service/analytics.py b/backend/app/service/analytics.py
+index cad9d6e..3b78821 100644
+--- a/backend/app/service/analytics.py
++++ b/backend/app/service/analytics.py
+@@ -7,8 +7,13 @@ from app.core.errors import ValidationError
+ from app.db.analytics import AnalyticsFilter, AnalyticsRepository
+ from app.db.measurements import SUMMARY_METRIC_VERSION
+ from app.domain.analytics import (
+-    ANALYTICS_VERSION, Rollup, SampleFilter, exact_sources, filtered_report,
+-    percentage_gap, sample_signature,
++    ANALYTICS_VERSION,
++    Rollup,
++    SampleFilter,
++    exact_sources,
++    filtered_report,
++    percentage_gap,
++    sample_signature,
+ )
+ 
+ 
+diff --git a/backend/app/service/api_usage.py b/backend/app/service/api_usage.py
+index d0c17b6..211ed9e 100644
+--- a/backend/app/service/api_usage.py
++++ b/backend/app/service/api_usage.py
+@@ -20,7 +20,7 @@ class UsageAttempt:
+             try:
+                 self.repository.finish(self.id, self.operation, outcome,
+                                        round((perf_counter() - started) * 1000), target.stats)
+-            except Exception:
++            except Exception:  # noqa: BLE001 - never retry a potentially paid call
+                 # The durable started row still represents a possibly paid call.
+                 # Never turn a successful provider call into a retryable failure.
+                 log.error("api_usage_finalize_failed attempt_id=%s", self.id)
+diff --git a/backend/app/service/async_database.py b/backend/app/service/async_database.py
+index 5d05e69..d707887 100644
+--- a/backend/app/service/async_database.py
++++ b/backend/app/service/async_database.py
+@@ -9,13 +9,11 @@ from __future__ import annotations
+ import asyncio
+ import logging
+ from collections.abc import Awaitable, Callable
+-from typing import TypeVar
+ 
+-T = TypeVar("T")
+ log = logging.getLogger(__name__)
+ 
+ 
+-async def run_db(
++async def run_db[T](
+     operation: Callable[..., T],
+     *args: object,
+     on_cancel: Callable[[T], Awaitable[None]] | None = None,
+@@ -34,12 +32,12 @@ async def run_db(
+                 await asyncio.shield(task)
+             except asyncio.CancelledError:
+                 continue
+-            except Exception:
++            except Exception:  # noqa: BLE001 - drain a failed task before re-raising cancellation
+                 break
+         if not task.cancelled():
+             try:
+                 result = task.result()
+-            except Exception:
++            except Exception:  # noqa: BLE001 - cancellation remains the public outcome
+                 log.warning("Database operation failed during cancellation")
+             else:
+                 if on_cancel is not None:
+@@ -52,8 +50,8 @@ async def run_db(
+         raise
+ 
+ 
+-async def _cleanup(callback: Callable[[T], Awaitable[None]], result: T) -> None:
++async def _cleanup[T](callback: Callable[[T], Awaitable[None]], result: T) -> None:
+     try:
+         await callback(result)
+-    except Exception:
++    except Exception:  # noqa: BLE001 - cleanup must not mask cancellation
+         log.warning("Database cancellation cleanup failed")
+diff --git a/backend/app/service/measurement_worker.py b/backend/app/service/measurement_worker.py
+index b04159c..a248f3c 100644
+--- a/backend/app/service/measurement_worker.py
++++ b/backend/app/service/measurement_worker.py
+@@ -315,15 +315,15 @@ class MeasurementWorker:
+                                 return
+                         deadline = asyncio.get_running_loop().time() + self.search_timeout
+ 
+-                        async def search_call(method, *args):
++                        async def search_call(method, *args, deadline=deadline):
+                             remaining = deadline - asyncio.get_running_loop().time()
+                             if remaining <= 0:
+                                 raise TimeoutError
+                             return await asyncio.wait_for(method(*args), remaining)
+ 
+-                        async def search_failed(exc):
++                        async def search_failed(exc, *, query_index=i):
+                             await run_db(
+-                                self.repository.save_search_result, id, i, None,
++                                self.repository.save_search_result, id, query_index, None,
+                                 external_error(exc, "search", "Не удалось получить результаты Яндекса"),
+                             )
+ 
+@@ -346,7 +346,7 @@ class MeasurementWorker:
+                                 self.repository.save_search_operation, id, i, operation
+                             ):
+                                 return
+-                        async def wait_poll(delay):
++                        async def wait_poll(delay, *, deadline=deadline):
+                             if cancel_event.is_set():
+                                 return
+                             remaining = deadline - asyncio.get_running_loop().time()
+@@ -413,7 +413,7 @@ class MeasurementWorker:
+                 await run_db(self.repository.finish, id, "interrupted")
+             except RunNotFound:
+                 return
+-        except Exception:
++        except Exception:  # noqa: BLE001 - terminal worker boundary persists failed status
+             log.error("Ошибка выполнения замера: measurement_id=%s request_id=%s", id, diagnostics.request_id.get())
+             await run_db(self.repository.finish, id, "failed")
+         finally:
+diff --git a/backend/app/service/scheduler.py b/backend/app/service/scheduler.py
+index b3cfdcc..cb3a7a1 100644
+--- a/backend/app/service/scheduler.py
++++ b/backend/app/service/scheduler.py
+@@ -8,8 +8,8 @@ from datetime import UTC, datetime
+ from typing import TYPE_CHECKING
+ 
+ from app.core.errors import ConfigurationError, RunNotFound, ValidationError
+-from app.service.async_database import run_db
+ from app.domain.schedule_policy import missed
++from app.service.async_database import run_db
+ 
+ if TYPE_CHECKING:
+     from app.db.schedules import ScheduleRepository
+diff --git a/backend/tests/engine_benchmark.py b/backend/tests/engine_benchmark.py
+index bd59532..eaa89a4 100644
+--- a/backend/tests/engine_benchmark.py
++++ b/backend/tests/engine_benchmark.py
+@@ -16,8 +16,8 @@ from types import SimpleNamespace
+ 
+ from app.domain.projects import normalize_project
+ from app.domain.search import SearchDocument
+-from app.domain.seo_answer import SeoAnswer, SeoConnectionSnapshot
+ from app.domain.sentiment import PROMPT_VERSION, SentimentResult
++from app.domain.seo_answer import SeoAnswer, SeoConnectionSnapshot
+ from app.service.async_database import run_db
+ from app.service.measurement_limits import MeasurementLimits
+ from app.service.measurements import MeasurementService
+@@ -138,7 +138,7 @@ def make_service(repo, projects, fixture, *, parallel, active, global_models, pe
+         api_key=lambda _id: "synthetic-not-a-secret",
+     )
+     seo = SimpleNamespace(build_client=fixture.classifier_client)
+-    search_settings = SimpleNamespace(public=lambda: {}, gateway_snapshot=lambda: fixture,
++    search_settings = SimpleNamespace(public=dict, gateway_snapshot=lambda: fixture,
+                                       enabled=lambda: True)
+     return ObservedService(repo, projects, connections, seo, search_settings, fixture.provider,
+                            parallel_models=parallel, max_active=active, usage=usage,
+@@ -180,8 +180,8 @@ def states(dsn, ids):
+     from app.core import database
+ 
+     with database.connect(dsn) as db:
+-        return dict((row["id"], row["status"]) for row in db.execute(
+-            "SELECT id,status FROM project_measurements WHERE id=ANY(?)", (ids,)).fetchall())
++        return {row["id"]: row["status"] for row in db.execute(
++            "SELECT id,status FROM project_measurements WHERE id=ANY(?)", (ids,)).fetchall()}
+ 
+ 
+ def stored_counts(dsn, ids):
+@@ -219,8 +219,21 @@ async def wait_terminal(dsn, ids, timeout):
+ 
+ async def batch(dsn, repo, projects, args, *, sequential):
+     name = "sequential" if sequential else "parallel"
+-    caps = dict(parallel=1, active=1, global_models=1, per_connection=1, sentiment=1, search=1) if sequential else dict(
+-        parallel=3, active=3, global_models=5, per_connection=2, sentiment=3, search=2)
++    caps = {
++        "parallel": 1,
++        "active": 1,
++        "global_models": 1,
++        "per_connection": 1,
++        "sentiment": 1,
++        "search": 1,
++    } if sequential else {
++        "parallel": 3,
++        "active": 3,
++        "global_models": 5,
++        "per_connection": 2,
++        "sentiment": 3,
++        "search": 2,
++    }
+     ids, expected = await run_db(seed, repo, projects, name, args.prompts, args.models, args.projects)
+     fifo = await run_db(repo.recovery_ids)
+     fixture = Synthetic(args.delay_ms / 1000)
+@@ -238,9 +251,17 @@ async def batch(dsn, repo, projects, args, *, sequential):
+     require(fixture.calls == expected, f"{name}: unexpected or missing external calls")
+     counts = await run_db(stored_counts, dsn, ids)
+     model_count, search_count = args.projects * args.prompts * args.models, args.projects * args.prompts
+-    require(counts == dict(model_rows=model_count, answers=model_count, sentiments=model_count,
+-                           search_rows=search_count, search_success=search_count, summaries=args.projects),
+-            f"{name}: incorrect stored results")
++    require(
++        counts == {
++            "model_rows": model_count,
++            "answers": model_count,
++            "sentiments": model_count,
++            "search_rows": search_count,
++            "search_success": search_count,
++            "summaries": args.projects,
++        },
++        f"{name}: incorrect stored results",
++    )
+     stats = fixture.stats()
+     require(service.peak_active <= caps["active"] and stats["peak_model"] <= caps["global_models"]
+             and stats["peak_per_connection"] <= caps["per_connection"]
+@@ -271,7 +292,14 @@ async def restart_case(dsn, repo, projects, *, fixture_factory=Synthetic, usage=
+     cid = await run_db(repo.create, cp["id"], cancelled,
+                        {"model_calls": 1, "sentiment_calls": 1, "search_calls": 1}, "queued")
+     fixture = fixture_factory(0.005, gate_prompt="restart-q1")
+-    caps = dict(parallel=1, active=1, global_models=1, per_connection=1, sentiment=1, search=1)
++    caps = {
++        "parallel": 1,
++        "active": 1,
++        "global_models": 1,
++        "per_connection": 1,
++        "sentiment": 1,
++        "search": 1,
++    }
+     first = make_service(repo, projects, fixture, **caps, usage=usage)
+     closing = None
+     try:
+@@ -309,8 +337,17 @@ async def restart_case(dsn, repo, projects, *, fixture_factory=Synthetic, usage=
+             and by_index[1]["status"] == "error" and by_index[2]["status"] == "success",
+             "Saved results or unknown send marker not preserved")
+     counts = await run_db(stored_counts, dsn, [id])
+-    require(counts == dict(model_rows=3, answers=2, sentiments=2, search_rows=3, search_success=3, summaries=1),
+-            "Recovered stored totals are incorrect")
++    require(
++        counts == {
++            "model_rows": 3,
++            "answers": 2,
++            "sentiments": 2,
++            "search_rows": 3,
++            "search_success": 3,
++            "summaries": 1,
++        },
++        "Recovered stored totals are incorrect",
++    )
+     return {"checks": {"waited_for_thread": True, "queued_cancelled": True,
+                        "saved_answer_preserved": True, "sent_not_replayed": True,
+                        "existing_search_polled": True, "pending_resumed": True},
+diff --git a/backend/tests/foundation_benchmark.py b/backend/tests/foundation_benchmark.py
+index 5fd989b..4a93721 100644
+--- a/backend/tests/foundation_benchmark.py
++++ b/backend/tests/foundation_benchmark.py
+@@ -21,7 +21,7 @@ from uuid import uuid4
+ 
+ from app.core import database
+ from app.db.explain_read_queries import collect_plans
+-from app.db.measurements import MeasurementRepository, SUMMARY_METRIC_VERSION
++from app.db.measurements import SUMMARY_METRIC_VERSION, MeasurementRepository
+ from app.db.project_storage import encode
+ from app.db.projects import ProjectRepository
+ from app.domain.projects import comparison_key, normalize_project
+@@ -140,7 +140,7 @@ def verify(condition: bool, message: str) -> None:
+ 
+ def measure_reads(dsn: str, projects: int, measurements: int, users: int, iterations: int) -> dict:
+     repo = MeasurementRepository(dsn)
+-    service = ProjectService(ProjectRepository(dsn), repo, SimpleNamespace(all=lambda: []))
++    service = ProjectService(ProjectRepository(dsn), repo, SimpleNamespace(all=list))
+ 
+     def user(index: int, loops: int) -> dict[str, list[float]]:
+         pid = f"p{index % projects + 1}"
+diff --git a/backend/tests/scheduler_usage_benchmark.py b/backend/tests/scheduler_usage_benchmark.py
+index 7efde2d..1c227da 100644
+--- a/backend/tests/scheduler_usage_benchmark.py
++++ b/backend/tests/scheduler_usage_benchmark.py
+@@ -17,10 +17,25 @@ from app.service.api_usage import UsageTracker
+ from app.service.async_database import run_db
+ from app.service.scheduler import Scheduler
+ from tests.engine_benchmark import (
+-    Synthetic, answer_text, make_service, require, restart_case, snapshot, stored_counts, until, wait_terminal,
++    Synthetic,
++    answer_text,
++    make_service,
++    require,
++    restart_case,
++    snapshot,
++    stored_counts,
++    until,
++    wait_terminal,
+ )
+ 
+-CAPS = dict(parallel=3, active=3, global_models=5, per_connection=2, sentiment=3, search=2)
++CAPS = {
++    "parallel": 3,
++    "active": 3,
++    "global_models": 5,
++    "per_connection": 2,
++    "sentiment": 3,
++    "search": 2,
++}
+ HOST = "example.invalid"
+ SEARCH_HOST = "searchapi.api.cloud.yandex.net"
+ # Independent expected amounts, not derived from the production cost calculator.
+@@ -75,11 +90,13 @@ def expected_totals(projects, prompts, models):
+ 
+ 
+ def rates(*, model=True, input_rate="2"):
+-    return dict(input_per_million=Decimal(input_rate) if model else None,
+-                output_per_million=Decimal(4) if model else None,
+-                cached_per_million=Decimal(1) if model else None,
+-                creation_per_million=Decimal(3) if model else None,
+-                search_per_thousand=Decimal(0 if model else 5))
++    return {
++        "input_per_million": Decimal(input_rate) if model else None,
++        "output_per_million": Decimal(4) if model else None,
++        "cached_per_million": Decimal(1) if model else None,
++        "creation_per_million": Decimal(3) if model else None,
++        "search_per_thousand": Decimal(0 if model else 5),
++    }
+ 
+ 
+ def install_tariffs(dsn, models):
+@@ -202,8 +219,17 @@ async def scheduled_batch(dsn, args, *, metered):
+             and stats["peak_search"] <= CAPS["search"], "Capacity exceeded")
+     n, s = args.projects * args.prompts * args.models, args.projects * args.prompts
+     counts = await run_db(stored_counts, dsn, ids)
+-    require(counts == dict(model_rows=n, answers=n, sentiments=n, search_rows=s, search_success=s,
+-                           summaries=args.projects), "Stored measurement results differ")
++    require(
++        counts == {
++            "model_rows": n,
++            "answers": n,
++            "sentiments": n,
++            "search_rows": s,
++            "search_success": s,
++            "summaries": args.projects,
++        },
++        "Stored measurement results differ",
++    )
+     # Repeated polling at the same occurrence must not produce new work.
+     replay = Scheduler(schedules, service, enabled=True, clock=lambda: due, poll_seconds=0.1)
+     replay.started_at = due
+@@ -255,7 +281,11 @@ async def scheduled_batch(dsn, args, *, metered):
+ 
+ async def policy_case(dsn):
+     """Real admission transactions; no workers launched, no network requests."""
+-    from app.core.errors import BudgetExceeded, PricingRevisionConflict, ScheduleRevisionConflict
++    from app.core.errors import (
++        BudgetExceeded,
++        PricingRevisionConflict,
++        ScheduleRevisionConflict,
++    )
+     from app.db.api_usage import ApiUsageRepository
+     from app.db.budgets import BudgetRepository
+     from app.db.measurements import MeasurementRepository
+diff --git a/backend/tests/test_analytics_api_db.py b/backend/tests/test_analytics_api_db.py
+index b0b2a57..809d947 100644
+--- a/backend/tests/test_analytics_api_db.py
++++ b/backend/tests/test_analytics_api_db.py
+@@ -2,7 +2,7 @@
+ 
+ import pytest
+ 
+-from tests.test_analytics_repository import history  # noqa: F401 (fixture)
++from tests.test_analytics_repository import history as history_fixture  # noqa: F401 (named fixture)
+ 
+ 
+ @pytest.mark.parametrize('endpoint,key', [
+diff --git a/backend/tests/test_analytics_domain.py b/backend/tests/test_analytics_domain.py
+index 883f49b..ddb4541 100644
+--- a/backend/tests/test_analytics_domain.py
++++ b/backend/tests/test_analytics_domain.py
+@@ -7,8 +7,14 @@ import pytest
+ 
+ from app.core.errors import ValidationError
+ from app.domain.analytics import (
+-    LedgerTotals, Rollup, SampleFilter, connection_key, exact_sources,
+-    filtered_report, percentage_gap, sample_signature,
++    LedgerTotals,
++    Rollup,
++    SampleFilter,
++    connection_key,
++    exact_sources,
++    filtered_report,
++    percentage_gap,
++    sample_signature,
+ )
+ from app.domain.answer_metrics import ModelRowValue, source_counts
+ from app.domain.measurement_report import build_measurement_report
+diff --git a/backend/tests/test_analytics_repository.py b/backend/tests/test_analytics_repository.py
+index 24799d2..53378a1 100644
+--- a/backend/tests/test_analytics_repository.py
++++ b/backend/tests/test_analytics_repository.py
+@@ -1,6 +1,6 @@
+ """ANL-002: query contracts and integration tests against migrated PostgreSQL."""
+ 
+-from datetime import date, datetime
++from datetime import UTC, date, datetime
+ 
+ import pytest
+ 
+@@ -16,7 +16,9 @@ ALL = AnalyticsFilter(DAY, DAY, complete_only=False)
+ 
+ 
+ @pytest.mark.parametrize('start,end', [(DAY, date(2026, 11, 29)), (DAY, date.max),
+-                                        (datetime(2026, 11, 30), DAY), ('2026-11-30', DAY)])
++                                        (datetime(2026, 11, 30, tzinfo=UTC), DAY),
++                                        (datetime(2026, 11, 30, tzinfo=UTC).replace(tzinfo=None), DAY),
++                                        ('2026-11-30', DAY)])
+ def test_unit_invalid_dates(start, end):
+     with pytest.raises(ValidationError):
+         AnalyticsFilter(start, end)
+@@ -86,7 +88,7 @@ def seed(db, id, *, project='p', series='s', status='completed',
+             VALUES(?,?,?,?)''', (id, index, 'error' if search_error and index == 0 else 'success', '[]'))
+ 
+ 
+-@pytest.fixture
++@pytest.fixture(name="history")
+ def history(database_dsn):
+     with database.connect(database_dsn) as db:
+         for id in ('p', 'other', 'empty'):
+diff --git a/backend/tests/test_analytics_service.py b/backend/tests/test_analytics_service.py
+index 023dade..93c5e34 100644
+--- a/backend/tests/test_analytics_service.py
++++ b/backend/tests/test_analytics_service.py
+@@ -180,6 +180,7 @@ def test_source_mode_only_reads_evidence_when_requested():
+ def test_cost_query_uses_bound_project_and_ids_and_checks_all_requested_ids(monkeypatch):
+     from contextlib import contextmanager
+     from types import SimpleNamespace
++
+     from app.core.errors import RunNotFound
+     from app.db.analytics import AnalyticsRepository
+ 
+diff --git a/backend/tests/test_analytics_service_db.py b/backend/tests/test_analytics_service_db.py
+index 1674e06..40cc278 100644
+--- a/backend/tests/test_analytics_service_db.py
++++ b/backend/tests/test_analytics_service_db.py
+@@ -10,7 +10,7 @@ from app.core.errors import RunNotFound
+ from app.db.analytics import AnalyticsFilter
+ from app.domain.analytics import SampleFilter
+ from app.service.analytics import AnalyticsService
+-from tests.test_analytics_repository import history  # noqa: F401 (fixture)
++from tests.test_analytics_repository import history as history_fixture  # noqa: F401 (named fixture)
+ 
+ DAY = date(2026, 11, 30)
+ 
+diff --git a/backend/tests/test_api_usage.py b/backend/tests/test_api_usage.py
+index d544d73..aff8d7d 100644
+--- a/backend/tests/test_api_usage.py
++++ b/backend/tests/test_api_usage.py
+@@ -8,7 +8,14 @@ import httpx
+ import pytest
+ 
+ from app.core.errors import ProviderError, StorageError, ValidationError
+-from app.domain.api_usage import UsageStats, capture_search_submission, capture_usage, observation, parse_usage, provider_host
++from app.domain.api_usage import (
++    UsageStats,
++    capture_search_submission,
++    capture_usage,
++    observation,
++    parse_usage,
++    provider_host,
++)
+ from app.integrations.deepseek_web import DeepSeekWebClient
+ from app.integrations.openai_chat import OpenAIChatClient
+ from app.integrations.seo_llm import SeoLlmClient
+@@ -29,8 +36,16 @@ class Ledger:
+     def begin(self, id, operation, provider, model, project, measurement, query, connection):
+         if self.fail_begin:
+             raise StorageError("database unavailable")
+-        self.rows[id] = dict(operation=operation, provider=provider, model=model, project=project,
+-                             measurement=measurement, query=query, connection=connection, outcome="started")
++        self.rows[id] = {
++            "operation": operation,
++            "provider": provider,
++            "model": model,
++            "project": project,
++            "measurement": measurement,
++            "query": query,
++            "connection": connection,
++            "outcome": "started",
++        }
+ 
+     def finish(self, id, operation, outcome, duration_ms, stats):
+         if self.fail_finish:
+diff --git a/backend/tests/test_api_usage_db.py b/backend/tests/test_api_usage_db.py
+index d5a52ed..b7f6c70 100644
+--- a/backend/tests/test_api_usage_db.py
++++ b/backend/tests/test_api_usage_db.py
+@@ -44,7 +44,12 @@ def test_generation_and_global_probe_attribution(database_dsn):
+ 
+ def test_usage_migration_preserves_existing_measurements_and_refuses_destructive_downgrade():
+     from tests.conftest import BASE_DSN
+-    from tests.foundation_benchmark import migrate, seed, source_fingerprints, temporary_schema
++    from tests.foundation_benchmark import (
++        migrate,
++        seed,
++        source_fingerprints,
++        temporary_schema,
++    )
+     from tests.test_migration_legacy_drop import run_alembic
+ 
+     with temporary_schema(BASE_DSN) as dsn:
+diff --git a/backend/tests/test_budgets.py b/backend/tests/test_budgets.py
+index 64b465b..d5cbce9 100644
+--- a/backend/tests/test_budgets.py
++++ b/backend/tests/test_budgets.py
+@@ -56,7 +56,7 @@ def test_valid_budget_and_exact_serialization():
+     assert BudgetWrite.model_validate(BASE).monthly_limit_usd == '100'
+     assert BudgetWrite.model_validate(BASE | {'monthly_limit_usd': None, 'measurement_reserve_usd': None}).monthly_limit_usd is None
+     response = BudgetResponse(revision=1, monthly_limit_usd=Decimal('100.000000'),
+-                              measurement_reserve_usd=Decimal('10'), spent_usd=Decimal('0.000000000001'),
++                              measurement_reserve_usd=Decimal(10), spent_usd=Decimal('0.000000000001'),
+                               remaining_usd=Decimal('99.999999999999'), last_measurement_cost_usd=None, unknown_calls=0,
+                               period_start=datetime(2026, 11, 1, tzinfo=UTC),
+                               period_end=datetime(2026, 12, 1, tzinfo=UTC), status='available')
+diff --git a/backend/tests/test_budgets_db.py b/backend/tests/test_budgets_db.py
+index dd3f348..2d648cc 100644
+--- a/backend/tests/test_budgets_db.py
++++ b/backend/tests/test_budgets_db.py
+@@ -16,7 +16,7 @@ from app.domain.budget import month_bounds
+ from app.domain.projects import normalize_project
+ from tests.test_pricing import BASE as TARIFF
+ from tests.test_projects_measurements import project, snapshot
+-from tests.test_scheduler_db import setup, decide, state
++from tests.test_scheduler_db import decide, setup, state
+ 
+ 
+ def add_project(dsn):
+@@ -45,7 +45,7 @@ def test_manual_budget_and_unknown_cost(client, database_dsn):
+     measurements = MeasurementRepository(database_dsn)
+     ledger = ApiUsageRepository(database_dsn)
+     assert client.put('/api/pricing', json=TARIFF).status_code == 200
+-    budgets.save(id, 0, Decimal('10'), Decimal('9'))
++    budgets.save(id, 0, Decimal(10), Decimal(9))
+     ledger.begin('g', 'generation', TARIFF['provider'], TARIFF['model'], id, None, None, None)
+     with pytest.raises(BudgetExceeded, match='неизвестной'):
+         measurements.create(id, snapshot(), {}, 'queued')
+@@ -54,7 +54,7 @@ def test_manual_budget_and_unknown_cost(client, database_dsn):
+     with pytest.raises(BudgetExceeded, match='недостаточно'):
+         measurements.create(id, snapshot(), {}, 'queued')
+     assert not measurements.recovery_ids()
+-    budgets.save(id, 1, Decimal('10'), Decimal('8.5'))
++    budgets.save(id, 1, Decimal(10), Decimal('8.5'))
+     job = measurements.create(id, snapshot(), {}, 'queued')
+     assert measurements.progress(job)['status'] == 'queued'
+ 
+@@ -145,9 +145,8 @@ def test_historical_reference_does_not_replace_reserve(client, database_dsn):
+ def test_database_budget_constraints(database_dsn):
+     p = add_project(database_dsn)
+     for limit, reserve in ((None, 1), (10, None), (0, 1), (1, 2), (1, 0)):
+-        with database.connect(database_dsn) as db:
+-            with pytest.raises(database.IntegrityError):
+-                db.execute('INSERT INTO project_budgets(project_id, monthly_limit_usd, measurement_reserve_usd) VALUES(?,?,?)', (p['id'], limit, reserve))
++        with database.connect(database_dsn) as db, pytest.raises(database.IntegrityError):
++            db.execute('INSERT INTO project_budgets(project_id, monthly_limit_usd, measurement_reserve_usd) VALUES(?,?,?)', (p['id'], limit, reserve))
+ 
+ 
+ def test_manual_admission_rechecks_ledger_after_project_lock(database_dsn):
+@@ -175,7 +174,12 @@ def test_manual_admission_rechecks_ledger_after_project_lock(database_dsn):
+ 
+ def test_budget_migration_preserves_history_and_guards_downgrade():
+     from tests.conftest import BASE_DSN
+-    from tests.foundation_benchmark import migrate, seed, source_fingerprints, temporary_schema
++    from tests.foundation_benchmark import (
++        migrate,
++        seed,
++        source_fingerprints,
++        temporary_schema,
++    )
+     from tests.test_migration_legacy_drop import run_alembic
+ 
+     with temporary_schema(BASE_DSN) as dsn:
+diff --git a/backend/tests/test_diagnostics.py b/backend/tests/test_diagnostics.py
+index e81ebe0..f26d027 100644
+--- a/backend/tests/test_diagnostics.py
++++ b/backend/tests/test_diagnostics.py
+@@ -8,7 +8,6 @@ import re
+ from time import perf_counter
+ 
+ import httpx
+-import pytest
+ from fastapi import FastAPI
+ from fastapi.testclient import TestClient
+ from starlette.middleware.trustedhost import TrustedHostMiddleware
+@@ -59,11 +58,10 @@ def sample_app() -> FastAPI:
+ 
+ def test_request_logs_template_and_generated_id_not_client_values(caplog, monkeypatch):
+     monkeypatch.setattr(diagnostics, "settings", diagnostics.TimingSettings(http_ms=1_000_000))
+-    with caplog.at_level(logging.INFO, logger="ai_tracker.diagnostics"):
+-        with TestClient(sample_app()) as client:
+-            response = client.get("/items/private-path?token=private-query", headers={
+-                "X-Request-ID": "private-client-id", "Authorization": "Bearer private-key",
+-            })
++    with caplog.at_level(logging.INFO, logger="ai_tracker.diagnostics"), TestClient(sample_app()) as client:
++        response = client.get("/items/private-path?token=private-query", headers={
++            "X-Request-ID": "private-client-id", "Authorization": "Bearer private-key",
++        })
+     assert response.status_code == 200
+     request_id = response.headers["X-Request-ID"]
+     assert re.fullmatch(r"[0-9a-f]{32}", request_id)
+@@ -78,11 +76,12 @@ def test_request_logs_template_and_generated_id_not_client_values(caplog, monkey
+ 
+ 
+ def test_request_errors_keep_response_contract_and_do_not_log_private_paths(caplog):
+-    with caplog.at_level(logging.INFO, logger="ai_tracker"):
+-        with TestClient(sample_app(), raise_server_exceptions=False) as client:
+-            missing = client.get("/private-missing")
+-            bad_host = client.get("/private-host", headers={"host": "private-host"})
+-            broken = client.get("/broken")
++    with caplog.at_level(logging.INFO, logger="ai_tracker"), TestClient(
++        sample_app(), raise_server_exceptions=False
++    ) as client:
++        missing = client.get("/private-missing")
++        bad_host = client.get("/private-host", headers={"host": "private-host"})
++        broken = client.get("/broken")
+     assert [r.status_code for r in (missing, bad_host, broken)] == [404, 400, 500]
+     assert len({r.headers["X-Request-ID"] for r in (missing, bad_host, broken)}) == 3
+     assert broken.json() == {"detail": "Внутренняя ошибка сервиса"}
+diff --git a/backend/tests/test_engine_benchmark.py b/backend/tests/test_engine_benchmark.py
+index 26c3210..a93faa6 100644
+--- a/backend/tests/test_engine_benchmark.py
++++ b/backend/tests/test_engine_benchmark.py
+@@ -8,9 +8,9 @@ import pytest
+ 
+ from app.domain.measurement_recovery import RecoveryPlan
+ from app.domain.seo_answer import SeoConnectionSnapshot
++from app.integrations.sentiment import LlmSentimentClassifier
+ from app.service.measurement_limits import MeasurementLimits
+ from app.service.measurement_worker import MeasurementWorker
+-from app.integrations.sentiment import LlmSentimentClassifier
+ from tests.engine_benchmark import Synthetic, answer_text, seed, snapshot
+ from tests.test_parallel_measurements import Repository
+ 
+diff --git a/backend/tests/test_measurement_recovery.py b/backend/tests/test_measurement_recovery.py
+index 86378a0..3e2480a 100644
+--- a/backend/tests/test_measurement_recovery.py
++++ b/backend/tests/test_measurement_recovery.py
+@@ -8,8 +8,8 @@ import pytest
+ 
+ from app.domain.measurement_recovery import RecoveryPlan
+ from app.domain.sentiment import PROMPT_VERSION
+-from app.service.measurements import MeasurementService
+ from app.service.measurement_worker import MeasurementWorker
++from app.service.measurements import MeasurementService
+ from tests.test_parallel_measurements import Repository, wait_thread
+ 
+ 
+diff --git a/backend/tests/test_measurement_retries.py b/backend/tests/test_measurement_retries.py
+index ea1bfe3..095d9db 100644
+--- a/backend/tests/test_measurement_retries.py
++++ b/backend/tests/test_measurement_retries.py
+@@ -1,7 +1,7 @@
+ """Retry only operation polling; never replay a potentially paid POST."""
+ 
+ import asyncio
+-from datetime import datetime, timezone
++from datetime import UTC, datetime
+ 
+ import httpx
+ import pytest
+@@ -12,8 +12,8 @@ from app.integrations.deepseek_web import DeepSeekWebClient
+ from app.integrations.openai_chat import OpenAIChatClient
+ from app.integrations.seo_llm import SeoLlmClient
+ from app.integrations.yandex_search import YandexSearchGateway
+-from app.service.measurement_limits import MeasurementLimits
+ from app.service import measurement_worker
++from app.service.measurement_limits import MeasurementLimits
+ from app.service.measurement_worker import MeasurementWorker
+ from tests.test_measurement_rates import Clock
+ from tests.test_measurement_timeouts import Provider, RecordingRepository
+@@ -27,7 +27,7 @@ from tests.test_parallel_measurements import Classifier
+     ('Wed, 31 Dec 2025 23:59:00 GMT', 0),
+ ])
+ def test_retry_after(value, expected):
+-    assert parse_retry_after(value, now=datetime(2026, 1, 1, tzinfo=timezone.utc)) == expected
++    assert parse_retry_after(value, now=datetime(2026, 1, 1, tzinfo=UTC)) == expected
+ 
+ 
+ @pytest.mark.parametrize('status,allowed', [(429, True), (503, True), (500, True),
+diff --git a/backend/tests/test_pricing.py b/backend/tests/test_pricing.py
+index 02cc9c8..92ebfb6 100644
+--- a/backend/tests/test_pricing.py
++++ b/backend/tests/test_pricing.py
+@@ -9,7 +9,7 @@ from app.domain.pricing import calculate_cost
+ 
+ 
+ def tariff(**overrides):
+-    return {"input_per_million": Decimal("2"), "output_per_million": Decimal("4"),
++    return {"input_per_million": Decimal(2), "output_per_million": Decimal(4),
+             "cached_per_million": None, "creation_per_million": None,
+             "search_per_thousand": Decimal(0), **overrides}
+ 
+@@ -17,15 +17,15 @@ def tariff(**overrides):
+ @pytest.mark.parametrize("stats, rates, expected", [
+     (UsageStats(1000, 500, 1500), {}, "0.004"),
+     (UsageStats(1000, 500, 1500, 300, 100, 200),
+-     {"cached_per_million": Decimal("1"), "creation_per_million": Decimal("3")}, "0.0038"),
+-    (UsageStats(1000, 500, 1500, search_calls=2), {"search_per_thousand": Decimal("5")}, "0.014"),
++     {"cached_per_million": Decimal(1), "creation_per_million": Decimal(3)}, "0.0038"),
++    (UsageStats(1000, 500, 1500, search_calls=2), {"search_per_thousand": Decimal(5)}, "0.014"),
+     (UsageStats(0, 0, 0), {}, "0"),
+     (UsageStats(1, 0, 1), {"input_per_million": Decimal("0.00000050")}, "0.000000000001"),
+-    (UsageStats(1000, 500, 1500, 300), {"cached_per_million": Decimal("0")}, "0.0034"),
+-    (UsageStats(1000, 500, 1500), {"cached_per_million": Decimal("1")}, None),
+-    (UsageStats(1000, 500, 1500), {"creation_per_million": Decimal("3")}, None),
++    (UsageStats(1000, 500, 1500, 300), {"cached_per_million": Decimal(0)}, "0.0034"),
++    (UsageStats(1000, 500, 1500), {"cached_per_million": Decimal(1)}, None),
++    (UsageStats(1000, 500, 1500), {"creation_per_million": Decimal(3)}, None),
+     (UsageStats(1000, 500, 1500, 800, 300), {}, None),
+-    (UsageStats(1000, 500, 1500), {"search_per_thousand": Decimal("5")}, None),
++    (UsageStats(1000, 500, 1500), {"search_per_thousand": Decimal(5)}, None),
+     (UsageStats(1000, 500, 1500), {"search_per_thousand": None}, None),
+     (UsageStats(1000, 500, 1500, search_calls=0), {"search_per_thousand": None}, "0.004"),
+     (UsageStats(1000, 500, 1500, search_calls=1), {"search_per_thousand": None}, None),
+diff --git a/backend/tests/test_pricing_db.py b/backend/tests/test_pricing_db.py
+index 8f06c04..6601f99 100644
+--- a/backend/tests/test_pricing_db.py
++++ b/backend/tests/test_pricing_db.py
+@@ -32,16 +32,16 @@ def test_versions_and_inflight_cost(client, database_dsn):
+         rows = {r["id"]: r for r in db.execute("SELECT * FROM api_usage").fetchall()}
+         assert rows["before"]["cost_status"] == "unpriced" and rows["before"]["cost_usd"] is None
+         assert rows["inflight"]["cost_usd"] == Decimal("2.5") and rows["inflight"]["pricing_id"] == v1["id"]
+-        assert rows["after"]["cost_usd"] == Decimal("4") and rows["after"]["pricing_id"] == v2["id"]
++        assert rows["after"]["cost_usd"] == Decimal(4) and rows["after"]["pricing_id"] == v2["id"]
+         assert rows["after"]["cost_status"] == "calculated"
+         assert rows["unknown"]["cost_status"] == "unknown" and rows["unknown"]["cost_usd"] is None
+ 
+ 
+ def test_pricing_migration_preserves_usage_and_guards_downgrade():
++    from app.db.pricing import PricingRepository
+     from tests.conftest import BASE_DSN
+     from tests.foundation_benchmark import migrate, temporary_schema
+     from tests.test_migration_legacy_drop import run_alembic
+-    from app.db.pricing import PricingRepository
+ 
+     with temporary_schema(BASE_DSN) as dsn:
+         migrate(dsn, "upgrade", "0006_api_usage")
+diff --git a/backend/tests/test_project_types.py b/backend/tests/test_project_types.py
+index 1c8a583..2c65e85 100644
+--- a/backend/tests/test_project_types.py
++++ b/backend/tests/test_project_types.py
+@@ -69,7 +69,7 @@ def test_dashboard_projection_preserves_repository_record():
+     project = {**project_settings(), "id": "p1", "revision": 1, "created_at": "t", "updated_at": "t"}
+     repository = SimpleNamespace(list_page=lambda cursor, limit: {"items": [project], "cursor": "next"})
+     measurements = SimpleNamespace(dashboard_measurements=lambda ids: {})
+-    connections = SimpleNamespace(all=lambda: [])
++    connections = SimpleNamespace(all=list)
+     result = ProjectService(repository, measurements, connections).list_page()
+     assert result["cursor"] == "next"
+     assert result["items"][0] == {
+diff --git a/backend/tests/test_projects_measurements.py b/backend/tests/test_projects_measurements.py
+index 0e9aae3..090dea5 100644
+--- a/backend/tests/test_projects_measurements.py
++++ b/backend/tests/test_projects_measurements.py
+@@ -1,6 +1,7 @@
+ """Minimum regression checks for project snapshots and repeatable paid work."""
+ 
+ import asyncio
++from itertools import pairwise
+ from types import SimpleNamespace
+ 
+ import pytest
+@@ -152,7 +153,7 @@ def test_history_batches_cached_reports_and_preserves_cursor(database_dsn, monke
+         )
+     ordered = sorted(created, reverse=True)
+     expected = [runs.get(id) for id in ordered]
+-    for current, previous in zip(expected, expected[1:]):
++    for current, previous in pairwise(expected):
+         assert current["comparison"]["previous_id"] == previous["id"]
+     assert "previous_id" not in expected[-1]["comparison"]
+ 
+diff --git a/backend/tests/test_schedule_schema.py b/backend/tests/test_schedule_schema.py
+index b1f7df9..14b38ed 100644
+--- a/backend/tests/test_schedule_schema.py
++++ b/backend/tests/test_schedule_schema.py
+@@ -6,7 +6,12 @@ import pytest
+ 
+ from app.core import database
+ from tests.conftest import BASE_DSN
+-from tests.foundation_benchmark import migrate, seed, source_fingerprints, temporary_schema
++from tests.foundation_benchmark import (
++    migrate,
++    seed,
++    source_fingerprints,
++    temporary_schema,
++)
+ from tests.test_migration_legacy_drop import run_alembic
+ 
+ NOW = datetime(2026, 11, 30, 9, tzinfo=UTC)
+@@ -23,9 +28,18 @@ def measurement(db, id="m", project_id="p"):
+ 
+ 
+ def schedule(db, **overrides):
+-    fields = dict(project_id="p", enabled=0, frequency="daily", timezone="Europe/Paris",
+-                  minute_of_day=540, weekdays_mask=None, month_day=None, interval_days=None,
+-                  anchor_date=None, next_run_at=None)
++    fields = {
++        "project_id": "p",
++        "enabled": 0,
++        "frequency": "daily",
++        "timezone": "Europe/Paris",
++        "minute_of_day": 540,
++        "weekdays_mask": None,
++        "month_day": None,
++        "interval_days": None,
++        "anchor_date": None,
++        "next_run_at": None,
++    }
+     fields.update(overrides)
+     columns = ",".join(fields)
+     placeholders = ",".join("?" for _ in fields)
+diff --git a/backend/tests/test_schedule_settings.py b/backend/tests/test_schedule_settings.py
+index f71985a..3c5971e 100644
+--- a/backend/tests/test_schedule_settings.py
++++ b/backend/tests/test_schedule_settings.py
+@@ -52,8 +52,16 @@ def test_weekdays_are_iso_and_order_independent():
+ 
+ def test_storage_fields_are_explicit_and_nullable():
+     rule = normalize_schedule(payload(frequency="interval", interval_days=365, anchor_date="2024-02-29"))
+-    assert rule == dict(enabled=0, frequency="interval", timezone="UTC", minute_of_day=540,
+-                        weekdays_mask=None, month_day=None, interval_days=365, anchor_date=date(2024, 2, 29))
++    assert rule == {
++        "enabled": 0,
++        "frequency": "interval",
++        "timezone": "UTC",
++        "minute_of_day": 540,
++        "weekdays_mask": None,
++        "month_day": None,
++        "interval_days": 365,
++        "anchor_date": date(2024, 2, 29),
++    }
+     assert normalize_schedule(payload(month_day=None, weekdays=None)) == normalize_schedule(payload())
+ 
+ 
+diff --git a/backend/tests/test_scheduler.py b/backend/tests/test_scheduler.py
+index 4a15c84..33af435 100644
+--- a/backend/tests/test_scheduler.py
++++ b/backend/tests/test_scheduler.py
+@@ -16,7 +16,7 @@ NOW = datetime(2026, 11, 30, 9, tzinfo=UTC)
+ 
+ 
+ def rule(**changes):
+-    return dict(timezone="UTC", frequency="daily", minute_of_day=540) | changes
++    return {"timezone": "UTC", "frequency": "daily", "minute_of_day": 540} | changes
+ 
+ 
+ @pytest.mark.parametrize("value,expected", [("1", True), ("TRUE", True), ("0", False), ("yes", False), ("", False)])
+diff --git a/backend/tests/test_scheduler_db.py b/backend/tests/test_scheduler_db.py
+index be0a09f..e62a3a6 100644
+--- a/backend/tests/test_scheduler_db.py
++++ b/backend/tests/test_scheduler_db.py
+@@ -24,7 +24,12 @@ def setup(dsn, **changes):
+     return p, ScheduleRepository(dsn)
+ 
+ 
+-def decide(repo, row, p, *, started=NOW, now=NOW, prepared=(snapshot(), {})):
++_DEFAULT_PREPARED = object()
++
++
++def decide(repo, row, p, *, started=NOW, now=NOW, prepared=_DEFAULT_PREPARED):
++    if prepared is _DEFAULT_PREPARED:
++        prepared = (snapshot(), {})
+     return repo.decide(row, started, p["revision"], prepared, clock=lambda: now)
+ 
+ 
+diff --git a/backend/tests/test_scheduler_usage_benchmark.py b/backend/tests/test_scheduler_usage_benchmark.py
+index 21151d1..ab28a13 100644
+--- a/backend/tests/test_scheduler_usage_benchmark.py
++++ b/backend/tests/test_scheduler_usage_benchmark.py
+@@ -8,15 +8,19 @@ from decimal import Decimal
+ import pytest
+ 
+ from app.domain.measurement_recovery import RecoveryPlan
+-from app.domain.seo_answer import SeoConnectionSnapshot
+ from app.domain.pricing import calculate_cost
++from app.domain.seo_answer import SeoConnectionSnapshot
+ from app.integrations.sentiment import LlmSentimentClassifier
+ from app.service.api_usage import UsageTracker
+ from app.service.measurement_limits import MeasurementLimits
+ from app.service.measurement_worker import MeasurementWorker
+ from tests.engine_benchmark import snapshot
+ from tests.scheduler_usage_benchmark import (
+-    HOST, MeteredSynthetic, expected_totals, rates, validate_ledger,
++    HOST,
++    MeteredSynthetic,
++    expected_totals,
++    rates,
++    validate_ledger,
+ )
+ from tests.test_api_usage import Ledger
+ from tests.test_parallel_measurements import Repository
+diff --git a/backend/tests/test_scheduler_usage_benchmark_db.py b/backend/tests/test_scheduler_usage_benchmark_db.py
+index dea63ba..5677379 100644
+--- a/backend/tests/test_scheduler_usage_benchmark_db.py
++++ b/backend/tests/test_scheduler_usage_benchmark_db.py
+@@ -5,7 +5,11 @@ from types import SimpleNamespace
+ 
+ import pytest
+ 
+-from tests.scheduler_usage_benchmark import metered_restart, policy_case, scheduled_batch
++from tests.scheduler_usage_benchmark import (
++    metered_restart,
++    policy_case,
++    scheduled_batch,
++)
+ 
+ 
+ @pytest.mark.parametrize("metered", [False, True])
+diff --git a/backend/tests/test_usage_report.py b/backend/tests/test_usage_report.py
+index 6819a91..cf440bb 100644
+--- a/backend/tests/test_usage_report.py
++++ b/backend/tests/test_usage_report.py
+@@ -37,7 +37,7 @@ def test_valid_query(updates):
+ def test_money_and_token_totals_keep_exact_precision_and_nulls():
+     totals = UsageTotals(attempts=3, priced_attempts=1, unknown_cost_attempts=1, unpriced_attempts=1,
+         started_attempts=1, reported_attempts=1, partial_attempts=1, unknown_usage_attempts=1,
+-        cost_usd=Decimal("0.000000000001"), input_tokens=Decimal("9007199254740993"),
++        cost_usd=Decimal("0.000000000001"), input_tokens=Decimal(9007199254740993),
+         output_tokens=0, total_tokens=None, cached_tokens=None, cache_creation_tokens=None,
+         reasoning_tokens=None, search_calls=0)
+     result = totals.model_dump(mode="json")

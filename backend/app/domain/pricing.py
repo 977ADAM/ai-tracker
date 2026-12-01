@@ -1,6 +1,6 @@
 """USD tariff arithmetic. Missing billable counters are never treated as zero."""
 
-from decimal import Decimal, ROUND_HALF_UP, localcontext
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 from app.domain.api_usage import UsageStats
 
@@ -14,9 +14,7 @@ def calculate_cost(operation: str, stats: UsageStats, tariff) -> Decimal | None:
     search_rate = tariff["search_per_thousand"]
     with localcontext() as ctx:
         ctx.prec = 48
-        if search_rate == 0:
-            search = Decimal(0)
-        elif stats.search_calls == 0:
+        if search_rate == 0 or stats.search_calls == 0:
             search = Decimal(0)
         elif search_rate is None or stats.search_calls is None:
             return None

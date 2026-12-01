@@ -9,13 +9,11 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
-from typing import TypeVar
 
-T = TypeVar("T")
 log = logging.getLogger(__name__)
 
 
-async def run_db(
+async def run_db[T](
     operation: Callable[..., T],
     *args: object,
     on_cancel: Callable[[T], Awaitable[None]] | None = None,
@@ -34,12 +32,12 @@ async def run_db(
                 await asyncio.shield(task)
             except asyncio.CancelledError:
                 continue
-            except Exception:
+            except Exception:  # noqa: BLE001 - drain a failed task before re-raising cancellation
                 break
         if not task.cancelled():
             try:
                 result = task.result()
-            except Exception:
+            except Exception:  # noqa: BLE001 - cancellation remains the public outcome
                 log.warning("Database operation failed during cancellation")
             else:
                 if on_cancel is not None:
@@ -52,8 +50,8 @@ async def run_db(
         raise
 
 
-async def _cleanup(callback: Callable[[T], Awaitable[None]], result: T) -> None:
+async def _cleanup[T](callback: Callable[[T], Awaitable[None]], result: T) -> None:
     try:
         await callback(result)
-    except Exception:
+    except Exception:  # noqa: BLE001 - cleanup must not mask cancellation
         log.warning("Database cancellation cleanup failed")

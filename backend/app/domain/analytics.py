@@ -18,8 +18,14 @@ from app.domain.answer_metrics import ModelRowValue, source_counts
 from app.domain.matching import normalize_text
 from app.domain.measurement_report import build_measurement_report
 from app.domain.project_types import (
-    Aggregates, ConnectionSnapshot, MeasurementDraft, MeasurementSnapshot,
-    ModelReportRow, ProjectQuery, SearchReportRow, SourceMetric,
+    Aggregates,
+    ConnectionSnapshot,
+    MeasurementDraft,
+    MeasurementSnapshot,
+    ModelReportRow,
+    ProjectQuery,
+    SearchReportRow,
+    SourceMetric,
 )
 from app.domain.seo_answer import answer_from_dict
 from app.domain.site_fetch import canonical_host

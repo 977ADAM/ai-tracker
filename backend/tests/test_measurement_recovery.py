@@ -8,8 +8,8 @@ import pytest
 
 from app.domain.measurement_recovery import RecoveryPlan
 from app.domain.sentiment import PROMPT_VERSION
-from app.service.measurements import MeasurementService
 from app.service.measurement_worker import MeasurementWorker
+from app.service.measurements import MeasurementService
 from tests.test_parallel_measurements import Repository, wait_thread
 
 

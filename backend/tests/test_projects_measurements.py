@@ -1,6 +1,7 @@
 """Minimum regression checks for project snapshots and repeatable paid work."""
 
 import asyncio
+from itertools import pairwise
 from types import SimpleNamespace
 
 import pytest
@@ -152,7 +153,7 @@ def test_history_batches_cached_reports_and_preserves_cursor(database_dsn, monke
         )
     ordered = sorted(created, reverse=True)
     expected = [runs.get(id) for id in ordered]
-    for current, previous in zip(expected, expected[1:]):
+    for current, previous in pairwise(expected):
         assert current["comparison"]["previous_id"] == previous["id"]
     assert "previous_id" not in expected[-1]["comparison"]
 

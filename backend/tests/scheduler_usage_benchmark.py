@@ -17,10 +17,25 @@ from app.service.api_usage import UsageTracker
 from app.service.async_database import run_db
 from app.service.scheduler import Scheduler
 from tests.engine_benchmark import (
-    Synthetic, answer_text, make_service, require, restart_case, snapshot, stored_counts, until, wait_terminal,
+    Synthetic,
+    answer_text,
+    make_service,
+    require,
+    restart_case,
+    snapshot,
+    stored_counts,
+    until,
+    wait_terminal,
 )
 
-CAPS = dict(parallel=3, active=3, global_models=5, per_connection=2, sentiment=3, search=2)
+CAPS = {
+    "parallel": 3,
+    "active": 3,
+    "global_models": 5,
+    "per_connection": 2,
+    "sentiment": 3,
+    "search": 2,
+}
 HOST = "example.invalid"
 SEARCH_HOST = "searchapi.api.cloud.yandex.net"
 # Independent expected amounts, not derived from the production cost calculator.
@@ -75,11 +90,13 @@ def expected_totals(projects, prompts, models):
 
 
 def rates(*, model=True, input_rate="2"):
-    return dict(input_per_million=Decimal(input_rate) if model else None,
-                output_per_million=Decimal(4) if model else None,
-                cached_per_million=Decimal(1) if model else None,
-                creation_per_million=Decimal(3) if model else None,
-                search_per_thousand=Decimal(0 if model else 5))
+    return {
+        "input_per_million": Decimal(input_rate) if model else None,
+        "output_per_million": Decimal(4) if model else None,
+        "cached_per_million": Decimal(1) if model else None,
+        "creation_per_million": Decimal(3) if model else None,
+        "search_per_thousand": Decimal(0 if model else 5),
+    }
 
 
 def install_tariffs(dsn, models):
@@ -202,8 +219,17 @@ async def scheduled_batch(dsn, args, *, metered):
             and stats["peak_search"] <= CAPS["search"], "Capacity exceeded")
     n, s = args.projects * args.prompts * args.models, args.projects * args.prompts
     counts = await run_db(stored_counts, dsn, ids)
-    require(counts == dict(model_rows=n, answers=n, sentiments=n, search_rows=s, search_success=s,
-                           summaries=args.projects), "Stored measurement results differ")
+    require(
+        counts == {
+            "model_rows": n,
+            "answers": n,
+            "sentiments": n,
+            "search_rows": s,
+            "search_success": s,
+            "summaries": args.projects,
+        },
+        "Stored measurement results differ",
+    )
     # Repeated polling at the same occurrence must not produce new work.
     replay = Scheduler(schedules, service, enabled=True, clock=lambda: due, poll_seconds=0.1)
     replay.started_at = due
@@ -255,7 +281,11 @@ async def scheduled_batch(dsn, args, *, metered):
 
 async def policy_case(dsn):
     """Real admission transactions; no workers launched, no network requests."""
-    from app.core.errors import BudgetExceeded, PricingRevisionConflict, ScheduleRevisionConflict
+    from app.core.errors import (
+        BudgetExceeded,
+        PricingRevisionConflict,
+        ScheduleRevisionConflict,
+    )
     from app.db.api_usage import ApiUsageRepository
     from app.db.budgets import BudgetRepository
     from app.db.measurements import MeasurementRepository

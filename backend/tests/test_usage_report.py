@@ -37,7 +37,7 @@ def test_valid_query(updates):
 def test_money_and_token_totals_keep_exact_precision_and_nulls():
     totals = UsageTotals(attempts=3, priced_attempts=1, unknown_cost_attempts=1, unpriced_attempts=1,
         started_attempts=1, reported_attempts=1, partial_attempts=1, unknown_usage_attempts=1,
-        cost_usd=Decimal("0.000000000001"), input_tokens=Decimal("9007199254740993"),
+        cost_usd=Decimal("0.000000000001"), input_tokens=Decimal(9007199254740993),
         output_tokens=0, total_tokens=None, cached_tokens=None, cache_creation_tokens=None,
         reasoning_tokens=None, search_calls=0)
     result = totals.model_dump(mode="json")

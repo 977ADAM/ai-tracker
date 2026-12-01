@@ -9,7 +9,7 @@ from app.domain.pricing import calculate_cost
 
 
 def tariff(**overrides):
-    return {"input_per_million": Decimal("2"), "output_per_million": Decimal("4"),
+    return {"input_per_million": Decimal(2), "output_per_million": Decimal(4),
             "cached_per_million": None, "creation_per_million": None,
             "search_per_thousand": Decimal(0), **overrides}
 
@@ -17,15 +17,15 @@ def tariff(**overrides):
 @pytest.mark.parametrize("stats, rates, expected", [
     (UsageStats(1000, 500, 1500), {}, "0.004"),
     (UsageStats(1000, 500, 1500, 300, 100, 200),
-     {"cached_per_million": Decimal("1"), "creation_per_million": Decimal("3")}, "0.0038"),
-    (UsageStats(1000, 500, 1500, search_calls=2), {"search_per_thousand": Decimal("5")}, "0.014"),
+     {"cached_per_million": Decimal(1), "creation_per_million": Decimal(3)}, "0.0038"),
+    (UsageStats(1000, 500, 1500, search_calls=2), {"search_per_thousand": Decimal(5)}, "0.014"),
     (UsageStats(0, 0, 0), {}, "0"),
     (UsageStats(1, 0, 1), {"input_per_million": Decimal("0.00000050")}, "0.000000000001"),
-    (UsageStats(1000, 500, 1500, 300), {"cached_per_million": Decimal("0")}, "0.0034"),
-    (UsageStats(1000, 500, 1500), {"cached_per_million": Decimal("1")}, None),
-    (UsageStats(1000, 500, 1500), {"creation_per_million": Decimal("3")}, None),
+    (UsageStats(1000, 500, 1500, 300), {"cached_per_million": Decimal(0)}, "0.0034"),
+    (UsageStats(1000, 500, 1500), {"cached_per_million": Decimal(1)}, None),
+    (UsageStats(1000, 500, 1500), {"creation_per_million": Decimal(3)}, None),
     (UsageStats(1000, 500, 1500, 800, 300), {}, None),
-    (UsageStats(1000, 500, 1500), {"search_per_thousand": Decimal("5")}, None),
+    (UsageStats(1000, 500, 1500), {"search_per_thousand": Decimal(5)}, None),
     (UsageStats(1000, 500, 1500), {"search_per_thousand": None}, None),
     (UsageStats(1000, 500, 1500, search_calls=0), {"search_per_thousand": None}, "0.004"),
     (UsageStats(1000, 500, 1500, search_calls=1), {"search_per_thousand": None}, None),

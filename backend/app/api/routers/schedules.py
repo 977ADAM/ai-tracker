@@ -5,7 +5,11 @@ from fastapi import APIRouter, Query
 from app.api.deps.dependencies import ContainerDep
 from app.api.schemas.common import ErrorResponse
 from app.api.schemas.schedules import (
-    PreviewResponse, SchedulePreview, ScheduleResponse, ScheduleRunsResponse, ScheduleUpdate,
+    PreviewResponse,
+    SchedulePreview,
+    ScheduleResponse,
+    ScheduleRunsResponse,
+    ScheduleUpdate,
 )
 
 router = APIRouter(prefix="/projects/{id}/schedule", tags=["schedules"])

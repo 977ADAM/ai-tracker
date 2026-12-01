@@ -6,15 +6,30 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
 from app.api.deps.dependencies import ContainerDep
 from app.api.schemas.analytics import (
-    AnalyticsCompetitors, AnalyticsDashboardReport, AnalyticsExportQuery, AnalyticsExportReport, AnalyticsModels, AnalyticsOverview, AnalyticsPrompts,
-    AnalyticsQuery, AnalyticsSearchResponse, AnalyticsSeriesResponse, AnalyticsSources,
+    AnalyticsCompetitors,
+    AnalyticsDashboardReport,
+    AnalyticsExportQuery,
+    AnalyticsExportReport,
+    AnalyticsModels,
+    AnalyticsOverview,
+    AnalyticsPrompts,
+    AnalyticsQuery,
+    AnalyticsSearchResponse,
+    AnalyticsSeriesResponse,
+    AnalyticsSources,
     AnalyticsTimeline,
 )
 from app.api.schemas.common import ErrorResponse
 from app.core.errors import ValidationError
 from app.db.analytics import AnalyticsFilter
 from app.domain.analytics import SampleFilter
-from app.domain.analytics_export import CSV_TYPE, XLSX_TYPE, csv_bytes, export_tables, xlsx_bytes
+from app.domain.analytics_export import (
+    CSV_TYPE,
+    XLSX_TYPE,
+    csv_bytes,
+    export_tables,
+    xlsx_bytes,
+)
 
 router = APIRouter(
     prefix="/projects/{id}/analytics", tags=["analytics"],

@@ -315,15 +315,15 @@ class MeasurementWorker:
                                 return
                         deadline = asyncio.get_running_loop().time() + self.search_timeout
 
-                        async def search_call(method, *args):
+                        async def search_call(method, *args, deadline=deadline):
                             remaining = deadline - asyncio.get_running_loop().time()
                             if remaining <= 0:
                                 raise TimeoutError
                             return await asyncio.wait_for(method(*args), remaining)
 
-                        async def search_failed(exc):
+                        async def search_failed(exc, *, query_index=i):
                             await run_db(
-                                self.repository.save_search_result, id, i, None,
+                                self.repository.save_search_result, id, query_index, None,
                                 external_error(exc, "search", "Не удалось получить результаты Яндекса"),
                             )
 
@@ -346,7 +346,7 @@ class MeasurementWorker:
                                 self.repository.save_search_operation, id, i, operation
                             ):
                                 return
-                        async def wait_poll(delay):
+                        async def wait_poll(delay, *, deadline=deadline):
                             if cancel_event.is_set():
                                 return
                             remaining = deadline - asyncio.get_running_loop().time()
@@ -413,7 +413,7 @@ class MeasurementWorker:
                 await run_db(self.repository.finish, id, "interrupted")
             except RunNotFound:
                 return
-        except Exception:
+        except Exception:  # noqa: BLE001 - terminal worker boundary persists failed status
             log.error("Ошибка выполнения замера: measurement_id=%s request_id=%s", id, diagnostics.request_id.get())
             await run_db(self.repository.finish, id, "failed")
         finally:

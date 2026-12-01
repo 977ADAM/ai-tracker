@@ -7,8 +7,14 @@ import pytest
 
 from app.core.errors import ValidationError
 from app.domain.analytics import (
-    LedgerTotals, Rollup, SampleFilter, connection_key, exact_sources,
-    filtered_report, percentage_gap, sample_signature,
+    LedgerTotals,
+    Rollup,
+    SampleFilter,
+    connection_key,
+    exact_sources,
+    filtered_report,
+    percentage_gap,
+    sample_signature,
 )
 from app.domain.answer_metrics import ModelRowValue, source_counts
 from app.domain.measurement_report import build_measurement_report

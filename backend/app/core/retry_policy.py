@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 
 from app.core.errors import ProviderError
@@ -24,7 +24,7 @@ def parse_retry_after(value: str | None, *, now: datetime | None = None) -> floa
         date = parsedate_to_datetime(value)
         if date.tzinfo is None:
             return None
-        return max(0.0, (date - (now or datetime.now(timezone.utc))).total_seconds())
+        return max(0.0, (date - (now or datetime.now(UTC))).total_seconds())
     except (ValueError, TypeError, OverflowError):
         return None
 

@@ -115,6 +115,8 @@ it('pins competitors to the applied Dashboard filters and discards a late previo
   let finish!: (value: Response) => void;
   let oldSignal: AbortSignal | undefined;
   const fetcher = vi.fn((url: string, init: RequestInit) => {
+    if (url.includes('/analytics/dashboard'))
+      return Promise.resolve(json({ detail: 'Not Found' }, 404));
     const overview = overviewFixture();
     const filtered = url.includes('complete_only=false');
     overview.filters.complete_only = !filtered;

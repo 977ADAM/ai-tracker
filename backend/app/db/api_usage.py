@@ -2,8 +2,8 @@
 
 from app.core.errors import RunNotFound
 from app.db.budgets import lock_project
-from app.db.project_storage import ProjectStorage
 from app.db.pricing import current_tariff
+from app.db.project_storage import ProjectStorage
 from app.domain.pricing import calculate_cost
 
 

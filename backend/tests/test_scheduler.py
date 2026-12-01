@@ -16,7 +16,7 @@ NOW = datetime(2026, 11, 30, 9, tzinfo=UTC)
 
 
 def rule(**changes):
-    return dict(timezone="UTC", frequency="daily", minute_of_day=540) | changes
+    return {"timezone": "UTC", "frequency": "daily", "minute_of_day": 540} | changes
 
 
 @pytest.mark.parametrize("value,expected", [("1", True), ("TRUE", True), ("0", False), ("yes", False), ("", False)])

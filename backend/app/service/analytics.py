@@ -7,8 +7,13 @@ from app.core.errors import ValidationError
 from app.db.analytics import AnalyticsFilter, AnalyticsRepository
 from app.db.measurements import SUMMARY_METRIC_VERSION
 from app.domain.analytics import (
-    ANALYTICS_VERSION, Rollup, SampleFilter, exact_sources, filtered_report,
-    percentage_gap, sample_signature,
+    ANALYTICS_VERSION,
+    Rollup,
+    SampleFilter,
+    exact_sources,
+    filtered_report,
+    percentage_gap,
+    sample_signature,
 )
 
 

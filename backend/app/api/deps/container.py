@@ -37,13 +37,13 @@ from app.service.analytics import AnalyticsService
 from app.service.api_usage import UsageTracker
 from app.service.config import ConfigService
 from app.service.connections import ConnectionService
-from app.service.measurements import MeasurementService
 from app.service.measurement_limits import MeasurementLimits
+from app.service.measurements import MeasurementService
 from app.service.project_generation import ProjectGenerationService
 from app.service.projects import ProjectService
 from app.service.provider_settings import ProviderSettingsService
-from app.service.scheduler import Scheduler
 from app.service.schedule_settings import ScheduleSettingsService
+from app.service.scheduler import Scheduler
 from app.service.search import SearchService
 from app.service.search_settings import SearchSettingsService
 from app.service.seo_settings import SeoSettingsService

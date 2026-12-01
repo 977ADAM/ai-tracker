@@ -16,7 +16,7 @@ from app.domain.budget import month_bounds
 from app.domain.projects import normalize_project
 from tests.test_pricing import BASE as TARIFF
 from tests.test_projects_measurements import project, snapshot
-from tests.test_scheduler_db import setup, decide, state
+from tests.test_scheduler_db import decide, setup, state
 
 
 def add_project(dsn):
@@ -45,7 +45,7 @@ def test_manual_budget_and_unknown_cost(client, database_dsn):
     measurements = MeasurementRepository(database_dsn)
     ledger = ApiUsageRepository(database_dsn)
     assert client.put('/api/pricing', json=TARIFF).status_code == 200
-    budgets.save(id, 0, Decimal('10'), Decimal('9'))
+    budgets.save(id, 0, Decimal(10), Decimal(9))
     ledger.begin('g', 'generation', TARIFF['provider'], TARIFF['model'], id, None, None, None)
     with pytest.raises(BudgetExceeded, match='неизвестной'):
         measurements.create(id, snapshot(), {}, 'queued')
@@ -54,7 +54,7 @@ def test_manual_budget_and_unknown_cost(client, database_dsn):
     with pytest.raises(BudgetExceeded, match='недостаточно'):
         measurements.create(id, snapshot(), {}, 'queued')
     assert not measurements.recovery_ids()
-    budgets.save(id, 1, Decimal('10'), Decimal('8.5'))
+    budgets.save(id, 1, Decimal(10), Decimal('8.5'))
     job = measurements.create(id, snapshot(), {}, 'queued')
     assert measurements.progress(job)['status'] == 'queued'
 
@@ -145,9 +145,8 @@ def test_historical_reference_does_not_replace_reserve(client, database_dsn):
 def test_database_budget_constraints(database_dsn):
     p = add_project(database_dsn)
     for limit, reserve in ((None, 1), (10, None), (0, 1), (1, 2), (1, 0)):
-        with database.connect(database_dsn) as db:
-            with pytest.raises(database.IntegrityError):
-                db.execute('INSERT INTO project_budgets(project_id, monthly_limit_usd, measurement_reserve_usd) VALUES(?,?,?)', (p['id'], limit, reserve))
+        with database.connect(database_dsn) as db, pytest.raises(database.IntegrityError):
+            db.execute('INSERT INTO project_budgets(project_id, monthly_limit_usd, measurement_reserve_usd) VALUES(?,?,?)', (p['id'], limit, reserve))
 
 
 def test_manual_admission_rechecks_ledger_after_project_lock(database_dsn):
@@ -175,7 +174,12 @@ def test_manual_admission_rechecks_ledger_after_project_lock(database_dsn):
 
 def test_budget_migration_preserves_history_and_guards_downgrade():
     from tests.conftest import BASE_DSN
-    from tests.foundation_benchmark import migrate, seed, source_fingerprints, temporary_schema
+    from tests.foundation_benchmark import (
+        migrate,
+        seed,
+        source_fingerprints,
+        temporary_schema,
+    )
     from tests.test_migration_legacy_drop import run_alembic
 
     with temporary_schema(BASE_DSN) as dsn:

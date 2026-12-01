@@ -1,6 +1,6 @@
 """ANL-002: query contracts and integration tests against migrated PostgreSQL."""
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -16,7 +16,9 @@ ALL = AnalyticsFilter(DAY, DAY, complete_only=False)
 
 
 @pytest.mark.parametrize('start,end', [(DAY, date(2026, 11, 29)), (DAY, date.max),
-                                        (datetime(2026, 11, 30), DAY), ('2026-11-30', DAY)])
+                                        (datetime(2026, 11, 30, tzinfo=UTC), DAY),
+                                        (datetime(2026, 11, 30, tzinfo=UTC).replace(tzinfo=None), DAY),
+                                        ('2026-11-30', DAY)])
 def test_unit_invalid_dates(start, end):
     with pytest.raises(ValidationError):
         AnalyticsFilter(start, end)
@@ -86,7 +88,7 @@ def seed(db, id, *, project='p', series='s', status='completed',
             VALUES(?,?,?,?)''', (id, index, 'error' if search_error and index == 0 else 'success', '[]'))
 
 
-@pytest.fixture
+@pytest.fixture(name="history")
 def history(database_dsn):
     with database.connect(database_dsn) as db:
         for id in ('p', 'other', 'empty'):

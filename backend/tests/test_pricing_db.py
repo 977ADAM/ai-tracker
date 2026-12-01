@@ -32,16 +32,16 @@ def test_versions_and_inflight_cost(client, database_dsn):
         rows = {r["id"]: r for r in db.execute("SELECT * FROM api_usage").fetchall()}
         assert rows["before"]["cost_status"] == "unpriced" and rows["before"]["cost_usd"] is None
         assert rows["inflight"]["cost_usd"] == Decimal("2.5") and rows["inflight"]["pricing_id"] == v1["id"]
-        assert rows["after"]["cost_usd"] == Decimal("4") and rows["after"]["pricing_id"] == v2["id"]
+        assert rows["after"]["cost_usd"] == Decimal(4) and rows["after"]["pricing_id"] == v2["id"]
         assert rows["after"]["cost_status"] == "calculated"
         assert rows["unknown"]["cost_status"] == "unknown" and rows["unknown"]["cost_usd"] is None
 
 
 def test_pricing_migration_preserves_usage_and_guards_downgrade():
+    from app.db.pricing import PricingRepository
     from tests.conftest import BASE_DSN
     from tests.foundation_benchmark import migrate, temporary_schema
     from tests.test_migration_legacy_drop import run_alembic
-    from app.db.pricing import PricingRepository
 
     with temporary_schema(BASE_DSN) as dsn:
         migrate(dsn, "upgrade", "0006_api_usage")

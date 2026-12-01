@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.test_analytics_repository import history  # noqa: F401 (fixture)
+from tests.test_analytics_repository import history as history_fixture  # noqa: F401 (named fixture)
 
 
 @pytest.mark.parametrize('endpoint,key', [

@@ -4,7 +4,14 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
 
 Key = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 FilterText = Annotated[str, Field(min_length=1, max_length=512)]

@@ -1,7 +1,7 @@
 """Shared calendar calculation for the scheduler; dates are local, instants UTC."""
 
+from collections.abc import Mapping
 from datetime import UTC, datetime, time, timedelta
-from typing import Mapping
 from zoneinfo import ZoneInfo
 
 

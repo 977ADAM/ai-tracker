@@ -124,6 +124,8 @@ it('aborts both pending requests when dashboard filters change, ignoring late re
   const onSearch = vi.fn();
   const old: { signal: AbortSignal; finish: (value: Response) => void; endpoint: string }[] = [];
   const fetcher = vi.fn((url: string, init: RequestInit) => {
+    if (url.includes('/analytics/dashboard'))
+      return Promise.resolve(json({ detail: 'Not Found' }, 404));
     const overview = setup();
     const filtered = url.includes('complete_only=false');
     overview.filters.complete_only = !filtered;

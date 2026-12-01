@@ -21,7 +21,7 @@ from uuid import uuid4
 
 from app.core import database
 from app.db.explain_read_queries import collect_plans
-from app.db.measurements import MeasurementRepository, SUMMARY_METRIC_VERSION
+from app.db.measurements import SUMMARY_METRIC_VERSION, MeasurementRepository
 from app.db.project_storage import encode
 from app.db.projects import ProjectRepository
 from app.domain.projects import comparison_key, normalize_project
@@ -140,7 +140,7 @@ def verify(condition: bool, message: str) -> None:
 
 def measure_reads(dsn: str, projects: int, measurements: int, users: int, iterations: int) -> dict:
     repo = MeasurementRepository(dsn)
-    service = ProjectService(ProjectRepository(dsn), repo, SimpleNamespace(all=lambda: []))
+    service = ProjectService(ProjectRepository(dsn), repo, SimpleNamespace(all=list))
 
     def user(index: int, loops: int) -> dict[str, list[float]]:
         pid = f"p{index % projects + 1}"

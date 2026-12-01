@@ -8,8 +8,8 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from app.core.errors import ConfigurationError, RunNotFound, ValidationError
-from app.service.async_database import run_db
 from app.domain.schedule_policy import missed
+from app.service.async_database import run_db
 
 if TYPE_CHECKING:
     from app.db.schedules import ScheduleRepository

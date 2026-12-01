@@ -20,7 +20,7 @@ class UsageAttempt:
             try:
                 self.repository.finish(self.id, self.operation, outcome,
                                        round((perf_counter() - started) * 1000), target.stats)
-            except Exception:
+            except Exception:  # noqa: BLE001 - never retry a potentially paid call
                 # The durable started row still represents a possibly paid call.
                 # Never turn a successful provider call into a retryable failure.
                 log.error("api_usage_finalize_failed attempt_id=%s", self.id)

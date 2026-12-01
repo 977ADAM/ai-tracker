@@ -180,6 +180,7 @@ def test_source_mode_only_reads_evidence_when_requested():
 def test_cost_query_uses_bound_project_and_ids_and_checks_all_requested_ids(monkeypatch):
     from contextlib import contextmanager
     from types import SimpleNamespace
+
     from app.core.errors import RunNotFound
     from app.db.analytics import AnalyticsRepository
 

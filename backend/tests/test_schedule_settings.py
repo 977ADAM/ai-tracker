@@ -52,8 +52,16 @@ def test_weekdays_are_iso_and_order_independent():
 
 def test_storage_fields_are_explicit_and_nullable():
     rule = normalize_schedule(payload(frequency="interval", interval_days=365, anchor_date="2024-02-29"))
-    assert rule == dict(enabled=0, frequency="interval", timezone="UTC", minute_of_day=540,
-                        weekdays_mask=None, month_day=None, interval_days=365, anchor_date=date(2024, 2, 29))
+    assert rule == {
+        "enabled": 0,
+        "frequency": "interval",
+        "timezone": "UTC",
+        "minute_of_day": 540,
+        "weekdays_mask": None,
+        "month_day": None,
+        "interval_days": 365,
+        "anchor_date": date(2024, 2, 29),
+    }
     assert normalize_schedule(payload(month_day=None, weekdays=None)) == normalize_schedule(payload())
 
 

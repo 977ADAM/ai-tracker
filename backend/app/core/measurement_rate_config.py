@@ -49,7 +49,7 @@ class MeasurementRateConfig:
         try:
             data = json.loads(env.get(prefix + "CONNECTION_RATES", "").strip() or "{}")
             if not isinstance(data, dict):
-                raise ValueError
+                raise TypeError
             connections = {}
             for key, value in data.items():
                 if not key.strip() or not isinstance(value, dict) or set(value) - {"rpm", "tpm"}:

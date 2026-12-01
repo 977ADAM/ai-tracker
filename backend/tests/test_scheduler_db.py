@@ -24,7 +24,12 @@ def setup(dsn, **changes):
     return p, ScheduleRepository(dsn)
 
 
-def decide(repo, row, p, *, started=NOW, now=NOW, prepared=(snapshot(), {})):
+_DEFAULT_PREPARED = object()
+
+
+def decide(repo, row, p, *, started=NOW, now=NOW, prepared=_DEFAULT_PREPARED):
+    if prepared is _DEFAULT_PREPARED:
+        prepared = (snapshot(), {})
     return repo.decide(row, started, p["revision"], prepared, clock=lambda: now)
 
 

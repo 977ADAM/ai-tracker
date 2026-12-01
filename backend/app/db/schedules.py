@@ -3,7 +3,12 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from app.core.errors import BudgetExceeded, RunNotFound, ScheduleRevisionConflict, ValidationError
+from app.core.errors import (
+    BudgetExceeded,
+    RunNotFound,
+    ScheduleRevisionConflict,
+    ValidationError,
+)
 from app.db.budgets import require_budget
 from app.db.measurements import MeasurementRepository
 from app.db.project_storage import ProjectStorage, cursor_decode, cursor_encode
@@ -64,12 +69,12 @@ class ScheduleRepository(ProjectStorage):
             value = cursor_decode(cursor)
             try:
                 if not isinstance(value, str):
-                    raise ValueError
+                    raise TypeError
                 instant = datetime.fromisoformat(value)
                 if instant.utcoffset() is None:
                     raise ValueError
                 instant = instant.astimezone(UTC)
-            except (ValueError, OverflowError):
+            except (ValueError, TypeError, OverflowError):
                 raise ValidationError("Некорректная страница истории запусков") from None
             where += " AND scheduled_for<?"
             args.append(instant)

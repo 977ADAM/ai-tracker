@@ -9,7 +9,11 @@ from pydantic import BaseModel, ConfigDict
 
 from app.api.deps.dependencies import ContainerDep
 from app.api.schemas.common import ErrorResponse
-from app.api.schemas.projects import ProjectRequest, ProjectResponse, ProjectUpdateRequest
+from app.api.schemas.projects import (
+    ProjectRequest,
+    ProjectResponse,
+    ProjectUpdateRequest,
+)
 from app.core.errors import ValidationError
 from app.domain.prompt_import import parse_prompt_file
 

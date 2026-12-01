@@ -6,7 +6,12 @@ import pytest
 
 from app.core import database
 from tests.conftest import BASE_DSN
-from tests.foundation_benchmark import migrate, seed, source_fingerprints, temporary_schema
+from tests.foundation_benchmark import (
+    migrate,
+    seed,
+    source_fingerprints,
+    temporary_schema,
+)
 from tests.test_migration_legacy_drop import run_alembic
 
 NOW = datetime(2026, 11, 30, 9, tzinfo=UTC)
@@ -23,9 +28,18 @@ def measurement(db, id="m", project_id="p"):
 
 
 def schedule(db, **overrides):
-    fields = dict(project_id="p", enabled=0, frequency="daily", timezone="Europe/Paris",
-                  minute_of_day=540, weekdays_mask=None, month_day=None, interval_days=None,
-                  anchor_date=None, next_run_at=None)
+    fields = {
+        "project_id": "p",
+        "enabled": 0,
+        "frequency": "daily",
+        "timezone": "Europe/Paris",
+        "minute_of_day": 540,
+        "weekdays_mask": None,
+        "month_day": None,
+        "interval_days": None,
+        "anchor_date": None,
+        "next_run_at": None,
+    }
     fields.update(overrides)
     columns = ",".join(fields)
     placeholders = ",".join("?" for _ in fields)

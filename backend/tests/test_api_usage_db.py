@@ -44,7 +44,12 @@ def test_generation_and_global_probe_attribution(database_dsn):
 
 def test_usage_migration_preserves_existing_measurements_and_refuses_destructive_downgrade():
     from tests.conftest import BASE_DSN
-    from tests.foundation_benchmark import migrate, seed, source_fingerprints, temporary_schema
+    from tests.foundation_benchmark import (
+        migrate,
+        seed,
+        source_fingerprints,
+        temporary_schema,
+    )
     from tests.test_migration_legacy_drop import run_alembic
 
     with temporary_schema(BASE_DSN) as dsn:

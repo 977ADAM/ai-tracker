@@ -126,6 +126,8 @@ it('aborts stale analytical prompt requests when dashboard filters change', asyn
   const onSearch = vi.fn();
   const pending: { signal: AbortSignal; finish: (value: Response) => void }[] = [];
   const fetcher = vi.fn((url: string, init: RequestInit) => {
+    if (url.includes('/analytics/dashboard'))
+      return Promise.resolve(json({ detail: 'Not Found' }, 404));
     const overview: AnalyticsOverview = overviewFixture();
     const filtered = url.includes('complete_only=false');
     overview.filters.complete_only = !filtered;

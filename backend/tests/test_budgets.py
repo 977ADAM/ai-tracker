@@ -56,7 +56,7 @@ def test_valid_budget_and_exact_serialization():
     assert BudgetWrite.model_validate(BASE).monthly_limit_usd == '100'
     assert BudgetWrite.model_validate(BASE | {'monthly_limit_usd': None, 'measurement_reserve_usd': None}).monthly_limit_usd is None
     response = BudgetResponse(revision=1, monthly_limit_usd=Decimal('100.000000'),
-                              measurement_reserve_usd=Decimal('10'), spent_usd=Decimal('0.000000000001'),
+                              measurement_reserve_usd=Decimal(10), spent_usd=Decimal('0.000000000001'),
                               remaining_usd=Decimal('99.999999999999'), last_measurement_cost_usd=None, unknown_calls=0,
                               period_start=datetime(2026, 11, 1, tzinfo=UTC),
                               period_end=datetime(2026, 12, 1, tzinfo=UTC), status='available')

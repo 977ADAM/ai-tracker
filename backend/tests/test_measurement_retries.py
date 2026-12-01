@@ -1,7 +1,7 @@
 """Retry only operation polling; never replay a potentially paid POST."""
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -12,8 +12,8 @@ from app.integrations.deepseek_web import DeepSeekWebClient
 from app.integrations.openai_chat import OpenAIChatClient
 from app.integrations.seo_llm import SeoLlmClient
 from app.integrations.yandex_search import YandexSearchGateway
-from app.service.measurement_limits import MeasurementLimits
 from app.service import measurement_worker
+from app.service.measurement_limits import MeasurementLimits
 from app.service.measurement_worker import MeasurementWorker
 from tests.test_measurement_rates import Clock
 from tests.test_measurement_timeouts import Provider, RecordingRepository
@@ -27,7 +27,7 @@ from tests.test_parallel_measurements import Classifier
     ('Wed, 31 Dec 2025 23:59:00 GMT', 0),
 ])
 def test_retry_after(value, expected):
-    assert parse_retry_after(value, now=datetime(2026, 1, 1, tzinfo=timezone.utc)) == expected
+    assert parse_retry_after(value, now=datetime(2026, 1, 1, tzinfo=UTC)) == expected
 
 
 @pytest.mark.parametrize('status,allowed', [(429, True), (503, True), (500, True),

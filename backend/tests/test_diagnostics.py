@@ -8,7 +8,6 @@ import re
 from time import perf_counter
 
 import httpx
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -59,11 +58,10 @@ def sample_app() -> FastAPI:
 
 def test_request_logs_template_and_generated_id_not_client_values(caplog, monkeypatch):
     monkeypatch.setattr(diagnostics, "settings", diagnostics.TimingSettings(http_ms=1_000_000))
-    with caplog.at_level(logging.INFO, logger="ai_tracker.diagnostics"):
-        with TestClient(sample_app()) as client:
-            response = client.get("/items/private-path?token=private-query", headers={
-                "X-Request-ID": "private-client-id", "Authorization": "Bearer private-key",
-            })
+    with caplog.at_level(logging.INFO, logger="ai_tracker.diagnostics"), TestClient(sample_app()) as client:
+        response = client.get("/items/private-path?token=private-query", headers={
+            "X-Request-ID": "private-client-id", "Authorization": "Bearer private-key",
+        })
     assert response.status_code == 200
     request_id = response.headers["X-Request-ID"]
     assert re.fullmatch(r"[0-9a-f]{32}", request_id)
@@ -78,11 +76,12 @@ def test_request_logs_template_and_generated_id_not_client_values(caplog, monkey
 
 
 def test_request_errors_keep_response_contract_and_do_not_log_private_paths(caplog):
-    with caplog.at_level(logging.INFO, logger="ai_tracker"):
-        with TestClient(sample_app(), raise_server_exceptions=False) as client:
-            missing = client.get("/private-missing")
-            bad_host = client.get("/private-host", headers={"host": "private-host"})
-            broken = client.get("/broken")
+    with caplog.at_level(logging.INFO, logger="ai_tracker"), TestClient(
+        sample_app(), raise_server_exceptions=False
+    ) as client:
+        missing = client.get("/private-missing")
+        bad_host = client.get("/private-host", headers={"host": "private-host"})
+        broken = client.get("/broken")
     assert [r.status_code for r in (missing, bad_host, broken)] == [404, 400, 500]
     assert len({r.headers["X-Request-ID"] for r in (missing, bad_host, broken)}) == 3
     assert broken.json() == {"detail": "Внутренняя ошибка сервиса"}
