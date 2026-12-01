@@ -181,10 +181,7 @@
 </script>
 
 <main class="mx-auto max-w-[1920px] space-y-4 px-4 py-5 sm:px-6">
-  <nav
-    aria-label="Хлебные крошки"
-    class="mb-3 flex min-w-0 items-center gap-2 text-xs text-muted"
-  >
+  <nav aria-label="Хлебные крошки" class="mb-3 flex min-w-0 items-center gap-2 text-xs text-muted">
     <a href={`${base}/`} class="shrink-0 hover:text-accent">Трекер ИИ</a>
     <span aria-hidden="true">›</span>
     <a href={`${base}/projects/${project.id}`} class="truncate hover:text-accent">{project.name}</a>

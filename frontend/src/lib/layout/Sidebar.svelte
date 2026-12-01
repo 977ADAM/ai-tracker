@@ -38,7 +38,13 @@
       title={collapsed ? 'Развернуть меню' : 'Свернуть меню'}
       onclick={toggle}
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        aria-hidden="true"
+      >
         <rect x="3" y="4" width="18" height="16" rx="2" />
         <path d="M9 4v16" />
       </svg>
@@ -52,7 +58,13 @@
       title="Все проекты"
       aria-label="Все проекты"
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        aria-hidden="true"
+      >
         <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
       </svg>
       <span class="nav-label">Все проекты</span>
@@ -64,7 +76,13 @@
       title="Расходы"
       aria-label="Расходы"
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        aria-hidden="true"
+      >
         <rect x="3" y="5" width="18" height="14" rx="2" />
         <path d="M3 9h18M7 15h4" stroke-linecap="round" />
       </svg>

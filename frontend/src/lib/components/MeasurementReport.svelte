@@ -4,6 +4,7 @@
   import { plainText } from '$lib/markdown';
   import MeasurementOverview from './MeasurementOverview.svelte';
   import AnswerDialog from './AnswerDialog.svelte';
+  import Badge from '$lib/ui/Badge.svelte';
   let {
     snapshot,
     view = 'mentions',
@@ -220,9 +221,23 @@
                           : row.status)}</span
                   >{/if}</td
               ><td class={td}
-                >{row.brand_mentioned
-                  ? sentimentLabels[row.sentiment?.label ?? 'unknown']
-                  : 'Бренд не назван'}</td
+                >{#if row.status !== 'success'}
+                  <Badge>Нет оценки</Badge>
+                {:else if row.brand_mentioned}
+                  <Badge
+                    tone={row.sentiment?.label === 'positive'
+                      ? 'success'
+                      : row.sentiment?.label === 'negative'
+                        ? 'danger'
+                        : row.sentiment?.label === 'neutral'
+                          ? 'warning'
+                          : 'neutral'}
+                  >
+                    {sentimentLabels[row.sentiment?.label ?? 'unknown'] ?? sentimentLabels.unknown}
+                  </Badge>
+                {:else}
+                  <Badge>Бренд не назван</Badge>
+                {/if}</td
               ><td class={td}>{row.answer_mode === 'text' ? '—' : row.citations.length}</td></tr
             >{/each}</tbody
         >
@@ -267,4 +282,8 @@
       </div>
     </section>{/if}
 </div>
-{#if open}<AnswerDialog row={open} onClose={() => (open = null)} />{/if}
+{#if open}<AnswerDialog
+    row={open}
+    project={snapshot.snapshot.project}
+    onClose={() => (open = null)}
+  />{/if}

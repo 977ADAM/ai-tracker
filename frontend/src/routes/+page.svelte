@@ -177,7 +177,7 @@
 </script>
 
 <svelte:head><title>Проекты · ИИ-трекинг</title></svelte:head>
-<main class="mx-auto min-w-0 max-w-[1600px] px-4 py-6 sm:px-6">
+<main class="mx-auto max-w-[1600px] min-w-0 px-4 py-6 sm:px-6">
   <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
     <div>
       <h1 class="text-2xl font-semibold tracking-tight">Проекты</h1>
@@ -322,7 +322,8 @@
     </div>{/if}
   {#if cursor}
     <div class="mt-4 flex justify-center">
-      <Button loading={busy === 'more'} disabled={busy !== null} onclick={more}>Показать ещё</Button>
+      <Button loading={busy === 'more'} disabled={busy !== null} onclick={more}>Показать ещё</Button
+      >
     </div>
   {/if}
   {#if deleteId}<ConfirmDialog

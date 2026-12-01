@@ -48,10 +48,7 @@
   }
 </script>
 
-<nav
-  aria-label="Хлебные крошки"
-  class="mb-3 flex min-w-0 items-center gap-2 text-xs text-muted"
->
+<nav aria-label="Хлебные крошки" class="mb-3 flex min-w-0 items-center gap-2 text-xs text-muted">
   <a href={`${base}/`} aria-label="Главная" class="hover:text-accent">⌂</a><span aria-hidden="true"
     >›</span
   ><a href={`${base}/`} aria-label="Проекты" class="shrink-0 hover:text-accent">Трекер ИИ</a><span

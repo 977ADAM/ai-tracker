@@ -115,15 +115,15 @@
                 variant="secondary"
                 disabled={busy !== null || !!active}
                 onclick={() => onStart(project)}
-                aria-label={`Запустить замер ${project.name}`}
-              >Запустить</Button>
+                aria-label={`Запустить замер ${project.name}`}>Запустить</Button
+              >
               <Button
                 size="sm"
                 variant="ghost"
                 disabled={busy !== null || !!active}
                 onclick={() => onDelete(project)}
-                aria-label={`Удалить проект ${project.name}`}
-              >Удалить</Button>
+                aria-label={`Удалить проект ${project.name}`}>Удалить</Button
+              >
             </div>
           </td>
         </tr>
