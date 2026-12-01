@@ -26,6 +26,11 @@ const optionsResponse = (url: string) => {
   if (url.includes('/analytics/models')) return json({ ...overviewFixture(), models: [] });
   if (url.includes('/analytics/prompts'))
     return json({ ...overviewFixture(), prompts: [], groups: [] });
+  if (url.includes('/analytics/competitors')) {
+    const overview = overviewFixture();
+    overview.filters.complete_only = !url.includes('complete_only=false');
+    return json({ ...overview, competitors: [] });
+  }
   return null;
 };
 const isReport = (url: string) => url.includes('/analytics/overview') || isTimeline(url);

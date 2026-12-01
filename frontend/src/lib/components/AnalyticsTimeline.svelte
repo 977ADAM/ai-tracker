@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import AnalyticsCompetitors from './AnalyticsCompetitors.svelte';
   import { getAnalyticsTimeline } from '$lib/analytics-client';
   import { analyticsPercent } from '$lib/analytics-format';
   import {
@@ -20,7 +21,10 @@
   import type { AnalyticsOverview, AnalyticsTimeline } from '$lib/analytics-types';
   import { measurementLabels } from '$lib/project-client';
 
-  let { overview }: { overview: AnalyticsOverview } = $props();
+  let {
+    overview,
+    showCompetitors = false,
+  }: { overview: AnalyticsOverview; showCompetitors?: boolean } = $props();
   let report = $state<AnalyticsTimeline | null>(null);
   let loading = $state(true);
   let error = $state('');
@@ -279,3 +283,7 @@
     {/if}
   {/if}
 </section>
+
+{#if showCompetitors}
+  <AnalyticsCompetitors {overview} timeline={report} timelineLoading={loading} />
+{/if}

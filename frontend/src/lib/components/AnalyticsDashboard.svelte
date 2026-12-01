@@ -284,7 +284,7 @@
           провайдера. Доля присутствия относится только к отслеживаемым брендам.
         </p>
         {#key report}
-          <AnalyticsTimeline overview={report} />
+          <AnalyticsTimeline overview={report} showCompetitors />
         {/key}
       {/if}
     {/if}
