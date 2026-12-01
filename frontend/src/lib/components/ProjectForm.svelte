@@ -97,11 +97,11 @@
   }
 </script>
 
-<form onsubmit={save} class="space-y-8 rounded-2xl border border-line bg-panel p-5 sm:p-8">
+<form onsubmit={save} class="space-y-4">
   {#if error}<p role="alert" class="rounded-lg bg-danger-soft p-3 text-sm text-danger">
       {error}
     </p>{/if}
-  <section>
+  <section class="min-w-0 rounded-lg border border-line bg-panel p-4 sm:p-5">
     <h2 class="text-lg font-semibold">Основное</h2>
     <div class="mt-4 grid gap-5 sm:grid-cols-2">
       {#if initial}<label class="text-sm font-medium"
@@ -137,10 +137,10 @@
     </div>
   </section>
   {#if initial}
-    <label class="flex gap-3 text-sm"
+    <label class="flex gap-3 rounded-lg border border-line bg-panel p-4 text-sm"
       ><input type="checkbox" bind:checked={subdomains} />Учитывать поддомены сайта</label
     >
-    <section>
+    <section class="min-w-0 rounded-lg border border-line bg-panel p-4 sm:p-5">
       <h2 class="text-lg font-semibold">Описание и варианты названия</h2>
       <label class="mt-4 block text-sm"
         >Описание бренда<textarea
@@ -156,7 +156,7 @@
           placeholder="Каждый вариант с новой строки"></textarea></label
       >
     </section>
-    <section>
+    <section class="min-w-0 rounded-lg border border-line bg-panel p-4 sm:p-5">
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-semibold">
           Запросы <span class="text-sm font-normal text-muted">{queries.length} / 20</span>
@@ -180,13 +180,13 @@
             <input
               aria-label={`Запрос ${i + 1}`}
               bind:value={q.text}
-              class="min-w-48 flex-1 rounded-lg border border-line px-3 py-2.5 text-sm"
+              class="min-w-48 flex-1 rounded-md border border-line bg-panel px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-accent"
               maxlength="400"
               required
             /><select
               aria-label={`Категория запроса ${i + 1}`}
               bind:value={q.category}
-              class="rounded-lg border border-line px-2 py-2.5 text-xs"
+              class="rounded-md border border-line bg-panel px-2 py-2 text-xs focus-visible:outline-2 focus-visible:outline-accent"
               ><option value={null}>Без категории</option>{#each categories as c (c)}<option
                   value={c[0]}>{c[1]}</option
                 >{/each}</select
@@ -200,7 +200,7 @@
           </div>{/each}
       </div>
     </section>
-    <section>
+    <section class="min-w-0 rounded-lg border border-line bg-panel p-4 sm:p-5">
       <h2 class="text-lg font-semibold">
         Модели <span class="text-sm font-normal text-muted">{ids.length} / 5</span>
       </h2>
@@ -233,7 +233,7 @@
           Сначала добавьте модели в настройках API.
         </p>{/if}
     </section>
-    <section>
+    <section class="min-w-0 rounded-lg border border-line bg-panel p-4 sm:p-5">
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-semibold">
           Конкуренты <span class="text-sm font-normal text-muted">{competitors.length} / 10</span>
@@ -254,13 +254,13 @@
               placeholder="Бренд"
               maxlength="100"
               required
-              class="min-w-32 flex-1 rounded-lg border border-line px-3 py-2 text-sm"
+              class="min-w-32 flex-1 rounded-md border border-line bg-panel px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-accent"
             /><input
               aria-label={`Сайт конкурента ${i + 1}`}
               bind:value={c.site_url}
               type="url"
               placeholder="https://competitor.ru"
-              class="min-w-40 flex-1 rounded-lg border border-line px-3 py-2 text-sm"
+              class="min-w-40 flex-1 rounded-md border border-line bg-panel px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-accent"
             /><button
               type="button"
               aria-label={`Удалить конкурента ${i + 1}`}
@@ -270,7 +270,7 @@
           </div>{/each}
       </div>
     </section>
-    <section class="rounded-xl bg-canvas p-4">
+    <section class="rounded-lg border border-line bg-panel p-4 sm:p-5">
       <label class="flex items-center gap-3 text-sm font-medium"
         ><input type="checkbox" bind:checked={yandex} class="accent-accent" />Проверять выдачу
         Яндекса</label
@@ -287,15 +287,16 @@
       </p>
     </section>
   {/if}
-  <div class="flex gap-3 border-t border-line pt-5">
+  <div class="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel p-4">
     <button
       type="submit"
       disabled={saving}
-      class="rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-on-accent disabled:opacity-50"
+      class="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
       >{saving ? 'Сохраняем…' : initial ? 'Сохранить проект' : 'Создать проект'}</button
     ><a
       href={initial ? resolve('/projects/[id]', { id: initial.id }) : resolve('/')}
-      class="rounded-xl border border-line px-5 py-3 text-sm">Отмена</a
+      class="rounded-md border border-line px-4 py-2 text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent"
+      >Отмена</a
     >
   </div>
 </form>

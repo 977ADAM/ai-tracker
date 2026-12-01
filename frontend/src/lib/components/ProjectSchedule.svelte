@@ -41,8 +41,10 @@
     'Asia/Yekaterinburg',
     'Asia/Almaty',
   ];
-  const field = 'mt-1 block w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm';
-  const button = 'rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-40';
+  const field =
+    'mt-1 block w-full rounded-md border border-line bg-panel px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-accent';
+  const button =
+    'rounded-md border border-line bg-panel px-3 py-2 text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40';
   const path = () => `/api/projects/${encodeURIComponent(projectId)}/schedule`;
   let payload = $derived(schedulePayload(draft));
   let payloadKey = $derived(JSON.stringify(payload));
@@ -177,7 +179,7 @@
 </script>
 
 <section
-  class="mt-6 rounded-xl border border-line bg-panel p-4 sm:p-5"
+  class="mt-4 rounded-lg border border-line bg-panel p-4 sm:p-5"
   aria-label="Расписание замеров"
 >
   <div class="flex flex-wrap items-center justify-between gap-3">

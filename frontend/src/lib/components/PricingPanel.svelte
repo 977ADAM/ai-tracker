@@ -29,7 +29,7 @@
   let error = $state(false);
 
   const field =
-    'block min-h-8 w-full rounded-lg border border-shell-line bg-shell-inset px-3 py-1.5 text-xs text-shell-ink outline-none focus-visible:outline-2 focus-visible:outline-shell-accent disabled:opacity-60';
+    'block min-h-9 w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink outline-none focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60';
 
   async function load() {
     busy = true;
@@ -114,21 +114,21 @@
   }
 </script>
 
-<section class="space-y-3 text-xs">
-  <h3 class="font-semibold text-shell-ink">Тарифы API (USD)</h3>
-  <p class="text-shell-muted">
+<section class="space-y-4 text-sm">
+  <h3 class="text-base font-semibold text-ink">Тарифы API (USD)</h3>
+  <p class="text-muted">
     Цены задаются вручную. Укажите точный хост провайдера без URL и имя модели из подключения.
   </p>
   <div class="flex flex-wrap gap-2">
     <button
       type="button"
-      class="rounded-lg border border-shell-line px-3 py-1.5"
+      class="rounded-md border border-line px-3 py-2 hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
       disabled={busy}
       onclick={load}>Обновить список</button
     >
     <button
       type="button"
-      class="rounded-lg border border-shell-line px-3 py-1.5"
+      class="rounded-md border border-line px-3 py-2 hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
       disabled={busy}
       onclick={reset}>Новый тариф</button
     >
@@ -138,13 +138,16 @@
       type="button"
       disabled={busy}
       onclick={() => edit(item)}
-      class="block w-full rounded-lg border border-shell-line p-2 text-left break-all hover:bg-white/5"
+      class="block w-full rounded-lg border border-line p-2 text-left break-all hover:bg-hover"
     >
       {item.provider} · {item.model || 'Поиск'} · v{item.revision}
     </button>
   {/each}
-  {#if ready && items.length === 0}<p class="text-shell-muted">Тарифы пока не настроены.</p>{/if}
-  <form class="space-y-3" onsubmit={save}>
+  {#if ready && items.length === 0}<p class="text-muted">Тарифы пока не настроены.</p>{/if}
+  <form class="space-y-3 rounded-lg border border-line bg-canvas p-4" onsubmit={save}>
+    <h4 class="font-semibold">
+      {revision > 0 ? 'Редактирование тарифа' : 'Параметры нового тарифа'}
+    </h4>
     <label class="block"
       >Хост провайдера
       <input
@@ -190,20 +193,25 @@
         </label>
       {/if}
     {/each}
-    <p class="text-shell-muted">
+    <p class="text-muted">
       Пустая цена кеша означает обычную цену входных токенов. Пустая цена поиска означает
       неизвестный тариф; 0 — явно без дополнительной платы. Хост Яндекса:
       searchapi.api.cloud.yandex.net.
     </p>
-    <p class="text-shell-muted">
+    <p class="text-muted">
       Изменение применяется только к новым вызовам. Все цены — USD, без автоматической конвертации.
     </p>
     <button
       type="submit"
       disabled={busy || !ready}
-      class="rounded-lg bg-shell-accent px-3 py-2 font-semibold text-white disabled:opacity-50"
+      class="rounded-md bg-accent px-3 py-2 font-semibold text-on-accent hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
       >Сохранить тариф</button
     >
-    {#if feedback}<p role={error ? 'alert' : 'status'} class="break-words">{feedback}</p>{/if}
+    {#if feedback}<p
+        role={error ? 'alert' : 'status'}
+        class={`rounded-md p-3 break-words ${error ? 'bg-danger-soft text-danger' : 'bg-success-soft text-success'}`}
+      >
+        {feedback}
+      </p>{/if}
   </form>
 </section>

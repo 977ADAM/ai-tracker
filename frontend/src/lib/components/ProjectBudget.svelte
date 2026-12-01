@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Badge from '$lib/ui/Badge.svelte';
   import { projectRequest, ProjectRequestError } from '$lib/project-client';
   import type { BudgetResponse } from '$lib/project-types';
 
@@ -12,8 +13,10 @@
   let error = $state('');
   let conflict = $state(false);
   const path = () => `/api/projects/${encodeURIComponent(projectId)}/budget`;
-  const button = 'rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-40';
-  const field = 'mt-1 block w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm';
+  const button =
+    'rounded-md border border-line bg-panel px-3 py-2 text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40';
+  const field =
+    'mt-1 block w-full rounded-md border border-line bg-panel px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-accent';
   const labels = {
     disabled: 'Лимит отключён',
     available: 'Новый замер разрешён по бюджету',
@@ -70,7 +73,7 @@
     value === null ? '—' : '$' + value.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
 </script>
 
-<section class="mt-6 rounded-xl border border-line bg-panel p-4 sm:p-5" aria-label="Бюджет проекта">
+<section class="mt-4 rounded-lg border border-line bg-panel p-4 sm:p-5" aria-label="Бюджет проекта">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <h2 class="font-semibold">Бюджет проекта (USD)</h2>
     <button type="button" class={button} aria-expanded={expanded} onclick={toggle}>
@@ -80,14 +83,30 @@
   {#if expanded}
     {#if busy && !saved}<p role="status" class="mt-3 text-sm text-muted">Загрузка бюджета…</p>{/if}
     {#if saved}
-      <p class="mt-3 text-sm" role="status">{labels[saved.status]}</p>
+      <div class="mt-3" role="status">
+        <Badge
+          tone={saved.status === 'blocked' || saved.status === 'unknown'
+            ? 'danger'
+            : saved.status === 'warning'
+              ? 'warning'
+              : saved.status === 'available'
+                ? 'success'
+                : 'neutral'}>{labels[saved.status]}</Badge
+        >
+      </div>
       <p class="mt-1 text-xs text-muted">
         Период: {saved.period_start.slice(0, 10)} — до {saved.period_end.slice(0, 10)} (UTC)
       </p>
       <div class="mt-3 grid gap-2 text-sm sm:grid-cols-3">
-        <p>Известные расходы: <strong>{usd(saved.spent_usd)}</strong></p>
-        <p>Остаток по известным расходам: <strong>{usd(saved.remaining_usd)}</strong></p>
-        <p>Вызовы без стоимости: <strong>{saved.unknown_calls}</strong></p>
+        <p class="rounded-md bg-canvas p-3 tabular-nums">
+          Известные расходы: <strong>{usd(saved.spent_usd)}</strong>
+        </p>
+        <p class="rounded-md bg-canvas p-3 tabular-nums">
+          Остаток по известным расходам: <strong>{usd(saved.remaining_usd)}</strong>
+        </p>
+        <p class="rounded-md bg-canvas p-3 tabular-nums">
+          Вызовы без стоимости: <strong>{saved.unknown_calls}</strong>
+        </p>
       </div>
       <p class="mt-3 text-xs text-muted">
         Учтённая стоимость последнего завершённого замера: {usd(saved.last_measurement_cost_usd)}.

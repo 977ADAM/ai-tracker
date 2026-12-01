@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '$lib/ui/Button.svelte';
   import { onMount } from 'svelte';
   import { projectRequest } from '$lib/project-client';
   import { currentUtcMonth, usd } from '$lib/usage-types';
@@ -19,9 +20,8 @@
   let report = $state<UsageReport | null>(null);
   let busy = $state(false);
   let error = $state('');
-  const field = 'rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink';
-  const button =
-    'rounded-lg border border-line bg-panel px-3 py-2 text-sm font-medium hover:bg-canvas disabled:opacity-50';
+  const field =
+    'rounded-md border border-line bg-panel px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent';
 
   async function load() {
     if (busy) return;
@@ -76,8 +76,11 @@
 <svelte:head><title>Расходы — ИИ-трекинг</title></svelte:head>
 
 {#snippet breakdown(title: string, data: UsageBreakdown, kind: string)}
-  <section class="min-w-0 rounded-xl border border-line bg-panel p-4">
-    <h2 class="mb-2 text-sm font-semibold">{title}</h2>
+  <section
+    id={`usage-${kind}`}
+    class="min-w-0 scroll-mt-24 rounded-lg border border-line bg-panel p-4"
+  >
+    <h2 class="mb-3 text-base font-semibold">{title}</h2>
     {#if data.items.length < data.total_groups}
       <p class="mb-2 text-xs text-muted">
         Показано {data.items.length} из {data.total_groups} групп по известной стоимости. Сузьте период
@@ -88,8 +91,8 @@
       <p class="text-sm text-muted">Нет зарегистрированных операций.</p>
     {:else}
       <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs">
-          <thead class="border-b border-line text-muted">
+        <table class="w-full min-w-[640px] text-left text-xs">
+          <thead class="border-b border-line bg-canvas text-muted">
             <tr>
               <th scope="col" class="p-2">{title}</th>
               <th scope="col" class="p-2 text-right">Известная стоимость</th>
@@ -101,19 +104,19 @@
           </thead>
           <tbody>
             {#each data.items as row (JSON.stringify( [row.period, row.project_id, row.provider, row.model, row.operation, row.measurement_id] ))}
-              <tr class="border-b border-line last:border-0">
+              <tr class="border-b border-line last:border-0 hover:bg-hover">
                 <td class="max-w-xs p-2 break-words">
                   {#if kind === 'projects'}
                     <button
                       type="button"
-                      class="text-left underline"
+                      class="text-left font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
                       disabled={busy}
                       onclick={() => drillProject(row)}>{projectLabel(row)}</button
                     >
                   {:else if kind === 'measurements'}
                     <button
                       type="button"
-                      class="text-left underline"
+                      class="text-left font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
                       disabled={busy}
                       onclick={() => drillMeasurement(row)}>{row.measurement_id}</button
                     >
@@ -143,13 +146,13 @@
 {/snippet}
 
 <main class="mx-auto max-w-[1920px] space-y-4 px-4 py-5 sm:px-6 lg:px-8">
-  <h1 class="text-xl font-bold">Расходы API</h1>
+  <h1 class="text-2xl font-semibold tracking-tight">Расходы API</h1>
   <p class="text-sm text-muted">
     Расчётная стоимость в USD по зарегистрированным вызовам, не счёт провайдера. Даты относятся к
     началу вызова (UTC).
   </p>
   <form
-    class="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-panel p-4"
+    class="flex flex-wrap items-end gap-3 rounded-lg border border-line bg-panel p-4"
     onsubmit={(e) => {
       e.preventDefault();
       void load();
@@ -195,11 +198,19 @@
         /></label
       >
     {/if}
-    <button type="submit" class={button} disabled={busy}
-      >{busy ? 'Загрузка…' : 'Обновить отчёт'}</button
+    <Button type="submit" variant="primary" loading={busy}
+      >{busy ? 'Загрузка…' : 'Обновить отчёт'}</Button
     >
   </form>
-  {#if error}<p role="alert" class="text-sm text-danger">{error}</p>{/if}
+  {#if busy}<p role="status" class="rounded-lg border border-line bg-panel p-4 text-sm text-muted">
+      Загрузка отчёта…
+    </p>{/if}
+  {#if error}<p
+      role="alert"
+      class="rounded-lg border border-danger/30 bg-danger-soft p-4 text-sm text-danger"
+    >
+      {error}
+    </p>{/if}
   {#if report}
     <p class="text-xs text-muted">
       Отчёт за {report.query.start_date} — {report.query.end_date}, UTC. {report.query.scope ===
@@ -211,16 +222,16 @@
       {report.query.measurement_id ? `· Замер: ${report.query.measurement_id}` : ''}
     </p>
     <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Итоги отчёта">
-      <div class="rounded-xl border border-line bg-panel p-4">
+      <div class="rounded-lg border border-line bg-panel p-4">
         <p class="text-xs text-muted">Известная стоимость</p>
-        <p class="text-xl font-bold break-all tabular-nums">{usd(report.totals.cost_usd)}</p>
+        <p class="text-2xl font-semibold break-all tabular-nums">{usd(report.totals.cost_usd)}</p>
         <p class="text-xs text-muted">
           Рассчитано {report.totals.priced_attempts} из {report.totals.attempts} вызовов
         </p>
       </div>
-      <div class="rounded-xl border border-line bg-panel p-4">
+      <div class="rounded-lg border border-line bg-panel p-4">
         <p class="text-xs text-muted">Вызовы без стоимости</p>
-        <p class="text-xl font-bold">
+        <p class="text-2xl font-semibold tabular-nums">
           {report.totals.unknown_cost_attempts + report.totals.unpriced_attempts}
         </p>
         <p class="text-xs text-muted">
@@ -228,16 +239,18 @@
             .unknown_cost_attempts}
         </p>
       </div>
-      <div class="rounded-xl border border-line bg-panel p-4">
+      <div class="rounded-lg border border-line bg-panel p-4">
         <p class="text-xs text-muted">Известные токены</p>
-        <p class="text-xl font-bold break-all">{report.totals.total_tokens ?? '—'}</p>
+        <p class="text-2xl font-semibold break-all tabular-nums">
+          {report.totals.total_tokens ?? '—'}
+        </p>
         <p class="text-xs text-muted">
           Вход: {report.totals.input_tokens ?? '—'} · Выход: {report.totals.output_tokens ?? '—'}
         </p>
       </div>
-      <div class="rounded-xl border border-line bg-panel p-4">
+      <div class="rounded-lg border border-line bg-panel p-4">
         <p class="text-xs text-muted">Поисковые вызовы</p>
-        <p class="text-xl font-bold">{report.totals.search_calls ?? '—'}</p>
+        <p class="text-2xl font-semibold tabular-nums">{report.totals.search_calls ?? '—'}</p>
         <p class="text-xs text-muted">Незавершённые попытки: {report.totals.started_attempts}</p>
       </div>
     </section>
@@ -248,6 +261,18 @@
       Рассуждения: {report.totals.reasoning_tokens ?? '—'}. Суммы учитывают только известные
       значения. «—» означает отсутствие данных, не ноль.
     </p>
+    <nav
+      aria-label="Разделы расходов"
+      class="flex flex-wrap gap-2 rounded-lg border border-line bg-panel p-3 text-xs"
+    >
+      {#each [['daily', 'По дням'], ['monthly', 'По месяцам'], ['projects', 'Проекты'], ['models', 'Модели'], ['operations', 'Операции'], ['measurements', 'Замеры']] as [kind, label] (kind)}
+        <a
+          href={`#usage-${kind}`}
+          class="rounded-md px-2 py-1 font-medium text-accent hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent"
+          >{label}</a
+        >
+      {/each}
+    </nav>
     {@render breakdown('По дням', report.daily, 'daily')}
     {@render breakdown('По месяцам', report.monthly, 'monthly')}
     {@render breakdown('По проектам', report.projects, 'projects')}

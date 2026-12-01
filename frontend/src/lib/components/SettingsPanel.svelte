@@ -22,13 +22,13 @@
   const SETTINGS_PATH = `${base}/api/providers/settings`;
 
   const field =
-    'block w-full min-h-8 rounded-lg border border-shell-line bg-shell-inset px-3 py-1.5 text-xs text-shell-ink outline-none transition placeholder:text-shell-muted/80 focus:border-shell-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shell-accent disabled:opacity-60';
-  const label = 'mb-1.5 block text-xs font-semibold text-shell-ink';
-  const hint = 'mt-1.5 text-xs leading-5 text-shell-muted';
+    'block w-full min-h-9 rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink outline-none transition placeholder:text-muted/80 focus:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60';
+  const label = 'mb-1.5 block text-xs font-semibold text-ink';
+  const hint = 'mt-1.5 text-xs leading-5 text-muted';
   const quiet =
-    'min-h-8 rounded-lg px-4 py-1.5 text-xs font-semibold text-shell-muted transition hover:bg-white/5 hover:text-shell-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shell-accent disabled:opacity-50';
+    'min-h-9 rounded-lg px-4 py-1.5 text-xs font-semibold text-muted transition hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50';
   const primary =
-    'min-h-8 rounded-lg bg-shell-ink px-3 py-1.5 text-xs font-bold text-shell-card transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shell-accent disabled:opacity-60';
+    'min-h-9 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-on-accent transition hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60';
 
   function emptyModel(): DraftModel {
     return { id: null, model: '', name: '' };
@@ -206,14 +206,14 @@
     {#if shown.kind === 'error'}
       <p
         role="alert"
-        class="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs leading-5 text-rose-100"
+        class="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-xs leading-5 text-danger"
       >
         {shown.text}
       </p>
     {:else}
       <p
         role="status"
-        class="rounded-lg border border-shell-accent/40 bg-shell-accent/10 px-4 py-3 text-xs leading-5 text-emerald-100"
+        class="rounded-lg border border-success/30 bg-success-soft px-4 py-3 text-xs leading-5 text-success"
       >
         {shown.text}
       </p>
@@ -234,7 +234,7 @@
         >
           <input
             aria-label="ID модели"
-            class={`${field} col-span-2 min-w-0 bg-shell-field sm:col-span-1`}
+            class={`${field} col-span-2 min-w-0 sm:col-span-1`}
             bind:value={row.model}
             placeholder="ID модели в API"
           />
@@ -246,7 +246,7 @@
           />
           <button
             type="button"
-            class="grid size-8 shrink-0 place-items-center rounded-lg text-shell-muted transition hover:bg-white/5 hover:text-rose-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shell-accent disabled:opacity-40"
+            class="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-hover hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
             aria-label="Удалить модель"
             disabled={busy || draft.models.length < 2}
             onclick={() => removeModel(index)}
@@ -271,7 +271,7 @@
     </div>
     <button
       type="button"
-      class={`${quiet} mt-1.5 border border-shell-line`}
+      class={`${quiet} mt-1.5 border border-line`}
       disabled={busy}
       onclick={addModel}
     >
@@ -280,15 +280,15 @@
   </div>
 {/snippet}
 
-<h3 class="text-xs font-bold tracking-tight text-shell-ink">Модели</h3>
-<p class="mt-1.5 text-xs leading-5 text-shell-muted">
+<h3 class="text-base font-semibold tracking-tight text-ink">Модели</h3>
+<p class="mt-1.5 text-xs leading-5 text-muted">
   Введите ключи API, чтобы использовать модели этих провайдеров.
 </p>
 
 {#if data.loadError && providers.length === 0}
   <p
     role="alert"
-    class="mt-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs leading-5 text-rose-100"
+    class="mt-1.5 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-xs leading-5 text-danger"
   >
     {data.loadError}
   </p>
@@ -300,26 +300,26 @@
 
     {#each providers as provider (provider.id)}
       <article
-        class="rounded-xl border border-shell-line bg-shell-card"
+        class="rounded-lg border border-line bg-panel"
         data-provider={provider.id}
         aria-labelledby={`provider-name-${provider.id}`}
       >
-        <div class="flex items-center gap-2 px-3 py-1.5">
+        <div class="flex flex-wrap items-center gap-2 px-3 py-3">
           <h4
             id={`provider-name-${provider.id}`}
-            class="min-w-0 truncate text-xs font-semibold text-shell-ink"
+            class="min-w-0 truncate text-sm font-semibold text-ink"
           >
             {provider.name}
           </h4>
           <span
             role="img"
-            class={`size-2 shrink-0 rounded-full ${provider.configured ? 'bg-shell-accent' : 'bg-amber-400'}`}
+            class={`size-2 shrink-0 rounded-full ${provider.configured ? 'bg-success' : 'bg-warning'}`}
             aria-label={provider.configured ? 'Настроен' : 'Ключ не задан'}
           ></span>
           {#if editing !== provider.id}
             <button
               type="button"
-              class={`${quiet} ml-auto border border-shell-line`}
+              class={`${quiet} ml-auto border border-line`}
               disabled={busy}
               onclick={() => startEdit(provider)}>Настроить</button
             >
@@ -332,14 +332,14 @@
 
         {#if editing === provider.id}
           <form
-            class="mx-3 mb-1.5 rounded-xl bg-shell px-3 py-3"
+            class="mx-3 mb-1.5 rounded-xl bg-canvas px-3 py-3"
             data-editor
             novalidate
             onsubmit={save}
           >
             <p class="flex flex-wrap items-baseline gap-x-2 text-xs">
-              <span class="font-semibold text-shell-ink">{provider.name}</span>
-              <span class="text-shell-muted">{modelCountLabel(draft.models.length)}</span>
+              <span class="font-semibold text-ink">{provider.name}</span>
+              <span class="text-muted">{modelCountLabel(draft.models.length)}</span>
             </p>
 
             <div class="mt-2">
@@ -362,7 +362,7 @@
             <div class="mt-2 flex justify-start">
               <button
                 type="button"
-                class="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-shell-muted transition hover:text-shell-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shell-accent"
+                class="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-muted transition hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 aria-expanded={draft.advanced}
                 onclick={() => (draft.advanced = !draft.advanced)}
               >
@@ -381,7 +381,7 @@
             </div>
 
             {#if draft.advanced}
-              <div class="mt-1.5 space-y-3 border-t border-shell-line pt-3">
+              <div class="mt-1.5 space-y-3 border-t border-line pt-3">
                 <div>
                   <label class={label} for={`name-${provider.id}`}>Название провайдера</label>
                   <input
@@ -405,8 +405,8 @@
                     этому API.
                   </p>
                 </div>
-                <div class="border-t border-shell-line pt-3">
-                  <p class="text-xs font-semibold text-shell-ink">Модели</p>
+                <div class="border-t border-line pt-3">
+                  <p class="text-xs font-semibold text-ink">Модели</p>
                   <p class={hint}>ID модели из API и её название в интерфейсе.</p>
                   {@render modelRows()}
                 </div>
@@ -414,18 +414,18 @@
             {/if}
 
             <div
-              class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-shell-line pt-3"
+              class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3"
             >
               <button
                 type="button"
-                class="min-h-8 rounded-lg px-3 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-400 disabled:opacity-50"
+                class="min-h-9 rounded-lg px-3 text-xs font-semibold text-danger transition hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:opacity-50"
                 disabled={busy}
                 onclick={() => removeProvider(provider)}>Удалить провайдера</button
               >
               <div class="flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
-                  class={`${quiet} border border-shell-line`}
+                  class={`${quiet} border border-line`}
                   disabled={busy}
                   onclick={closeDraft}>Отмена</button
                 >
@@ -441,17 +441,14 @@
 
     {#if creating}
       <article
-        class="rounded-xl border border-shell-line bg-shell-card"
+        class="rounded-lg border border-line bg-panel"
         aria-labelledby="settings-create-title"
       >
-        <h4
-          id="settings-create-title"
-          class="px-3 pt-2.5 pb-1 text-xs font-semibold text-shell-ink"
-        >
+        <h4 id="settings-create-title" class="px-3 pt-2.5 pb-1 text-xs font-semibold text-ink">
           Новый провайдер
         </h4>
         <form class="px-3 pb-3" novalidate onsubmit={save}>
-          <div class="rounded-xl bg-shell px-3 py-3">
+          <div class="rounded-xl bg-canvas px-3 py-3">
             {#if feedback?.form}
               <div class="mb-1.5">{@render feedbackBox('form', null)}</div>
             {/if}
@@ -494,17 +491,17 @@
                   Ключ хранится в системном хранилище и не показывается после сохранения.
                 </p>
               </div>
-              <div class="border-t border-shell-line pt-3">
-                <p class="text-xs font-semibold text-shell-ink">Модели</p>
+              <div class="border-t border-line pt-3">
+                <p class="text-xs font-semibold text-ink">Модели</p>
                 <p class={hint}>ID модели из API и её название в интерфейсе.</p>
                 {@render modelRows()}
               </div>
             </div>
 
-            <div class="mt-3 flex flex-wrap justify-end gap-2 border-t border-shell-line pt-3">
+            <div class="mt-3 flex flex-wrap justify-end gap-2 border-t border-line pt-3">
               <button
                 type="button"
-                class={`${quiet} border border-shell-line`}
+                class={`${quiet} border border-line`}
                 disabled={busy}
                 onclick={closeDraft}>Отмена</button
               >
@@ -519,7 +516,7 @@
 
     {#if providers.length === 0 && !creating}
       <p
-        class="rounded-xl border border-dashed border-shell-line px-3 py-5 text-center text-xs text-shell-muted"
+        class="rounded-xl border border-dashed border-line px-3 py-5 text-center text-xs text-muted"
       >
         Провайдеры пока не добавлены. Добавьте первый, чтобы выбрать его модели при проверке.
       </p>
@@ -528,7 +525,7 @@
     {#if !creating}
       <button
         type="button"
-        class="flex min-h-8 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-shell-line px-3 py-2 text-xs font-semibold text-shell-muted transition hover:border-shell-muted hover:text-shell-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shell-accent disabled:opacity-50"
+        class="flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-xs font-semibold text-muted transition hover:border-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
         disabled={busy}
         onclick={startCreate}
       >

@@ -196,19 +196,24 @@
     <div class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
       <div
         id="settings-panel"
-        class="pointer-events-auto flex h-full max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-shell text-shell-ink shadow-2xl"
+        class="pointer-events-auto flex h-full max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-line bg-panel text-ink shadow-xl"
         role="dialog"
         aria-modal={!configWindow}
         aria-labelledby="settings-title"
         inert={configWindow}
         bind:this={panel}
       >
-        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-6">
-          <h2 id="settings-title" class="text-xs font-bold tracking-tight">Настройки API</h2>
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-6"
+        >
+          <div>
+            <h2 id="settings-title" class="text-lg font-semibold tracking-tight">Настройки API</h2>
+            <p class="text-xs text-muted">Подключения, поиск, служебная модель и тарифы</p>
+          </div>
           <div class="ml-auto flex items-center gap-2">
             <button
               type="button"
-              class="inline-flex min-h-8 items-center rounded-full border border-shell-line px-3 text-xs font-medium text-shell-ink transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shell-accent disabled:opacity-60"
+              class="inline-flex min-h-8 items-center rounded-md border border-line px-3 text-xs font-medium text-ink transition hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
               aria-expanded={configWindow}
               aria-controls="config"
               aria-haspopup="dialog"
@@ -217,7 +222,7 @@
             >
             <button
               type="button"
-              class="grid size-8 shrink-0 place-items-center rounded-lg text-shell-muted transition hover:bg-white/5 hover:text-shell-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shell-accent"
+              class="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               onclick={close}
               aria-label="Закрыть панель"
             >
@@ -240,7 +245,7 @@
             role="tablist"
             aria-label="Разделы настроек"
             tabindex="-1"
-            class="flex shrink-0 flex-wrap gap-1 px-4 pb-1.5 sm:w-44 sm:flex-col sm:flex-nowrap sm:pb-3 lg:w-48"
+            class="flex shrink-0 flex-wrap gap-1 border-b border-line bg-canvas p-3 sm:w-52 sm:flex-col sm:flex-nowrap sm:border-r sm:border-b-0"
             onkeydown={onTabKeydown}
           >
             <button
@@ -252,7 +257,7 @@
               tabindex={activeTab === 'models' ? 0 : -1}
               bind:this={modelTab}
               onclick={() => (activeTab = 'models')}
-              class={`inline-flex min-h-8 items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-shell-ink transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shell-accent sm:w-full ${activeTab === 'models' ? 'bg-shell-active' : ''}`}
+              class={`inline-flex min-h-9 items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium transition hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-full ${activeTab === 'models' ? 'bg-accent-soft text-accent' : 'text-ink'}`}
             >
               <svg
                 viewBox="0 0 20 20"
@@ -275,7 +280,7 @@
               tabindex={activeTab === 'search' ? 0 : -1}
               bind:this={searchTab}
               onclick={() => (activeTab = 'search')}
-              class={`inline-flex min-h-8 items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-shell-ink transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shell-accent sm:w-full ${activeTab === 'search' ? 'bg-shell-active' : ''}`}
+              class={`inline-flex min-h-9 items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium transition hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-full ${activeTab === 'search' ? 'bg-accent-soft text-accent' : 'text-ink'}`}
             >
               <svg
                 viewBox="0 0 20 20"
@@ -301,7 +306,7 @@
               tabindex={activeTab === 'seo' ? 0 : -1}
               bind:this={seoTab}
               onclick={() => (activeTab = 'seo')}
-              class={`inline-flex min-h-8 items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-shell-ink transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shell-accent sm:w-full ${activeTab === 'seo' ? 'bg-shell-active' : ''}`}
+              class={`inline-flex min-h-9 items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium transition hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-full ${activeTab === 'seo' ? 'bg-accent-soft text-accent' : 'text-ink'}`}
             >
               <svg
                 viewBox="0 0 20 20"
@@ -324,7 +329,7 @@
               tabindex={activeTab === 'pricing' ? 0 : -1}
               bind:this={pricingTab}
               onclick={() => (activeTab = 'pricing')}
-              class={`inline-flex min-h-8 items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-shell-ink transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shell-accent sm:w-full ${activeTab === 'pricing' ? 'bg-shell-active' : ''}`}
+              class={`inline-flex min-h-9 items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium transition hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-full ${activeTab === 'pricing' ? 'bg-accent-soft text-accent' : 'text-ink'}`}
               >Тарифы</button
             >
           </div>
@@ -335,7 +340,7 @@
             aria-labelledby="settings-models-tab"
             tabindex="0"
             hidden={activeTab !== 'models'}
-            class="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pt-0.5 pb-4 sm:px-4"
+            class="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6"
           >
             <SettingsPanel {data} />
           </div>
@@ -345,7 +350,7 @@
             aria-labelledby="settings-search-tab"
             tabindex="0"
             hidden={activeTab !== 'search'}
-            class="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pt-0.5 pb-4 sm:px-4"
+            class="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6"
           >
             <SearchSettingsPanel
               settings={data.searchSettings}
@@ -358,7 +363,7 @@
             aria-labelledby="settings-seo-tab"
             tabindex="0"
             hidden={activeTab !== 'seo'}
-            class="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pt-0.5 pb-4 sm:px-4"
+            class="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6"
           >
             <SeoSettingsPanel settings={data.seoSettings} loadError={data.seoSettingsError} />
           </div>
@@ -368,7 +373,7 @@
             aria-labelledby="settings-pricing-tab"
             tabindex="0"
             hidden={activeTab !== 'pricing'}
-            class="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pt-0.5 pb-4 sm:px-4"
+            class="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6"
           >
             {#if pricingVisited}
               <PricingPanel />
