@@ -1,5 +1,6 @@
 <script lang="ts">
   import { base } from '$app/paths';
+  import ProjectNavigation from '$lib/layout/ProjectNavigation.svelte';
   import { untrack } from 'svelte';
   import {
     getAnalyticsDashboard,
@@ -182,7 +183,7 @@
 <main class="mx-auto max-w-[1920px] space-y-4 px-4 py-5 sm:px-6">
   <nav
     aria-label="Хлебные крошки"
-    class="mb-6 flex min-w-0 items-center gap-3 rounded-lg bg-subtle px-3 py-3 text-xs text-muted"
+    class="mb-3 flex min-w-0 items-center gap-2 text-xs text-muted"
   >
     <a href={`${base}/`} class="shrink-0 hover:text-accent">Трекер ИИ</a>
     <span aria-hidden="true">›</span>
@@ -206,24 +207,7 @@
         Обновить отчёт
       </button>
     </div>
-    <nav aria-label="Разделы проекта" class="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
-      <a
-        href={`${base}/projects/${project.id}`}
-        class="rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent"
-        >Замеры</a
-      >
-      <span
-        aria-current="page"
-        class="rounded-lg bg-accent-soft px-3 py-2 text-sm font-medium text-accent"
-      >
-        Аналитика
-      </span>
-      <a
-        href={`${base}/projects/${project.id}/settings`}
-        class="rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent"
-        >Настройки</a
-      >
-    </nav>
+    <ProjectNavigation projectId={project.id} current="analytics" />
   </header>
 
   {#key `${currentSearch}:${formRevision}`}

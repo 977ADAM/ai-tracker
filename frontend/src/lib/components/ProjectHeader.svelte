@@ -1,5 +1,6 @@
 <script lang="ts">
   import { base } from '$app/paths';
+  import ProjectNavigation from '$lib/layout/ProjectNavigation.svelte';
   import type { Project } from '$lib/project-types';
   let {
     project,
@@ -49,7 +50,7 @@
 
 <nav
   aria-label="Хлебные крошки"
-  class="mb-6 flex min-w-0 items-center gap-3 rounded-lg bg-subtle px-3 py-3 text-xs text-muted"
+  class="mb-3 flex min-w-0 items-center gap-2 text-xs text-muted"
 >
   <a href={`${base}/`} aria-label="Главная" class="hover:text-accent">⌂</a><span aria-hidden="true"
     >›</span
@@ -102,18 +103,11 @@
         onclick={onStart}
         class="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
         ><span aria-hidden="true">↻</span>Запустить замер</button
-      ><a
-        href={`${base}/projects/${project.id}/settings`}
-        class="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm text-muted hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent"
-        ><span aria-hidden="true">☷</span>Настройки</a
       >
     </div>
   </div>
-  <div
-    role="group"
-    aria-label="Разделы отчёта"
-    class="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4"
-  >
+  <ProjectNavigation projectId={project.id} current="measurements" />
+  <div role="group" aria-label="Разделы отчёта" class="mt-3 flex flex-wrap items-center gap-2">
     <button
       aria-pressed={view === 'mentions'}
       onclick={() => (view = 'mentions')}
@@ -124,11 +118,6 @@
       onclick={() => (view = 'sources')}
       class={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-accent ${view === 'sources' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-canvas'}`}
       ><span aria-hidden="true">↗</span>Источники упоминаний</button
-    >
-    <a
-      href={`${base}/projects/${project.id}/analytics`}
-      class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted transition hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent"
-      ><span aria-hidden="true">▥</span>Аналитика</a
     >
   </div>
 </header>

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { base, resolve } from '$app/paths';
   import { tick } from 'svelte';
+  import { page } from '$app/state';
+  import Sidebar from '$lib/layout/Sidebar.svelte';
   import '../app.css';
   import ThemeSwitcher from '$lib/theme/ThemeSwitcher.svelte';
   import NotificationToast from '$lib/components/NotificationToast.svelte';
@@ -138,16 +140,16 @@
 <svelte:window onkeydown={onKeydown} />
 
 <div class="min-h-screen bg-canvas font-sans text-ink antialiased">
-  <header class="border-b border-line bg-panel/90">
+  <header class="sticky top-0 z-30 border-b border-line bg-panel lg:h-14">
     <div
-      class="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-8"
+      class="flex min-h-[55px] flex-wrap items-center justify-between gap-2 px-4 py-2 lg:flex-nowrap"
     >
       <div class="inline-flex items-baseline gap-2">
         <a
           href={resolve('/')}
           class="inline-flex items-center gap-2 rounded-lg font-bold tracking-tight text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
         >
-          <img src={`${base}/logo.svg`} width="36" height="36" class="size-9" alt="" />
+          <img src={`${base}/logo.svg`} width="30" height="30" class="size-[30px]" alt="" />
           <span class="text-base">ИИ-трекинг</span>
         </a>
         {#if data.version}
@@ -155,18 +157,13 @@
         {/if}
       </div>
       <nav
-        aria-label="Основная навигация"
-        class="flex flex-wrap items-center gap-1 rounded-full border border-line bg-canvas p-1 text-xs font-semibold"
+        aria-label="Действия приложения"
+        class="flex flex-wrap items-center gap-2 text-xs font-medium"
       >
         <ThemeSwitcher />
-        <a
-          href={resolve('/usage')}
-          class="rounded-full px-4 py-2 text-ink transition hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >Расходы</a
-        >
         <button
           type="button"
-          class="rounded-full px-4 py-2 text-ink transition hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          class="rounded-md border border-line px-3 py-2 text-ink transition hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           bind:this={opener}
           onclick={open}
           aria-expanded={settingsOpen}
@@ -178,7 +175,12 @@
     </div>
   </header>
 
-  {@render children()}
+  <div class="flex min-w-0 flex-col lg:flex-row">
+    <Sidebar routeId={page.route?.id ?? null} />
+    <div class="min-w-0 flex-1">
+      {@render children()}
+    </div>
+  </div>
   <NotificationToast />
 
   {#if settingsOpen}

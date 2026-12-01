@@ -14,7 +14,7 @@
 
 <select
   aria-label="Тема оформления"
-  class="rounded-full border border-line bg-panel px-3 py-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-accent"
+  class="rounded-md border border-line bg-panel px-3 py-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-accent"
   value={preference}
   onchange={(event) => controller?.setPreference(parseThemePreference(event.currentTarget.value))}
 >
