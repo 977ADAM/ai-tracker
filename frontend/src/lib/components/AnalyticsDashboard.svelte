@@ -196,7 +196,7 @@
         <h1 class="text-2xl font-semibold tracking-tight text-ink">Аналитика проекта</h1>
         <p class="mt-2 text-sm break-words text-muted">{project.name} · Бренд: «{project.brand}»</p>
       </div>
-      <Button variant="primary" loading={loading} onclick={load}>Обновить отчёт</Button>
+      <Button variant="primary" {loading} onclick={load}>Обновить отчёт</Button>
     </div>
     <ProjectNavigation projectId={project.id} current="analytics" />
   </header>
@@ -244,17 +244,16 @@
         </p>
       </section>
       {#if report.measurements.included > 0}
-        <nav aria-label="Разделы отчёта" class="flex flex-wrap gap-1 rounded-lg border border-line bg-panel p-2">
-          {#each [
-            ['analytics-kpis', 'Показатели'],
-            ['analytics-timeline', 'Динамика'],
-            ['analytics-competitors', 'Конкуренты'],
-            ['analytics-prompts', 'Промпты'],
-            ['analytics-sources', 'Источники'],
-            ['analytics-search', 'Яндекс'],
-            ['analytics-export', 'Экспорт'],
-          ] as [id, label] (id)}
-            <a href={`#${id}`} class="rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">{label}</a>
+        <nav
+          aria-label="Разделы отчёта"
+          class="flex flex-wrap gap-1 rounded-lg border border-line bg-panel p-2"
+        >
+          {#each [['analytics-kpis', 'Показатели'], ['analytics-timeline', 'Динамика'], ['analytics-competitors', 'Конкуренты'], ['analytics-prompts', 'Промпты'], ['analytics-sources', 'Источники'], ['analytics-search', 'Яндекс'], ['analytics-export', 'Экспорт']] as [id, label] (id)}
+            <a
+              href={`#${id}`}
+              class="rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+              >{label}</a
+            >
           {/each}
         </nav>
       {/if}
@@ -289,11 +288,21 @@
             В выбранных замерах нет успешных ответов моделей.
           </p>
         {/if}
-        <section id="analytics-kpis" aria-label="Ключевые показатели" class="grid scroll-mt-24 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <section
+          id="analytics-kpis"
+          aria-label="Ключевые показатели"
+          class="grid scroll-mt-24 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        >
           {#each cards as card, index (card.label)}
-            <article class="min-w-0 rounded-lg border border-line bg-panel p-4" class:border-t-2={index === 0} class:border-t-accent={index === 0}>
+            <article
+              class="min-w-0 rounded-lg border border-line bg-panel p-4"
+              class:border-t-2={index === 0}
+              class:border-t-accent={index === 0}
+            >
               <h2 class="text-xs font-medium text-muted">{card.label}</h2>
-              <p class={`mt-2 text-2xl font-semibold break-words tabular-nums ${index === 0 ? 'text-accent' : 'text-ink'}`}>
+              <p
+                class={`mt-2 text-2xl font-semibold break-words tabular-nums ${index === 0 ? 'text-accent' : 'text-ink'}`}
+              >
                 {card.value}
               </p>
               <p class="mt-2 text-xs break-words text-muted">{card.detail}</p>

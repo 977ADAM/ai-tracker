@@ -12,3 +12,13 @@ it('offers import templates beneath the deployed base path', async () => {
     '/clustering/tracker/templates/prompts.xlsx',
   );
 });
+
+it('shows prompt capacity and updates it when adding a prompt', async () => {
+  render(PromptSetup, { queries: [], onGenerate: () => {} });
+  expect(screen.getByText('0 / 20 промптов')).toBeTruthy();
+  expect(screen.getByText(/Пока нет промптов/)).toBeTruthy();
+  await fireEvent.click(screen.getByRole('button', { name: 'Добавить ещё' }));
+  expect(screen.getByText('1 / 20 промптов')).toBeTruthy();
+  expect(screen.getByLabelText('Промпт 1')).toBeTruthy();
+  expect(screen.queryByText(/Пока нет промптов/)).toBeNull();
+});

@@ -354,24 +354,27 @@
     <section class="mt-4 rounded-lg border border-line bg-panel p-4" aria-label="Активный замер">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div role="status" class="flex flex-wrap items-center gap-2">
-          <strong class="text-sm">{active.status === 'queued' ? 'Замер в очереди' : 'Замер выполняется'}</strong>
+          <strong class="text-sm"
+            >{active.status === 'queued' ? 'Замер в очереди' : 'Замер выполняется'}</strong
+          >
           <Badge tone="info">{measurementLabels[active.status] ?? active.status}</Badge>
         </div>
         <Button size="sm" disabled={busy} onclick={cancel}>Отменить замер</Button>
       </div>
       <div class="mt-3 grid gap-3 sm:grid-cols-3">
-        {#each [
-          { label: 'Ответы', done: active.progress.model_done, total: active.progress.model_total },
-          { label: 'Тональность', done: active.progress.sentiment_done, total: active.progress.sentiment_total },
-          { label: 'Яндекс', done: active.progress.search_done, total: active.progress.search_total },
-        ] as stage (stage.label)}
+        {#each [{ label: 'Ответы', done: active.progress.model_done, total: active.progress.model_total }, { label: 'Тональность', done: active.progress.sentiment_done, total: active.progress.sentiment_total }, { label: 'Яндекс', done: active.progress.search_done, total: active.progress.search_total }] as stage (stage.label)}
           <div>
             <div class="mb-1.5 flex justify-between gap-2 text-xs text-muted">
               <span>{stage.label}</span>
               <span class="tabular-nums">{stage.done}/{stage.total}</span>
             </div>
             {#if stage.total > 0}
-              <progress class="h-1.5 w-full accent-accent" aria-label={stage.label} value={stage.done} max={stage.total}></progress>
+              <progress
+                class="h-1.5 w-full accent-accent"
+                aria-label={stage.label}
+                value={stage.done}
+                max={stage.total}
+              ></progress>
             {:else}
               <div class="h-1.5 rounded-full bg-subtle" aria-hidden="true"></div>
             {/if}
@@ -396,7 +399,13 @@
         <div class="mb-3 rounded-lg border border-line bg-panel p-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-semibold text-ink">Отчёт по замеру</h2>
-            <Badge tone={selected.status === 'completed' ? 'success' : isActiveMeasurement(selected.status) ? 'info' : 'warning'}>
+            <Badge
+              tone={selected.status === 'completed'
+                ? 'success'
+                : isActiveMeasurement(selected.status)
+                  ? 'info'
+                  : 'warning'}
+            >
               {measurementLabels[selected.status] ?? selected.status}
             </Badge>
           </div>
@@ -410,7 +419,9 @@
             )} · {countLabel(selected.snapshot.connections.length, 'модель', 'модели', 'моделей')}
           </p>
           {#if selected.incomplete}
-            <p class="mt-2 text-xs text-muted">Неполный замер: отчёт содержит только полученные данные.</p>
+            <p class="mt-2 text-xs text-muted">
+              Неполный замер: отчёт содержит только полученные данные.
+            </p>
           {/if}
         </div>
         {#key selected.id}
@@ -430,7 +441,9 @@
           <h2 class="text-base font-semibold text-ink">Нет результатов</h2>
           <p class="mt-2 text-sm text-muted">Результат появится здесь после запуска замера.</p>
           <div class="mt-4">
-            <Button variant="primary" disabled={!ready || busy || !!active} onclick={start}>Запустить первый замер</Button>
+            <Button variant="primary" disabled={!ready || busy || !!active} onclick={start}
+              >Запустить первый замер</Button
+            >
           </div>
         </div>
       {/if}

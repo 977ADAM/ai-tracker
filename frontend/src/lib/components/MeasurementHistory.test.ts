@@ -55,7 +55,12 @@ function measurement(id: string, status: string, visibility: number | null): Mea
       sources: [],
       search: [],
     },
-    comparison: { visibility_delta: null, mentioned_delta: null, sentiment_delta: null, reason: null },
+    comparison: {
+      visibility_delta: null,
+      mentioned_delta: null,
+      sentiment_delta: null,
+      reason: null,
+    },
   };
 }
 
@@ -98,5 +103,7 @@ it('shows an empty state and disables pagination while loading', () => {
     onMore: vi.fn(),
   });
   expect(screen.getByText('Замеров пока нет.')).toBeTruthy();
-  expect((screen.getByRole('button', { name: 'Показать ещё' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: 'Показать ещё' }) as HTMLButtonElement).disabled).toBe(
+    true,
+  );
 });

@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mountTheme } from './controller';
 import { THEME_STORAGE_KEY } from './preference';
+import { installTestStorage } from '../test-storage';
 
 let dispose: (() => void) | undefined;
+
+beforeEach(installTestStorage);
 
 afterEach(() => {
   dispose?.();

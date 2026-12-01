@@ -2,6 +2,8 @@
   import { notify } from '$lib/notifications';
   import { countLabel } from '$lib/count';
   import PromptSetup from './PromptSetup.svelte';
+  import Button from '$lib/ui/Button.svelte';
+  import Badge from '$lib/ui/Badge.svelte';
   import { normalizeSiteInput, parseCompetitorInput } from '$lib/project-setup';
   import { onMount, untrack } from 'svelte';
   import { resolve } from '$app/paths';
@@ -54,8 +56,9 @@
   let sources = $state<{ url: string; title: string }[]>([]);
   let dialog: HTMLDialogElement;
   const labels = ['Бренд и сайт', 'Описание', 'Промпты', 'Конкуренты', 'Нейросети', 'Запуск'];
+  let locked = $derived(busy || generating || importing);
   const input =
-    'mt-2 w-full rounded-lg border border-line bg-panel px-3 py-3 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent';
+    'mt-2 w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent';
   let estimate = $derived(queries.length * ids.length);
   let selectable = $derived(providers.slice(0, 5).map((p) => p.id));
   let allSelected = $derived(selectable.length > 0 && selectable.every((id) => ids.includes(id)));
@@ -240,41 +243,56 @@
     e.preventDefault();
     void leave();
   }}
-  class="wizard-dialog m-auto max-h-[95vh] w-[calc(100%_-_1rem)] max-w-4xl rounded-xl border-0 bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/40"
+  class="wizard-dialog m-auto max-h-[95vh] w-[calc(100%_-_1rem)] max-w-5xl rounded-xl border border-line bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/40"
   aria-labelledby="wizard-title"
 >
-  <div class="flex items-center justify-between gap-4 px-5 pt-6 sm:px-7">
-    <h1 id="wizard-title" class="text-lg font-bold">
-      {initial ? 'Настройка проекта в Трекере ИИ' : 'Создание проекта в Трекере ИИ'}
-    </h1>
-    <button
-      aria-label="Закрыть мастер"
-      class="size-8 rounded-lg text-2xl text-muted hover:bg-subtle"
-      onclick={leave}>×</button
-    >
-  </div>
-  <div class="px-5 pt-6 sm:px-7">
-    <nav
-      aria-label="Шаги создания проекта"
-      class="flex gap-2 overflow-x-auto rounded-full bg-subtle px-3 py-2"
-    >
-      {#each labels as label, i (label)}<button
-          disabled={i + 1 > reached || busy || generating || importing}
+  <header class="shrink-0 border-b border-line bg-panel px-5 pt-5 pb-3 sm:px-7">
+    <div class="flex items-start justify-between gap-4">
+      <div class="min-w-0">
+        <p class="text-xs font-medium text-muted">
+          Проекты / {initial ? 'Настройка' : 'Новый проект'}
+        </p>
+        <h1 id="wizard-title" class="mt-1 text-lg font-semibold tracking-tight">
+          {initial ? 'Настройка проекта в Трекере ИИ' : 'Создание проекта в Трекере ИИ'}
+        </h1>
+        <div class="mt-2 flex flex-wrap items-center gap-2">
+          <Badge tone="info">Шаг {step} из {labels.length}</Badge>
+          {#if id}<Badge>Проект создан</Badge>{/if}
+          {#if brand.trim()}<span class="min-w-0 truncate text-xs text-muted">{brand}</span>{/if}
+        </div>
+      </div>
+      <Button size="icon" variant="ghost" aria-label="Закрыть мастер" onclick={leave}>×</Button>
+    </div>
+    <nav aria-label="Шаги создания проекта" class="mt-4 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+      {#each labels as label, i (label)}
+        <button
+          type="button"
+          disabled={i + 1 > reached || locked}
           onclick={() => {
             step = i + 1;
             error = '';
           }}
           aria-current={step === i + 1 ? 'step' : undefined}
-          class={`flex shrink-0 items-center gap-2 rounded-full px-2 py-1 text-xs ${step === i + 1 ? 'bg-accent font-semibold text-on-accent' : i + 1 < step ? 'text-accent' : 'text-muted'}`}
-          ><span
-            class={`grid size-5 place-items-center rounded-full border ${i + 1 < step ? 'border-accent bg-accent text-on-accent' : 'border-current'}`}
-            >{i + 1 < step ? '✓' : i + 1}</span
-          >{label}</button
-        >{#if i < 5}<span class="my-auto text-muted" aria-hidden="true">›</span>{/if}{/each}
+          class={`flex min-w-0 items-center gap-1.5 rounded-md border px-2 py-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed ${step === i + 1 ? 'border-accent bg-accent-soft font-semibold text-accent' : 'border-transparent text-muted hover:bg-subtle'} ${i + 1 > reached ? 'opacity-50' : ''}`}
+        >
+          <span
+            aria-hidden="true"
+            class={`grid size-5 shrink-0 place-items-center rounded border text-[11px] tabular-nums ${step === i + 1 ? 'border-accent bg-accent text-on-accent' : 'border-line bg-panel'}`}
+            >{i + 1}</span
+          >
+          <span class="min-w-0 break-words">{label}</span>
+        </button>
+      {/each}
     </nav>
-  </div>
-  <div class="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-7">
-    <h2 class={`text-2xl font-semibold tracking-tight ${step === 5 ? 'sr-only' : ''}`}>
+    <div class="mt-3 h-1 overflow-hidden rounded-full bg-subtle" aria-hidden="true">
+      <div
+        class="h-full rounded-full bg-accent"
+        style:width={`${(step / labels.length) * 100}%`}
+      ></div>
+    </div>
+  </header>
+  <div class="min-h-0 flex-1 overflow-y-auto bg-canvas px-5 py-5 sm:px-7">
+    <h2 class="text-xl font-semibold tracking-tight">
       {step === 4 ? 'Бренды конкурентов' : labels[step - 1]}
     </h2>
     {#if error}<p role="alert" class="mt-4 rounded-lg bg-danger-soft p-3 text-sm text-danger">
@@ -308,7 +326,7 @@
     {#if step === 1}<p class="mt-4 text-sm text-muted">
         Укажите название бренда для поиска упоминаний, а сайт — для проверки цитируемости в ИИ.
       </p>
-      <div class="mt-7 space-y-5">
+      <div class="mt-5 space-y-5 rounded-lg border border-line bg-panel p-4 sm:p-5">
         <label class="block text-sm text-muted"
           ><span class="flex justify-between"
             ><span>Бренд <span class="text-danger">*</span></span><span class="text-xs"
@@ -349,7 +367,7 @@
         предложений выполняется при переходе на шаг и расходует токены служебной модели. Приложение
         не загружает ваш сайт напрямую.
       </p>
-      <div class="mt-7 space-y-5">
+      <div class="mt-5 space-y-5 rounded-lg border border-line bg-panel p-4 sm:p-5">
         <label class="block text-sm text-muted"
           ><span class="flex justify-between"
             ><span>Описание бренда <span class="text-danger">*</span></span><span class="text-xs"
@@ -395,7 +413,7 @@
         Выберите конкурентов, чтобы видеть их упоминания по вашим промптам и сравнить видимость
         брендов.
       </p>
-      <div class="mt-12">
+      <div class="mt-5 rounded-lg border border-line bg-panel p-4">
         <label class="block text-sm"
           ><span class="flex justify-between"
             ><span>Бренд</span><span class="text-xs text-muted">{competitorInput.length} / 100</span
@@ -425,9 +443,18 @@
           Например, бренд конкурента или competitor.ru. Сайт необязателен для проверки упоминаний.
         </p>
       </div>
-      <div class="mt-5 flex flex-wrap gap-2">
+      <div class="mt-4 flex items-center justify-between">
+        <h3 class="text-sm font-medium">Список конкурентов</h3>
+        <Badge>{competitors.length} / 10</Badge>
+      </div>
+      {#if !competitors.length}
+        <p class="mt-3 rounded-lg border border-dashed border-line bg-panel p-4 text-sm text-muted">
+          Конкуренты не добавлены. Этот шаг можно пропустить.
+        </p>
+      {/if}
+      <div class="mt-4 flex flex-wrap gap-2">
         {#each competitors as c, i (c)}<span
-            class="inline-flex items-center gap-3 rounded-lg bg-subtle px-3 py-2 text-sm"
+            class="inline-flex max-w-full flex-wrap items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 text-sm break-all"
             >{c.brand}{#if c.site_url}<span class="text-xs text-muted"
                 >{c.site_url.replace(/^https?:\/\//, '')}</span
               >{/if}<button
@@ -450,11 +477,11 @@
         Выберите нейросети, в которых хотите проверить упоминания и цитируемость по промптам. До
         пяти моделей.
       </p>
-      <div class="mt-6 overflow-x-auto">
-        <table class="w-full text-sm">
+      <div class="mt-4 overflow-x-auto rounded-lg border border-line bg-panel px-3">
+        <table class="w-full text-sm tabular-nums">
           <thead
             ><tr class="border-b border-line"
-              ><th class="py-4 text-left"
+              ><th class="py-3 text-left"
                 ><label class="inline-flex items-center gap-4"
                   ><input
                     type="checkbox"
@@ -465,15 +492,15 @@
                     class="model-toggle"
                   />{providers.length > 5 ? 'Все (до 5)' : 'Все'}</label
                 ></th
-              ><th class="px-3 py-4 text-center text-xs font-normal text-muted"
+              ><th class="px-3 py-3 text-center text-xs font-normal text-muted"
                 >Вызовы API:<br /><strong class="mt-1 block">1 промпт</strong></th
-              ><th class="px-3 py-4 text-center text-xs font-normal text-muted"
+              ><th class="px-3 py-3 text-center text-xs font-normal text-muted"
                 >Все промпты<br /><strong class="mt-1 block">({queries.length})</strong></th
               ></tr
             ></thead
           ><tbody
             >{#each providers as p (p.id)}<tr class="border-b border-line"
-                ><td class="py-4"
+                ><td class="py-3"
                   ><label class="flex items-center gap-3"
                     ><input
                       type="checkbox"
@@ -494,14 +521,14 @@
                         >{/if}</span
                     ></label
                   ></td
-                ><td class="px-3 py-4 text-center text-muted">1</td><td
-                  class="px-3 py-4 text-center font-semibold text-muted">{queries.length}</td
+                ><td class="px-3 py-3 text-center text-muted">1</td><td
+                  class="px-3 py-3 text-center font-semibold text-muted">{queries.length}</td
                 ></tr
               >{/each}</tbody
           >
         </table>
       </div>
-      <p class="mt-4 text-xs text-muted">
+      <p class="mt-4 rounded-lg border border-line bg-panel p-3 text-xs text-muted">
         Выбрано нейросетей: {ids.length} из {providers.length} · В проекте {countLabel(
           queries.length,
           'промпт',
@@ -518,29 +545,42 @@
     {:else}<p class="mt-4 text-sm text-muted">
         Проверьте настройки проекта и запустите первую проверку.
       </p>
-      <div class="mt-8 space-y-2 text-xs">
-        <div class="grid gap-3 rounded-lg bg-subtle px-5 py-4 sm:grid-cols-3">
-          <span>Бренд: <strong>{brand}</strong></span><span
-            >Сайт: <strong>{savedHost()}</strong></span
-          ><span>Кол-во конкурентов: <strong>{competitors.length}</strong></span>
+      <div class="mt-5 rounded-lg border border-line bg-panel p-4">
+        <h3 class="text-sm font-semibold">Параметры проекта</h3>
+        <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+          <div class="min-w-0">
+            <dt class="text-xs text-muted">Бренд</dt>
+            <dd class="mt-1 font-medium break-words">{brand}</dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="text-xs text-muted">Сайт</dt>
+            <dd class="mt-1 font-medium break-all">{savedHost()}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted">Конкуренты</dt>
+            <dd class="mt-1 font-medium tabular-nums">{competitors.length}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted">Модели</dt>
+            <dd class="mt-1 font-medium tabular-nums">{ids.length} из {providers.length}</dd>
+          </div>
+        </dl>
+      </div>
+      <div class="mt-3 grid grid-cols-2 gap-3">
+        <div class="rounded-lg border border-line bg-panel p-4">
+          <p class="text-xs text-muted">Промпты</p>
+          <p class="mt-1 text-2xl font-semibold tabular-nums">{queries.length}</p>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <span class="rounded-lg bg-subtle px-5 py-4"
-            >Выбрано: <strong>{ids.length} из {providers.length}</strong></span
-          ><span class="rounded-lg bg-subtle px-5 py-4"
-            >В проекте: <strong
-              >{countLabel(queries.length, 'промпт', 'промпта', 'промптов')}</strong
-            ></span
-          ><span class="rounded-lg bg-accent-soft px-5 py-4"
-            >За проверку: <strong>{countLabel(estimate, 'вызов', 'вызова', 'вызовов')}</strong
-            ></span
-          >
+        <div class="rounded-lg border border-line bg-accent-soft p-4">
+          <p class="text-xs text-accent">Запросы к моделям за замер</p>
+          <p class="mt-1 text-2xl font-semibold text-accent tabular-nums">{estimate}</p>
+          <p class="mt-1 text-xs text-muted">{queries.length} × {ids.length}</p>
         </div>
       </div>
       <p class="mt-4 text-xs text-muted">
         Дополнительные вызовы служебной модели для оценки тональности: до {estimate}.
       </p>
-      <details class="mt-6 text-sm text-muted">
+      <details class="mt-5 rounded-lg border border-line bg-panel p-4 text-sm text-muted">
         <summary class="cursor-pointer">Дополнительно: выдача Яндекса</summary><label
           class="mt-4 flex items-center gap-3"
           ><input type="checkbox" bind:checked={yandex} class="size-5 accent-accent" />Также
@@ -564,36 +604,28 @@
     {/if}
   </div>
   <footer
-    class="mx-5 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line py-4 sm:mx-7"
+    class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line bg-panel px-5 py-3 sm:px-7"
   >
-    <div class="flex flex-wrap gap-3">
-      {#if step > 1}<button
-          aria-label="Назад"
-          disabled={busy || generating || importing}
-          onclick={back}
-          class="rounded-lg border border-line px-4 py-3 text-muted disabled:opacity-40">‹</button
-        >{/if}{#if step < 6}<button
-          disabled={busy || generating || importing}
-          onclick={next}
-          class="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-on-accent disabled:opacity-50"
-          >✓ Далее</button
-        >{:else}<button
-          disabled={busy || generating || importing}
-          onclick={pause}
-          class="rounded-lg border border-accent px-6 py-3 text-sm font-medium text-accent"
-          >{initial ? 'Сохранить проект' : 'Создать проект'} ›</button
-        ><button
-          disabled={busy || generating || importing}
-          onclick={start}
-          class="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-on-accent disabled:opacity-50"
-          >↻ {initial ? 'Сохранить и запустить проверку' : 'Создать и запустить проверку'}</button
-        >{/if}
+    <div class="flex flex-wrap items-center gap-2">
+      {#if step > 1}
+        <Button aria-label="Назад" disabled={locked} onclick={back}>‹ Назад</Button>
+      {/if}
+      {#if step < 6}
+        <Button variant="primary" disabled={locked} onclick={next}>✓ Далее</Button>
+      {:else}
+        <Button disabled={locked} onclick={pause}
+          >{initial ? 'Сохранить проект' : 'Создать проект'} ›</Button
+        >
+        <Button variant="primary" disabled={locked} onclick={start}
+          >↻ {initial ? 'Сохранить и запустить проверку' : 'Создать и запустить проверку'}</Button
+        >
+      {/if}
     </div>
-    {#if step < 6}<button
-        disabled={busy || generating || importing}
-        onclick={pause}
-        class="text-xs text-muted">{id ? 'Продолжить позже' : 'Отмена'}</button
-      >{/if}
+    {#if step < 6}
+      <Button variant="ghost" disabled={locked} onclick={pause}
+        >{id ? 'Продолжить позже' : 'Отмена'}</Button
+      >
+    {/if}
   </footer>
 </dialog>
 
@@ -602,6 +634,8 @@
     display: flex;
     flex-direction: column;
     height: min(820px, 95dvh);
+    max-height: 95dvh;
+    overflow: hidden;
   }
   .model-toggle {
     appearance: none;

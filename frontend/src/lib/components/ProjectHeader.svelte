@@ -101,8 +101,8 @@
         aria-label="Запустить замер"
         title="Запустить новый замер"
         disabled={busy || active || !ready}
-        onclick={onStart}
-      ><span aria-hidden="true">↻</span>Запустить замер</Button>
+        onclick={onStart}><span aria-hidden="true">↻</span>Запустить замер</Button
+      >
     </div>
   </div>
   <ProjectNavigation projectId={project.id} current="measurements" />

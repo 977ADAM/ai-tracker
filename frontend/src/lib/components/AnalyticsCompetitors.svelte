@@ -190,7 +190,9 @@
           <tbody>
             {#each sorted as row (row.key)}
               {@const line = lines.find((item) => item.row.key === row.key)}
-              <tr class={`border-b border-line last:border-0 ${row.own ? 'bg-accent-soft' : 'hover:bg-hover'}`}>
+              <tr
+                class={`border-b border-line last:border-0 ${row.own ? 'bg-accent-soft' : 'hover:bg-hover'}`}
+              >
                 <td class="px-2 py-2">
                   <input
                     type="checkbox"
@@ -205,7 +207,15 @@
                   <span class="flex items-center gap-2">
                     {#if line}
                       <svg aria-hidden="true" viewBox="0 0 24 10" class="h-2.5 w-6 shrink-0">
-                        <line x1="0" x2="24" y1="5" y2="5" stroke={line.color} stroke-width="2" stroke-dasharray={line.dash || undefined} />
+                        <line
+                          x1="0"
+                          x2="24"
+                          y1="5"
+                          y2="5"
+                          stroke={line.color}
+                          stroke-width="2"
+                          stroke-dasharray={line.dash || undefined}
+                        />
                       </svg>
                     {/if}
                     <span class="min-w-0 break-words">{row.brand}</span>
@@ -344,9 +354,15 @@
               <text
                 x={timelineX(tickIndex, points.length)}
                 y={chartBounds.height - 8}
-                text-anchor={points.length === 1 ? 'middle' : tickIndex === 0 ? 'start' : tickIndex === points.length - 1 ? 'end' : 'middle'}
-                class="fill-muted text-xs"
-              >{timelineAxisDate(points[tickIndex].created_at)}</text>
+                text-anchor={points.length === 1
+                  ? 'middle'
+                  : tickIndex === 0
+                    ? 'start'
+                    : tickIndex === points.length - 1
+                      ? 'end'
+                      : 'middle'}
+                class="fill-muted text-xs">{timelineAxisDate(points[tickIndex].created_at)}</text
+              >
             {/each}
           </svg>
         </div>
@@ -377,7 +393,15 @@
                 <div class="flex items-center justify-between gap-3">
                   <dt class="flex min-w-0 items-center gap-2 break-words">
                     <svg aria-hidden="true" viewBox="0 0 24 10" class="h-2.5 w-6 shrink-0">
-                      <line x1="0" x2="24" y1="5" y2="5" stroke={line.color} stroke-width="2" stroke-dasharray={line.dash || undefined} />
+                      <line
+                        x1="0"
+                        x2="24"
+                        y1="5"
+                        y2="5"
+                        stroke={line.color}
+                        stroke-width="2"
+                        stroke-dasharray={line.dash || undefined}
+                      />
                     </svg>
                     {line.row.brand}
                   </dt>

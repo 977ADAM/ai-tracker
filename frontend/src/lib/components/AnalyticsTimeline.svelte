@@ -214,9 +214,15 @@
               <text
                 x={timelineX(tickIndex, points.length)}
                 y={chartBounds.height - 8}
-                text-anchor={points.length === 1 ? 'middle' : tickIndex === 0 ? 'start' : tickIndex === points.length - 1 ? 'end' : 'middle'}
-                class="fill-muted text-xs"
-              >{timelineAxisDate(points[tickIndex].created_at)}</text>
+                text-anchor={points.length === 1
+                  ? 'middle'
+                  : tickIndex === 0
+                    ? 'start'
+                    : tickIndex === points.length - 1
+                      ? 'end'
+                      : 'middle'}
+                class="fill-muted text-xs">{timelineAxisDate(points[tickIndex].created_at)}</text
+              >
             {/each}
           </svg>
         </div>

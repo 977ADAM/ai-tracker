@@ -173,3 +173,32 @@ it('uses the last saved revision and does not start a measurement on conflict', 
   expect(JSON.parse(fetcher.mock.calls[0][1].body).expected_revision).toBe(1);
   expect(JSON.parse(fetcher.mock.calls[1][1].body).expected_revision).toBe(2);
 });
+
+it('identifies the current step and prevents jumping ahead in a new project', () => {
+  render(ProjectWizard, { providers: [] });
+  expect(screen.getByText('Шаг 1 из 6')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Бренд и сайт' }).getAttribute('aria-current')).toBe(
+    'step',
+  );
+  expect((screen.getByRole('button', { name: 'Запуск' }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('shows the request estimate on the final step without starting a measurement', () => {
+  const fetcher = vi.fn();
+  vi.stubGlobal('fetch', fetcher);
+  render(ProjectWizard, {
+    initial: {
+      ...project,
+      queries: [
+        { text: 'Pizza?', category: null },
+        { text: 'Delivery?', category: null },
+      ],
+      connection_ids: ['m1'],
+    },
+    providers: [],
+  });
+  expect(screen.getByText('Шаг 6 из 6')).toBeTruthy();
+  expect(screen.getByText('Запросы к моделям за замер')).toBeTruthy();
+  expect(screen.getByText('2 × 1')).toBeTruthy();
+  expect(fetcher).not.toHaveBeenCalled();
+});

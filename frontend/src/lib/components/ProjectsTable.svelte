@@ -19,6 +19,7 @@
   } = $props();
 </script>
 
+<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard focus is needed to scroll the wide table.) -->
 <div
   class="overflow-x-auto rounded-lg border border-line bg-panel focus-visible:outline-2 focus-visible:outline-accent"
   role="region"

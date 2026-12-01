@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import Page from './+page.svelte';
 import type { ProjectSummary } from '$lib/project-types';
 import { projectViewKey } from '$lib/projects-workspace';
+import { installTestStorage } from '$lib/test-storage';
 
-beforeEach(() => localStorage.removeItem(projectViewKey));
+beforeEach(installTestStorage);
 afterEach(() => {
   cleanup();
   localStorage.removeItem(projectViewKey);
+  vi.unstubAllGlobals();
 });
 it('offers project creation without a chat', () => {
   render(Page, { data: { projects: { items: [], cursor: null }, projectsError: '' } });

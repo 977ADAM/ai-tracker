@@ -9,7 +9,8 @@
   let { row, project, onClose }: { row: ModelRow; project: ProjectInput; onClose: () => void } =
     $props();
   let dialog: HTMLDialogElement;
-  let html = $state('');
+  let mounted = $state(false);
+  let html = $derived(mounted ? highlightedAnswer(row.answer ?? '', project) : '');
   let highlight = $state(true);
   const sentimentTones = {
     positive: 'success',
@@ -19,10 +20,8 @@
   let label = $derived(row.sentiment?.label ?? 'unknown');
   let tone = $derived(sentimentTones[label as keyof typeof sentimentTones] ?? 'neutral');
   onMount(() => {
+    mounted = true;
     dialog.showModal();
-  });
-  $effect(() => {
-    html = highlightedAnswer(row.answer ?? '', project);
   });
 </script>
 

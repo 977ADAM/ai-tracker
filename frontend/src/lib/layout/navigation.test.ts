@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import Sidebar from './Sidebar.svelte';
 import ProjectNavigation from './ProjectNavigation.svelte';
+import { installTestStorage } from '../test-storage';
 
 vi.mock('$app/paths', () => ({ base: '/clustering/tracker' }));
 const storageKey = 'ai-tracker.sidebar-collapsed';
+
+beforeEach(installTestStorage);
 
 afterEach(() => {
   cleanup();
   localStorage.removeItem(storageKey);
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it('keeps global navigation base-aware and updates the active section', async () => {
