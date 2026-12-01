@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Card from '$lib/ui/Card.svelte';
   import type { Aggregates, Comparison } from '$lib/project-types';
   import { percent } from '$lib/project-client';
   let { aggregates: a, comparison }: { aggregates: Aggregates; comparison: Comparison } = $props();
@@ -21,7 +22,7 @@
 
 <div class="space-y-4">
   <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-    <div class="rounded-xl border border-line bg-panel p-4">
+    <Card>
       <p class="text-xs text-muted">Видимость в ИИ</p>
       <strong class="mt-2 block text-2xl text-ink">{percent(a.visibility)}</strong>
       {#if comparison.visibility_delta != null}
@@ -35,16 +36,16 @@
           <span class="mt-1 block font-normal text-muted">к предыдущему замеру</span>
         </p>
       {/if}
-    </div>
+    </Card>
     {#each categories as row (row.key)}
-      <div class="rounded-xl border border-line bg-panel p-4">
+      <Card>
         <p class="flex items-center gap-2 text-xs text-muted">
           <span class="size-2 shrink-0 rounded-full" style:background={row.color} aria-hidden="true"
           ></span>{row.label}
         </p>
         <strong class="mt-2 block text-2xl text-ink">{a.sentiment[row.key]}</strong>
         <p class="mt-1 text-xs text-muted">тональность</p>
-      </div>
+      </Card>
     {/each}
   </div>
   <section

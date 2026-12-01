@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import Button from '$lib/ui/Button.svelte';
   import { getAnalyticsExport, saveAnalyticsExport } from '$lib/analytics-export';
   import type { AnalyticsExportFormat } from '$lib/analytics-export-types';
   import type { AnalyticsOverview } from '$lib/analytics-types';
@@ -50,13 +51,13 @@
     </div>
     <div class="flex flex-wrap gap-2">
       {#each formats as format (format)}
-        <button
-          type="button"
+        <Button
           disabled={pending !== null || !overview.series_key}
+          loading={pending === format}
           onclick={() => download(format)}
-          class="rounded-lg border border-line px-3 py-2 text-sm font-medium hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
-          >Скачать {format.toUpperCase()}</button
         >
+          Скачать {format.toUpperCase()}
+        </Button>
       {/each}
     </div>
   </div>

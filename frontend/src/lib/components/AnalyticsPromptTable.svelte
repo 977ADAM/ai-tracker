@@ -1,4 +1,8 @@
 <script lang="ts">
+  import Badge from '$lib/ui/Badge.svelte';
+  import Button from '$lib/ui/Button.svelte';
+  import Checkbox from '$lib/ui/Checkbox.svelte';
+  import TextInput from '$lib/ui/TextInput.svelte';
   import { analyticsPercent } from '$lib/analytics-format';
   import {
     assessPrompt,
@@ -10,6 +14,7 @@
   } from '$lib/analytics-prompts';
 
   let { rows, kind }: { rows: PromptRow[]; kind: 'prompts' | 'groups' } = $props();
+  const controlsId = $props.id();
   let term = $state('');
   let sort = $state<PromptSort>('visibility');
   let ascending = $state(true);
@@ -82,26 +87,28 @@
               <option value={0.75}>75%</option>
             </select>
           </label>
-          <label class="flex items-center gap-2 py-2 text-sm text-ink">
-            <input
-              type="checkbox"
+          <label for={`${controlsId}-weak`} class="flex items-center gap-2 py-2 text-sm text-ink">
+            <Checkbox
+              id={`${controlsId}-weak`}
               bind:checked={weakOnly}
               onchange={() => (page = 1)}
-              class="accent-accent"
             />
             Только слабые запросы
           </label>
         </div>
       </div>
     {/if}
-    <label class="flex max-w-md flex-col gap-1 text-xs font-medium text-muted">
+    <label
+      for={`${controlsId}-search`}
+      class="flex max-w-md flex-col gap-1 text-xs font-medium text-muted"
+    >
       {isPrompts ? 'Поиск промптов' : 'Поиск групп'}
-      <input
+      <TextInput
+        id={`${controlsId}-search`}
         type="search"
         bind:value={term}
         oninput={() => (page = 1)}
         placeholder={isPrompts ? 'Текст, группа или категория' : 'Название группы'}
-        class="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink"
       />
     </label>
     <p class="text-xs text-muted">
@@ -184,13 +191,13 @@
                 >
                 {#if isPrompts}
                   <td class="min-w-32 px-3 py-3 text-xs">
-                    {#if assessment === 'weak'}<span class="font-medium text-warning"
-                        >Слабый запрос</span
-                      >
-                    {:else if assessment === 'insufficient'}<span class="text-muted"
-                        >Недостаточно данных</span
-                      >
-                    {:else}<span class="text-muted">Не ниже порога</span>{/if}
+                    {#if assessment === 'weak'}
+                      <Badge tone="warning">Слабый запрос</Badge>
+                    {:else if assessment === 'insufficient'}
+                      <Badge>Недостаточно данных</Badge>
+                    {:else}
+                      <Badge>Не ниже порога</Badge>
+                    {/if}
                   </td>
                 {/if}
               </tr>
@@ -203,21 +210,17 @@
           aria-label={isPrompts ? 'Страницы промптов' : 'Страницы групп'}
           class="flex flex-wrap items-center justify-between gap-2 text-sm"
         >
-          <button
-            type="button"
-            onclick={() => (page = currentPage - 1)}
-            disabled={currentPage === 1}
-            class="rounded-lg border border-line px-3 py-2 hover:bg-canvas disabled:opacity-40"
-            >Назад</button
-          >
+          <Button size="sm" onclick={() => (page = currentPage - 1)} disabled={currentPage === 1}>
+            Назад
+          </Button>
           <span class="text-muted">{currentPage} / {pageCount}</span>
-          <button
-            type="button"
+          <Button
+            size="sm"
             onclick={() => (page = currentPage + 1)}
             disabled={currentPage === pageCount}
-            class="rounded-lg border border-line px-3 py-2 hover:bg-canvas disabled:opacity-40"
-            >Далее</button
           >
+            Далее
+          </Button>
         </nav>
       {/if}
     {/if}
