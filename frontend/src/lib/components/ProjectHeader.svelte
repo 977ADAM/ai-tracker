@@ -1,5 +1,8 @@
 <script lang="ts">
   import { base } from '$app/paths';
+  import Button from '$lib/ui/Button.svelte';
+  import Badge from '$lib/ui/Badge.svelte';
+  import TextInput from '$lib/ui/TextInput.svelte';
   import ProjectNavigation from '$lib/layout/ProjectNavigation.svelte';
   import type { Project } from '$lib/project-types';
   let {
@@ -11,7 +14,8 @@
     onStart,
     onRename,
   }: {
-    project: Pick<Project, 'id' | 'name' | 'brand' | 'revision'>;
+    project: Pick<Project, 'id' | 'name' | 'brand' | 'revision'> &
+      Partial<Pick<Project, 'site_url'>>;
     view?: 'mentions' | 'sources';
     ready?: boolean;
     active?: boolean;
@@ -51,27 +55,19 @@
 <nav aria-label="Хлебные крошки" class="mb-3 flex min-w-0 items-center gap-2 text-xs text-muted">
   <a href={`${base}/`} aria-label="Главная" class="hover:text-accent">⌂</a><span aria-hidden="true"
     >›</span
-  ><a href={`${base}/`} aria-label="Проекты" class="shrink-0 hover:text-accent">Трекер ИИ</a><span
+  ><a href={`${base}/`} aria-label="Проекты" class="shrink-0 hover:text-accent">Проекты</a><span
     aria-hidden="true">›</span
   ><span aria-current="page" class="truncate text-muted">{project.name}</span>
 </nav>
-<header class="rounded-2xl border border-line bg-panel px-4 py-5 sm:px-6">
+<header class="rounded-lg border border-line bg-panel px-4 py-4 sm:px-5">
   <div class="flex flex-wrap items-start justify-between gap-4">
     <div class="min-w-0 flex-[1_1_280px]">
       {#if editing}<form onsubmit={rename} class="flex flex-wrap items-center gap-2">
-          <input
-            aria-label="Название проекта"
-            bind:value={name}
-            maxlength="100"
-            required
-            class="min-w-40 flex-1 rounded-lg border border-line px-3 py-2 text-base"
-          /><button
-            disabled={busy}
-            class="rounded-lg bg-accent px-3 py-2 text-xs font-medium text-on-accent"
-            >Сохранить</button
-          ><button type="button" onclick={() => (editing = false)} class="text-xs text-muted"
-            >Отмена</button
-          >
+          <div class="min-w-40 flex-1">
+            <TextInput aria-label="Название проекта" bind:value={name} maxlength={100} required />
+          </div>
+          <Button type="submit" variant="primary" disabled={busy}>Сохранить</Button>
+          <Button variant="ghost" disabled={busy} onclick={() => (editing = false)}>Отмена</Button>
         </form>
         {#if error}<p role="alert" class="mt-2 text-xs text-danger">{error}</p>{/if}{:else}<div
           class="flex min-w-0 items-start gap-2"
@@ -90,17 +86,23 @@
             >✎</button
           >
         </div>{/if}
-      <p class="mt-2 text-sm text-muted">Бренд: <strong>«{project.brand}»</strong></p>
+      <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+        <p>Бренд: <strong class="font-medium text-ink">«{project.brand}»</strong></p>
+        {#if project.site_url}
+          <span class="min-w-0 break-all" title={project.site_url}>{project.site_url}</span>
+        {/if}
+        {#if active}<Badge tone="info">Есть активный замер</Badge>
+        {:else if !ready}<Badge tone="warning">Требуется настройка</Badge>{/if}
+      </div>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <button
+      <Button
+        variant="primary"
         aria-label="Запустить замер"
         title="Запустить новый замер"
         disabled={busy || active || !ready}
         onclick={onStart}
-        class="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
-        ><span aria-hidden="true">↻</span>Запустить замер</button
-      >
+      ><span aria-hidden="true">↻</span>Запустить замер</Button>
     </div>
   </div>
   <ProjectNavigation projectId={project.id} current="measurements" />

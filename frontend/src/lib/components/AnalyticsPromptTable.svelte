@@ -117,9 +117,9 @@
     {#if ranked.length === 0}
       <p class="text-sm text-muted">Нет результатов по выбранным условиям.</p>
     {:else}
-      <div class="overflow-x-auto">
+      <div class="overflow-x-auto rounded-md border border-line">
         <table aria-label={title} class="w-full text-left text-sm">
-          <thead class="border-b border-line text-xs text-muted">
+          <thead class="border-b border-line bg-subtle text-xs text-muted">
             <tr>
               {#each columns as column (column.key)}
                 <th
@@ -151,17 +151,17 @@
               {@const assessment = assessPrompt(row, threshold)}
               {@const known =
                 row.sentiment.positive + row.sentiment.neutral + row.sentiment.negative}
-              <tr class="border-b border-line last:border-0">
+              <tr class="border-b border-line last:border-0 hover:bg-hover">
                 <th
                   scope="row"
-                  class="max-w-lg min-w-52 px-3 py-3 text-left font-medium break-words text-ink"
+                  class="max-w-lg min-w-52 px-3 py-2 text-left font-medium break-words text-ink"
                 >
                   {row.name}
                   {#if isPrompts}<span class="mt-1 block text-xs font-normal text-muted"
                       >{row.group || 'Без группы'} · {promptCategoryLabel(row.category)}</span
                     >{/if}
                 </th>
-                <td class="min-w-24 px-3 py-3 tabular-nums">
+                <td class="min-w-24 px-3 py-2 tabular-nums">
                   {analyticsPercent(row.visibility)}
                   {#if row.visibility !== null}<div
                       aria-hidden="true"
@@ -173,8 +173,8 @@
                       ></div>
                     </div>{/if}
                 </td>
-                <td class="px-3 py-3 tabular-nums">{analyticsPercent(row.coverage)}</td>
-                <td class="min-w-32 px-3 py-3 tabular-nums">
+                <td class="px-3 py-2 tabular-nums">{analyticsPercent(row.coverage)}</td>
+                <td class="min-w-32 px-3 py-2 tabular-nums">
                   {analyticsPercent(row.positive_sentiment)}
                   <span class="mt-1 block text-xs text-muted"
                     >{number.format(row.sentiment.positive)} из {number.format(known)} известных. Нейтральных:
@@ -183,14 +183,14 @@
                     )}, не определено: {number.format(row.sentiment.unknown)}</span
                   >
                 </td>
-                <td class="px-3 py-3 tabular-nums">{number.format(row.brand_mentions)}</td>
-                <td class="px-3 py-3 whitespace-nowrap tabular-nums"
+                <td class="px-3 py-2 tabular-nums">{number.format(row.brand_mentions)}</td>
+                <td class="px-3 py-2 whitespace-nowrap tabular-nums"
                   >{number.format(row.successful_answers)} / {number.format(
                     row.planned_answers,
                   )}</td
                 >
                 {#if isPrompts}
-                  <td class="min-w-32 px-3 py-3 text-xs">
+                  <td class="min-w-32 px-3 py-2 text-xs">
                     {#if assessment === 'weak'}
                       <Badge tone="warning">Слабый запрос</Badge>
                     {:else if assessment === 'insufficient'}

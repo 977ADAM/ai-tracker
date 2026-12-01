@@ -9,7 +9,9 @@
     hasTimelineDelta,
     nearestTimelineIndex,
     sameTimelineScope,
+    timelineAxisDate,
     timelineDate,
+    timelineTickIndices,
     timelineDelta,
     timelineGeometry,
     timelineMetrics,
@@ -104,9 +106,10 @@
 </script>
 
 <section
+  id="analytics-timeline"
   aria-label="Историческая динамика"
   aria-busy={loading}
-  class="space-y-4 rounded-xl border border-line bg-panel p-4 sm:p-5"
+  class="scroll-mt-24 space-y-3 rounded-lg border border-line bg-panel p-4"
 >
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
@@ -144,7 +147,7 @@
       <p class="text-sm text-muted">Нет замеров для построения графика.</p>
     {:else}
       {#if hasValues}
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto rounded-md border border-line bg-canvas px-2 py-3">
           <svg
             role="img"
             aria-label={`График: ${metricLabel}, ${points.length} замеров, шкала от 0 до 100 процентов`}
@@ -160,6 +163,7 @@
                 x2={chartBounds.right}
                 y1={y}
                 y2={y}
+                stroke-dasharray="3 4"
                 class="stroke-line"
               />
               <text
@@ -196,7 +200,7 @@
                   cy={dot.y}
                   r={selectedIndex === index ? 5 : 3}
                   stroke-width="1.5"
-                  class={dot.complete ? 'fill-accent stroke-panel' : 'fill-panel stroke-accent'}
+                  class={dot.complete ? 'fill-accent stroke-canvas' : 'fill-canvas stroke-accent'}
                 >
                   <title
                     >{timelineDate(points[index].created_at)}: {analyticsPercent(
@@ -206,21 +210,14 @@
                 </circle>
               {/if}
             {/each}
-            <text
-              x={timelineX(0, points.length)}
-              y={chartBounds.height - 8}
-              text-anchor={points.length === 1 ? 'middle' : 'start'}
-              class="fill-muted text-xs">{timelineDate(points[0].created_at)}</text
-            >
-            {#if points.length > 1}
+            {#each timelineTickIndices(points.length) as tickIndex (tickIndex)}
               <text
-                x={chartBounds.right}
+                x={timelineX(tickIndex, points.length)}
                 y={chartBounds.height - 8}
-                text-anchor="end"
+                text-anchor={points.length === 1 ? 'middle' : tickIndex === 0 ? 'start' : tickIndex === points.length - 1 ? 'end' : 'middle'}
                 class="fill-muted text-xs"
-                >{timelineDate(points[points.length - 1].created_at)}</text
-              >
-            {/if}
+              >{timelineAxisDate(points[tickIndex].created_at)}</text>
+            {/each}
           </svg>
         </div>
       {:else}

@@ -109,6 +109,24 @@ export function timelineX(index: number, count: number): number {
   return count <= 1 ? (left + right) / 2 : left + (index / (count - 1)) * (right - left);
 }
 
+/** A bounded number of labels for an ordinal (not calendar-time) axis. */
+export function timelineTickIndices(count: number): number[] {
+  if (count <= 0) return [];
+  if (count <= 4) return Array.from({ length: count }, (_, i) => i);
+  return Array.from({ length: 4 }, (_, i) => Math.round((i * (count - 1)) / 3));
+}
+
+const shortDateFormatter = new Intl.DateTimeFormat('ru-RU', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+export function timelineAxisDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '—' : shortDateFormatter.format(date);
+}
+
 export function timelineY(value: number): number {
   const { top, bottom } = chartBounds;
   return bottom - value * (bottom - top);

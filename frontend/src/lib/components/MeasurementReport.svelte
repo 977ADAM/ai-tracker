@@ -4,6 +4,7 @@
   import { plainText } from '$lib/markdown';
   import MeasurementOverview from './MeasurementOverview.svelte';
   import AnswerDialog from './AnswerDialog.svelte';
+  import Badge from '$lib/ui/Badge.svelte';
   let {
     snapshot,
     view = 'mentions',
@@ -35,11 +36,11 @@
     absent: 'Не назван',
     ahead: 'Раньше конкурентов',
   };
-  const th = 'px-3 py-3 text-left text-xs font-medium text-muted';
-  const td = 'border-t border-line px-3 py-3 text-sm';
+  const th = 'bg-subtle px-3 py-2.5 text-left text-xs font-medium text-muted';
+  const td = 'border-t border-line px-3 py-2.5 text-[13px] tabular-nums';
 </script>
 
-<div class="space-y-6" data-measurement-report>
+<div class="space-y-4" data-measurement-report>
   {#if view === 'mentions'}
     <MeasurementOverview aggregates={a} comparison={snapshot.comparison} />
     <div class="rounded-xl bg-accent-soft p-4 text-sm">
@@ -55,10 +56,10 @@
           {snapshot.comparison.reason}
         </p>{/if}
     </div>
-    <section class="overflow-hidden rounded-xl border border-line bg-panel">
-      <h2 class="px-4 pt-4 font-semibold">Модели и позиция бренда</h2>
+    <section class="overflow-x-auto rounded-lg border border-line bg-panel">
+      <h2 class="px-4 py-3 text-sm font-semibold text-ink">Модели и позиция бренда</h2>
       <div class="overflow-x-auto">
-        <table class="w-full">
+        <table class="w-full min-w-[400px]">
           <thead
             ><tr
               ><th class={th}>Модель</th><th class={th}>Упоминания</th><th class={th}
@@ -84,10 +85,10 @@
         </table>
       </div>
     </section>
-    <section class="overflow-hidden rounded-xl border border-line bg-panel">
-      <h2 class="px-4 pt-4 font-semibold">Запросы</h2>
+    <section class="overflow-x-auto rounded-lg border border-line bg-panel">
+      <h2 class="px-4 py-3 text-sm font-semibold text-ink">Запросы</h2>
       <div class="overflow-x-auto">
-        <table class="w-full">
+        <table class="w-full min-w-[400px]">
           <thead
             ><tr
               ><th class={th}>Запрос</th><th class={th}>Ответы</th><th class={th}>Упоминания</th><th
@@ -107,9 +108,9 @@
         </table>
       </div>
     </section>
-    {#if a.groups?.length}<section class="overflow-hidden rounded-xl border border-line bg-panel">
-        <h2 class="px-4 pt-4 font-semibold">Группы промптов</h2>
-        <table class="w-full">
+    {#if a.groups?.length}<section class="overflow-x-auto rounded-lg border border-line bg-panel">
+        <h2 class="px-4 py-3 text-sm font-semibold text-ink">Группы промптов</h2>
+        <table class="w-full min-w-[400px]">
           <thead
             ><tr
               ><th class={th}>Группа</th><th class={th}>Упоминания</th><th class={th}>Видимость</th
@@ -125,10 +126,10 @@
         </table>
       </section>{/if}
     {#if a.competitors.length}<section
-        class="overflow-hidden rounded-xl border border-line bg-panel"
+        class="overflow-x-auto rounded-lg border border-line bg-panel"
       >
-        <h2 class="px-4 pt-4 font-semibold">Конкуренты</h2>
-        <table class="w-full">
+        <h2 class="px-4 py-3 text-sm font-semibold text-ink">Конкуренты</h2>
+        <table class="w-full min-w-[400px]">
           <thead
             ><tr
               ><th class={th}>Бренд</th><th class={th}>Упоминания</th><th class={th}>Видимость</th
@@ -144,9 +145,9 @@
         </table>
       </section>{/if}
   {/if}
-  {#if view === 'sources'}<section class="overflow-hidden rounded-xl border border-line bg-panel">
-      <h2 class="px-4 pt-4 font-semibold">Цитирование сайта моделями</h2>
-      <table class="w-full">
+  {#if view === 'sources'}<section class="overflow-x-auto rounded-lg border border-line bg-panel">
+      <h2 class="px-4 py-3 text-sm font-semibold text-ink">Цитирование сайта моделями</h2>
+      <table class="w-full min-w-[400px]">
         <thead
           ><tr
             ><th class={th}>Модель</th><th class={th}>Ответов с цитатами сайта</th><th class={th}
@@ -164,9 +165,9 @@
         >
       </table>
     </section>
-    <section class="overflow-hidden rounded-xl border border-line bg-panel">
-      <h2 class="px-4 pt-4 font-semibold">Источники</h2>
-      {#if a.sources.length}<table class="w-full">
+    <section class="overflow-x-auto rounded-lg border border-line bg-panel">
+      <h2 class="px-4 py-3 text-sm font-semibold text-ink">Источники</h2>
+      {#if a.sources.length}<table class="w-full min-w-[400px]">
           <thead
             ><tr><th class={th}>Домен</th><th class={th}>Ответов</th><th class={th}>Цитат</th></tr
             ></thead
@@ -182,12 +183,12 @@
         </p>{/if}
     </section>
   {/if}
-  <section class="overflow-hidden rounded-xl border border-line bg-panel">
-    <h2 class="px-4 pt-4 font-semibold">
+  <section class="overflow-x-auto rounded-lg border border-line bg-panel">
+    <h2 class="px-4 py-3 text-sm font-semibold text-ink">
       {view === 'sources' ? 'Ответы с веб-поиском' : 'Ответы моделей'}
     </h2>
     <div class="overflow-x-auto">
-      <table class="w-full">
+      <table class="w-full min-w-[400px]">
         <thead
           ><tr
             ><th class={th}>Запрос / модель</th><th class={th}>Ответ</th><th class={th}
@@ -220,9 +221,23 @@
                           : row.status)}</span
                   >{/if}</td
               ><td class={td}
-                >{row.brand_mentioned
-                  ? sentimentLabels[row.sentiment?.label ?? 'unknown']
-                  : 'Бренд не назван'}</td
+                >{#if row.status !== 'success'}
+                  <Badge>Нет оценки</Badge>
+                {:else if row.brand_mentioned}
+                  <Badge
+                    tone={row.sentiment?.label === 'positive'
+                      ? 'success'
+                      : row.sentiment?.label === 'negative'
+                        ? 'danger'
+                        : row.sentiment?.label === 'neutral'
+                          ? 'warning'
+                          : 'neutral'}
+                  >
+                    {sentimentLabels[row.sentiment?.label ?? 'unknown'] ?? sentimentLabels.unknown}
+                  </Badge>
+                {:else}
+                  <Badge>Бренд не назван</Badge>
+                {/if}</td
               ><td class={td}>{row.answer_mode === 'text' ? '—' : row.citations.length}</td></tr
             >{/each}</tbody
         >
@@ -235,12 +250,12 @@
       >{/if}
   </section>
   {#if view === 'mentions' && snapshot.snapshot.project.yandex_enabled}<section
-      class="overflow-hidden rounded-xl border border-line bg-panel"
+      class="overflow-x-auto rounded-lg border border-line bg-panel"
     >
-      <h2 class="px-4 pt-4 font-semibold">
+      <h2 class="px-4 py-3 text-sm font-semibold text-ink">
         Яндекс · регион {snapshot.snapshot.project.yandex_region}
       </h2>
-      <table class="w-full">
+      <table class="w-full min-w-[400px]">
         <thead
           ><tr
             ><th class={th}>Сайт</th><th class={th}>В первой десятке</th><th class={th}
@@ -267,4 +282,8 @@
       </div>
     </section>{/if}
 </div>
-{#if open}<AnswerDialog row={open} onClose={() => (open = null)} />{/if}
+{#if open}<AnswerDialog
+    row={open}
+    project={snapshot.snapshot.project}
+    onClose={() => (open = null)}
+  />{/if}

@@ -13,6 +13,15 @@ function dateMillis(value: string): number {
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value ? time : NaN;
 }
 
+/** Compare filter values, not object key insertion order or undefined properties. */
+export function hasAnalyticsDraftChanges(applied: AnalyticsQuery, draft: AnalyticsQuery): boolean {
+  return knownKeys.some((key) =>
+    key === 'complete_only'
+      ? (applied.complete_only ?? true) !== (draft.complete_only ?? true)
+      : applied[key] !== draft[key],
+  );
+}
+
 /** Match ANL-004: inclusive UTC dates, both or neither, maximum 366 days. */
 export function validateAnalyticsQuery(query: AnalyticsQuery): void {
   const { start_date: start, end_date: end } = query;

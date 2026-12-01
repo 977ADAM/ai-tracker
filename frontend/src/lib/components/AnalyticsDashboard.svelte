@@ -2,6 +2,7 @@
   import { base } from '$app/paths';
   import ProjectNavigation from '$lib/layout/ProjectNavigation.svelte';
   import { untrack } from 'svelte';
+  import Button from '$lib/ui/Button.svelte';
   import {
     getAnalyticsDashboard,
     getAnalyticsModels,
@@ -189,20 +190,13 @@
     <span aria-current="page" class="shrink-0 text-muted">Аналитика</span>
   </nav>
 
-  <header class="rounded-2xl border border-line bg-panel px-4 py-5 sm:px-6">
+  <header class="rounded-lg border border-line bg-panel px-4 py-4 sm:px-5">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div class="min-w-0 flex-[1_1_280px]">
         <h1 class="text-2xl font-semibold tracking-tight text-ink">Аналитика проекта</h1>
         <p class="mt-2 text-sm break-words text-muted">{project.name} · Бренд: «{project.brand}»</p>
       </div>
-      <button
-        type="button"
-        onclick={load}
-        disabled={loading}
-        class="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
-      >
-        Обновить отчёт
-      </button>
+      <Button variant="primary" loading={loading} onclick={load}>Обновить отчёт</Button>
     </div>
     <ProjectNavigation projectId={project.id} current="analytics" />
   </header>
@@ -236,7 +230,7 @@
         >
       </div>
     {:else if report}
-      <section aria-label="Параметры отчёта" class="rounded-xl border border-line bg-panel p-4">
+      <section aria-label="Параметры отчёта" class="rounded-lg border border-line bg-panel p-4">
         <h2 class="text-sm font-semibold">Период отчёта</h2>
         <p class="mt-1 text-sm text-ink">
           {report.period.start_date} — {report.period.end_date}, {report.period.timezone}
@@ -249,9 +243,21 @@
             .measurements.total}. Исключено: {report.measurements.excluded}.
         </p>
       </section>
-      {#key report}
-        <AnalyticsExport overview={report} />
-      {/key}
+      {#if report.measurements.included > 0}
+        <nav aria-label="Разделы отчёта" class="flex flex-wrap gap-1 rounded-lg border border-line bg-panel p-2">
+          {#each [
+            ['analytics-kpis', 'Показатели'],
+            ['analytics-timeline', 'Динамика'],
+            ['analytics-competitors', 'Конкуренты'],
+            ['analytics-prompts', 'Промпты'],
+            ['analytics-sources', 'Источники'],
+            ['analytics-search', 'Яндекс'],
+            ['analytics-export', 'Экспорт'],
+          ] as [id, label] (id)}
+            <a href={`#${id}`} class="rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">{label}</a>
+          {/each}
+        </nav>
+      {/if}
       {#if report.warnings.length}
         <section
           aria-label="Предупреждения аналитики"
@@ -283,11 +289,11 @@
             В выбранных замерах нет успешных ответов моделей.
           </p>
         {/if}
-        <section aria-label="Ключевые показатели" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {#each cards as card (card.label)}
-            <article class="min-w-0 rounded-xl border border-line bg-panel p-4">
+        <section id="analytics-kpis" aria-label="Ключевые показатели" class="grid scroll-mt-24 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {#each cards as card, index (card.label)}
+            <article class="min-w-0 rounded-lg border border-line bg-panel p-4" class:border-t-2={index === 0} class:border-t-accent={index === 0}>
               <h2 class="text-xs font-medium text-muted">{card.label}</h2>
-              <p class="mt-2 text-2xl font-semibold break-all text-ink tabular-nums">
+              <p class={`mt-2 text-2xl font-semibold break-words tabular-nums ${index === 0 ? 'text-accent' : 'text-ink'}`}>
                 {card.value}
               </p>
               <p class="mt-2 text-xs break-words text-muted">{card.detail}</p>
@@ -300,10 +306,13 @@
         </p>
         {#key report}
           <AnalyticsTimeline overview={report} showCompetitors initial={bundle} onReload={load} />
-          <AnalyticsSourcesSearch overview={report} initial={bundle} onReload={load} />
           <AnalyticsPrompts overview={report} initial={bundle} onReload={load} />
+          <AnalyticsSourcesSearch overview={report} initial={bundle} onReload={load} />
         {/key}
       {/if}
+      {#key report}
+        <AnalyticsExport overview={report} />
+      {/key}
     {/if}
   </section>
 </main>

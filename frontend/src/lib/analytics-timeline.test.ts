@@ -6,7 +6,9 @@ import {
   hasTimelineDelta,
   nearestTimelineIndex,
   sameTimelineScope,
+  timelineAxisDate,
   timelineDate,
+  timelineTickIndices,
   timelineDelta,
   timelineGeometry,
   timelineQuery,
@@ -73,6 +75,15 @@ describe('historical chart geometry and values', () => {
     expect(formatTimelineDelta(-2.5)).toBe('-2,5 п.п.');
     expect(timelineDelta(point, 'coverage')).toBeNull();
     expect(hasTimelineDelta('coverage')).toBe(false);
+  });
+
+  it('limits axis labels and keeps both ends of a long ordinal series', () => {
+    expect(timelineTickIndices(0)).toEqual([]);
+    expect(timelineTickIndices(1)).toEqual([0]);
+    expect(timelineTickIndices(4)).toEqual([0, 1, 2, 3]);
+    expect(timelineTickIndices(100)).toEqual([0, 33, 66, 99]);
+    expect(timelineAxisDate('2026-11-02T02:03:04+03:00')).toBe('01.11.2026');
+    expect(timelineAxisDate('invalid')).toBe('—');
   });
 
   it('formats timestamps in UTC independently of browser timezone', () => {

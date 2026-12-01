@@ -15,7 +15,9 @@
   import {
     chartBounds,
     formatTimelineDelta,
+    timelineAxisDate,
     timelineDate,
+    timelineTickIndices,
     timelineX,
   } from '$lib/analytics-timeline';
   import type { AnalyticsOverview, AnalyticsTimeline } from '$lib/analytics-types';
@@ -77,6 +79,7 @@
       .map((row, i) => ({
         row,
         color: colors[i],
+        dash: ['', '8 4', '3 3', '10 3 2 3', '2 4', '6 3 2 3'][i],
         geometry: competitorGeometry(points, row, metric),
       })),
   );
@@ -133,9 +136,10 @@
 </script>
 
 <section
+  id="analytics-competitors"
   aria-label="Конкурентная аналитика"
   aria-busy={loading}
-  class="space-y-4 rounded-xl border border-line bg-panel p-4 sm:p-5"
+  class="scroll-mt-24 space-y-3 rounded-lg border border-line bg-panel p-4"
 >
   <div>
     <h2 class="text-lg font-semibold text-ink">Конкурентная аналитика</h2>
@@ -156,12 +160,12 @@
     {#if !report.competitors.length}
       <p class="text-sm text-muted">В выбранной выборке нет отслеживаемых конкурентов.</p>
     {:else}
-      <div class="overflow-x-auto">
+      <div class="overflow-x-auto rounded-md border border-line">
         <table class="w-full min-w-[700px] text-left text-sm">
           <caption class="sr-only">Сравнение брендов</caption>
-          <thead class="border-b border-line text-xs text-muted">
+          <thead class="border-b border-line bg-subtle text-xs text-muted">
             <tr>
-              <th scope="col" class="px-2 py-3">График</th>
+              <th scope="col" class="px-2 py-2">График</th>
               {#each columns as column (column.key)}
                 <th
                   scope="col"
@@ -170,7 +174,7 @@
                       ? 'ascending'
                       : 'descending'
                     : 'none'}
-                  class="px-2 py-3"
+                  class="px-2 py-2"
                 >
                   <button
                     type="button"
@@ -185,8 +189,9 @@
           </thead>
           <tbody>
             {#each sorted as row (row.key)}
-              <tr class={`border-b border-line ${row.own ? 'bg-accent-soft' : ''}`}>
-                <td class="px-2 py-3">
+              {@const line = lines.find((item) => item.row.key === row.key)}
+              <tr class={`border-b border-line last:border-0 ${row.own ? 'bg-accent-soft' : 'hover:bg-hover'}`}>
+                <td class="px-2 py-2">
                   <input
                     type="checkbox"
                     aria-label={`Показать на графике: ${row.brand}`}
@@ -196,16 +201,23 @@
                     class="accent-accent"
                   />
                 </td>
-                <th scope="row" class="px-2 py-3 font-medium break-words text-ink">
-                  {row.brand}
+                <th scope="row" class="px-2 py-2 font-medium break-words text-ink">
+                  <span class="flex items-center gap-2">
+                    {#if line}
+                      <svg aria-hidden="true" viewBox="0 0 24 10" class="h-2.5 w-6 shrink-0">
+                        <line x1="0" x2="24" y1="5" y2="5" stroke={line.color} stroke-width="2" stroke-dasharray={line.dash || undefined} />
+                      </svg>
+                    {/if}
+                    <span class="min-w-0 break-words">{row.brand}</span>
+                  </span>
                   {#if row.site_url}
                     <span class="block text-xs font-normal break-all text-muted"
                       >{row.site_url}</span
                     >
                   {/if}
                 </th>
-                <td class="px-2 py-3 tabular-nums">{analyticsPercent(row.visibility)}</td>
-                <td class="px-2 py-3 tabular-nums">
+                <td class="px-2 py-2 tabular-nums">{analyticsPercent(row.visibility)}</td>
+                <td class="px-2 py-2 tabular-nums">
                   {analyticsPercent(row.share_of_voice)}
                   {#if row.share_of_voice !== null}
                     <div
@@ -219,11 +231,11 @@
                     </div>
                   {/if}
                 </td>
-                <td class="px-2 py-3 whitespace-nowrap tabular-nums">
+                <td class="px-2 py-2 whitespace-nowrap tabular-nums">
                   {row.brand_mentions} / {row.successful_answers}
                 </td>
                 <td
-                  class="px-2 py-3 tabular-nums"
+                  class="px-2 py-2 tabular-nums"
                   class:text-danger={(row.competitive_gap_pp ?? 0) < 0}
                 >
                   {formatTimelineDelta(row.competitive_gap_pp)}
@@ -266,7 +278,7 @@
       {:else if !hasValues}
         <p class="text-sm text-muted">Нет значений для выбранных брендов и метрики.</p>
       {:else}
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto rounded-md border border-line bg-canvas px-2 py-2">
           <svg
             role="img"
             aria-label="График динамики конкурентов"
@@ -281,6 +293,7 @@
                 x2={chartBounds.right}
                 y1={y}
                 y2={y}
+                stroke-dasharray="3 4"
                 class="stroke-line"
               />
               <text
@@ -304,6 +317,7 @@
                 d={line.geometry.path}
                 fill="none"
                 stroke={line.color}
+                stroke-dasharray={line.dash || undefined}
                 stroke-width="2"
                 stroke-linejoin="round"
                 vector-effect="non-scaling-stroke"
@@ -314,7 +328,7 @@
                     cx={dot.x}
                     cy={dot.y}
                     r={i === index ? 5 : 3}
-                    fill={dot.complete ? line.color : 'var(--ui-panel)'}
+                    fill={dot.complete ? line.color : 'var(--ui-canvas)'}
                     stroke={line.color}
                   >
                     <title
@@ -326,21 +340,14 @@
                 {/if}
               {/each}
             {/each}
-            <text
-              x={timelineX(0, points.length)}
-              y={chartBounds.height - 8}
-              text-anchor={points.length === 1 ? 'middle' : 'start'}
-              class="fill-muted text-xs">{timelineDate(points[0].created_at)}</text
-            >
-            {#if points.length > 1}
+            {#each timelineTickIndices(points.length) as tickIndex (tickIndex)}
               <text
-                x={chartBounds.right}
+                x={timelineX(tickIndex, points.length)}
                 y={chartBounds.height - 8}
-                text-anchor="end"
+                text-anchor={points.length === 1 ? 'middle' : tickIndex === 0 ? 'start' : tickIndex === points.length - 1 ? 'end' : 'middle'}
                 class="fill-muted text-xs"
-                >{timelineDate(points[points.length - 1].created_at)}</text
-              >
-            {/if}
+              >{timelineAxisDate(points[tickIndex].created_at)}</text>
+            {/each}
           </svg>
         </div>
         {#if points.length > 1}
@@ -369,11 +376,9 @@
               {#each lines as line (line.row.key)}
                 <div class="flex items-center justify-between gap-3">
                   <dt class="flex min-w-0 items-center gap-2 break-words">
-                    <span
-                      class="size-2.5 shrink-0 rounded-full"
-                      style:background-color={line.color}
-                      aria-hidden="true"
-                    ></span>
+                    <svg aria-hidden="true" viewBox="0 0 24 10" class="h-2.5 w-6 shrink-0">
+                      <line x1="0" x2="24" y1="5" y2="5" stroke={line.color} stroke-width="2" stroke-dasharray={line.dash || undefined} />
+                    </svg>
                     {line.row.brand}
                   </dt>
                   <dd class="font-medium tabular-nums">

@@ -56,6 +56,9 @@ it('switches selected brands and chart metrics using the existing timeline', asy
   vi.stubGlobal('fetch', fetcher);
   render(AnalyticsCompetitors, props);
   await screen.findByRole('img', { name: 'График динамики конкурентов' });
+  const row = screen.getByRole('rowheader', { name: /Конкурент А/ });
+  expect(row.querySelector('svg line')?.getAttribute('stroke-dasharray')).toBeTruthy();
+
   await fireEvent.change(screen.getByLabelText('Метрика конкурентов'), {
     target: { value: 'share_of_voice' },
   });

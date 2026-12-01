@@ -70,6 +70,12 @@ it('renders loading, real metrics, period, and base-aware navigation', async () 
   finish(json(overviewFixture()));
   const cards = await screen.findByRole('region', { name: 'Ключевые показатели' });
   expect(within(cards).getAllByRole('article')).toHaveLength(8);
+  const sections = within(screen.getByRole('navigation', { name: 'Разделы отчёта' }));
+  for (const link of sections.getAllByRole('link')) {
+    const id = link.getAttribute('href')?.slice(1) ?? '';
+    expect(document.getElementById(id)).toBeTruthy();
+  }
+
   expect(within(cards).getByText(/65\s*%/)).toBeTruthy();
   expect(screen.getByText('2026-11-01 — 2026-11-30, UTC')).toBeTruthy();
   expect(refresh().disabled).toBe(false);

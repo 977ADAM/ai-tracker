@@ -184,6 +184,12 @@ def test_project_creation_configuration_two_measurements_and_delete(
     expect(page.locator("[data-measurement-report]")).to_contain_text(
         "2 из 2", timeout=15000
     )
+    expect(page.get_by_role("heading", name="Отчёт по замеру")).to_be_visible()
+    expect(page.get_by_role("complementary", name="История замеров").get_by_role("button", pressed=True)).to_be_visible()
+    expect(page.get_by_text("Упоминания бренда", exact=True)).to_be_visible()
+    assert page.locator("[data-measurement-report]").evaluate(
+        "element => Boolean(element.compareDocumentPosition(document.querySelector('[aria-label=\"Автоматизация и бюджет\"]')) & Node.DOCUMENT_POSITION_FOLLOWING)"
+    )
     expect(page.get_by_role("button", name="Читать полностью").first).to_be_visible(
         timeout=15000
     )

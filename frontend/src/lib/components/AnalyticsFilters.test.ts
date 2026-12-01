@@ -95,3 +95,13 @@ it('validates a reversed custom period and allows reset', async () => {
   await fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
   expect(onApply).toHaveBeenCalledWith({});
 });
+
+it('indicates an unapplied draft without applying it automatically', async () => {
+  const onApply = mount();
+  expect(screen.queryByText('Есть неприменённые изменения')).toBeNull();
+  await fireEvent.change(screen.getByLabelText('Модель'), { target: { value: modelKey } });
+  expect(screen.getByText('Есть неприменённые изменения')).toBeTruthy();
+  expect(onApply).not.toHaveBeenCalled();
+  await fireEvent.change(screen.getByLabelText('Модель'), { target: { value: '' } });
+  expect(screen.queryByText('Есть неприменённые изменения')).toBeNull();
+});

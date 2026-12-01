@@ -21,10 +21,10 @@
 </script>
 
 <div class="space-y-4">
-  <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
     <Card>
       <p class="text-xs text-muted">Видимость в ИИ</p>
-      <strong class="mt-2 block text-2xl text-ink">{percent(a.visibility)}</strong>
+      <strong class="mt-2 block text-3xl font-semibold text-ink tabular-nums">{percent(a.visibility)}</strong>
       {#if comparison.visibility_delta != null}
         <p
           class="mt-1 text-xs font-medium"
@@ -37,27 +37,42 @@
         </p>
       {/if}
     </Card>
+    <Card>
+      <p class="text-xs text-muted">Упоминания бренда</p>
+      <strong class="mt-2 block text-3xl font-semibold text-ink tabular-nums">{a.mentioned}<span class="text-base font-normal text-muted"> / {a.successful}</span></strong>
+      <p class="mt-1 text-xs text-muted">среди успешных ответов</p>
+    </Card>
+    <Card>
+      <p class="text-xs text-muted">Получено ответов</p>
+      <strong class="mt-2 block text-3xl font-semibold text-ink tabular-nums">{a.successful}<span class="text-base font-normal text-muted"> / {a.planned}</span></strong>
+      <p class="mt-1 text-xs text-muted">из запланированных</p>
+      {#if a.model_errors > 0}
+        <p class="mt-1 text-xs text-danger">Ошибок или прерванных: {a.model_errors}</p>
+      {/if}
+    </Card>
+  </div>
+  <div class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Тональность упоминаний" role="group">
     {#each categories as row (row.key)}
       <Card>
         <p class="flex items-center gap-2 text-xs text-muted">
           <span class="size-2 shrink-0 rounded-full" style:background={row.color} aria-hidden="true"
           ></span>{row.label}
         </p>
-        <strong class="mt-2 block text-2xl text-ink">{a.sentiment[row.key]}</strong>
+        <strong class="mt-2 block text-xl font-semibold text-ink tabular-nums">{a.sentiment[row.key]}</strong>
         <p class="mt-1 text-xs text-muted">тональность</p>
       </Card>
     {/each}
   </div>
   <section
-    class="rounded-2xl border border-line bg-panel p-4 sm:p-5"
+    class="rounded-lg border border-line bg-panel p-4 sm:p-5"
     aria-label="Распределение ответов"
   >
     <h2 class="font-semibold text-ink">Распределение ответов</h2>
     <p class="mt-1 text-xs leading-5 text-muted">
-      Доля каждой категории среди всех полученных ответов.
+      Доля каждой категории среди успешных ответов.
     </p>
     {#if a.successful > 0}
-      <dl class="mt-5 space-y-4">
+      <dl class="mt-4 grid gap-3 lg:grid-cols-2">
         {#each distribution as row (row.key)}
           <div>
             <div class="mb-1.5 flex items-center justify-between gap-3 text-xs">

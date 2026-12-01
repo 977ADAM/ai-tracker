@@ -129,9 +129,10 @@
 </script>
 
 <section
+  id="analytics-sources"
   aria-label="Источники цитирования"
   aria-busy={sourcesLoading}
-  class="space-y-4 rounded-xl border border-line bg-panel p-4 sm:p-5"
+  class="scroll-mt-24 space-y-3 rounded-lg border border-line bg-panel p-4"
 >
   <div>
     <h2 class="text-lg font-semibold text-ink">Источники цитирования</h2>
@@ -178,9 +179,9 @@
       {#if ranked.length === 0}
         <p class="text-sm text-muted">Нет доменов по этому запросу.</p>
       {:else}
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto rounded-md border border-line">
           <table aria-label="Рейтинг источников" class="w-full text-left text-sm">
-            <thead class="border-b border-line text-xs text-muted">
+            <thead class="border-b border-line bg-subtle text-xs text-muted">
               <tr>
                 {#each sourceColumns as column (column.key)}
                   <th
@@ -209,15 +210,15 @@
             <tbody>
               {#each visible as row (row.domain)}
                 {@const frequency = sourceFrequency(row, denominator)}
-                <tr class="border-b border-line last:border-0">
+                <tr class="border-b border-line last:border-0 hover:bg-hover">
                   <th
                     scope="row"
-                    class="max-w-xs px-3 py-3 text-left font-medium break-all text-ink"
+                    class="max-w-xs px-3 py-2 text-left font-medium break-all text-ink"
                     >{row.domain}</th
                   >
-                  <td class="px-3 py-3 tabular-nums">{number.format(row.answers)}</td>
-                  <td class="px-3 py-3 tabular-nums">{number.format(row.citations)}</td>
-                  <td class="min-w-28 px-3 py-3 tabular-nums">
+                  <td class="px-3 py-2 tabular-nums">{number.format(row.answers)}</td>
+                  <td class="px-3 py-2 tabular-nums">{number.format(row.citations)}</td>
+                  <td class="min-w-28 px-3 py-2 tabular-nums">
                     {analyticsPercent(frequency)}
                     {#if frequency !== null}
                       <div
@@ -264,9 +265,10 @@
 </section>
 
 <section
+  id="analytics-search"
   aria-label="Поисковая выдача Яндекса"
   aria-busy={searchLoading}
-  class="space-y-4 rounded-xl border border-line bg-panel p-4 sm:p-5"
+  class="scroll-mt-24 space-y-3 rounded-lg border border-line bg-panel p-4"
 >
   <div>
     <h2 class="text-lg font-semibold text-ink">Поисковая выдача Яндекса</h2>
@@ -298,9 +300,9 @@
       {#if sites.every((site) => site.successful === 0)}
         <p class="text-sm text-muted">В выбранных замерах нет успешных поисковых запросов.</p>
       {/if}
-      <div class="overflow-x-auto">
+      <div class="overflow-x-auto rounded-md border border-line">
         <table aria-label="Видимость сайтов в Яндексе" class="w-full text-left text-sm">
-          <thead class="border-b border-line text-xs text-muted">
+          <thead class="border-b border-line bg-subtle text-xs text-muted">
             <tr>
               {#each searchColumns as column (column.key)}
                 <th
@@ -329,18 +331,18 @@
           <tbody>
             {#each sites as site (JSON.stringify( [site.is_project_site, site.brand, site.site_url] ))}
               <tr
-                class="border-b border-line last:border-0"
+                class="border-b border-line last:border-0 hover:bg-hover"
                 class:bg-accent-soft={site.is_project_site}
               >
-                <th scope="row" class="max-w-xs px-3 py-3 text-left font-medium break-all text-ink">
+                <th scope="row" class="max-w-xs px-3 py-2 text-left font-medium break-all text-ink">
                   {site.brand}{site.is_project_site ? ' (проект)' : ''}
                   <span class="block text-xs font-normal text-muted">{site.site_url}</span>
                 </th>
-                <td class="px-3 py-3 whitespace-nowrap tabular-nums"
+                <td class="px-3 py-2 whitespace-nowrap tabular-nums"
                   >{number.format(site.found)} / {number.format(site.successful)}</td
                 >
-                <td class="px-3 py-3 tabular-nums">{analyticsPercent(site.visibility)}</td>
-                <td class="px-3 py-3 tabular-nums"
+                <td class="px-3 py-2 tabular-nums">{analyticsPercent(site.visibility)}</td>
+                <td class="px-3 py-2 tabular-nums"
                   >{site.average_position === null
                     ? '—'
                     : position.format(site.average_position)}</td

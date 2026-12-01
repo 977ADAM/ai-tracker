@@ -1,6 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import Button from '$lib/ui/Button.svelte';
+  import Badge from '$lib/ui/Badge.svelte';
   import {
+    hasAnalyticsDraftChanges,
     includeSelected,
     modelOptions,
     optionsScope,
@@ -42,6 +45,7 @@
   let draft = $state<AnalyticsQuery>(untrack(() => ({ ...applied })));
   let preset = $state<PeriodPreset | null>(untrack(() => periodPreset(applied)));
   let validation = $state('');
+  let dirty = $derived(hasAnalyticsDraftChanges(applied, draft));
   let scopeChanged = $derived(
     JSON.stringify(optionsScope(draft)) !== JSON.stringify(optionsScope(applied)),
   );
@@ -110,10 +114,15 @@
 <form
   aria-label="Фильтры аналитики"
   onsubmit={submit}
-  class="space-y-4 rounded-xl border border-line bg-panel p-4 sm:p-5"
+  class="space-y-3 rounded-lg border border-line bg-panel p-4"
 >
   <div>
-    <h2 class="text-lg font-semibold text-ink">Фильтры аналитики</h2>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-base font-semibold text-ink">Фильтры аналитики</h2>
+      <span aria-live="polite">
+        {#if dirty}<Badge tone="warning">Есть неприменённые изменения</Badge>{/if}
+      </span>
+    </div>
     <p class="mt-1 text-xs text-muted">
       Период и дата замеров определяются в UTC. Фильтры сохраняются в ссылке.
     </p>
@@ -131,7 +140,7 @@
           type="button"
           aria-pressed={preset === days}
           onclick={() => choosePeriod(days)}
-          class={`rounded-lg border border-line px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-accent ${preset === days ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-canvas'}`}
+          class={`rounded-md border border-line px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-accent ${preset === days ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-canvas'}`}
           >{days} дней</button
         >
       {/each}
@@ -139,7 +148,7 @@
         type="button"
         aria-pressed={preset === null}
         onclick={() => choosePeriod(null)}
-        class={`rounded-lg border border-line px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-accent ${preset === null ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-canvas'}`}
+        class={`rounded-md border border-line px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-accent ${preset === null ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-canvas'}`}
         >Свой период</button
       >
     </div>
@@ -152,7 +161,7 @@
             required
             value={draft.start_date ?? ''}
             onchange={(event) => changeScope({ start_date: event.currentTarget.value })}
-            class="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink"
+            class="min-h-9 min-w-0 rounded-md border border-line bg-panel px-3 py-1.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent"
           />
         </label>
         <label class="flex flex-col gap-1 text-xs font-medium text-muted"
@@ -162,7 +171,7 @@
             required
             value={draft.end_date ?? ''}
             onchange={(event) => changeScope({ end_date: event.currentTarget.value })}
-            class="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink"
+            class="min-h-9 min-w-0 rounded-md border border-line bg-panel px-3 py-1.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent"
           />
         </label>
       </div>
@@ -174,7 +183,7 @@
       <select
         value={draft.series_key ?? ''}
         onchange={(event) => changeScope({ series_key: event.currentTarget.value || undefined })}
-        class="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink"
+        class="min-h-9 min-w-0 rounded-md border border-line bg-panel px-3 py-1.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent"
       >
         <option value="">Автоматический выбор серии</option>
         {#each seriesOptions as item (item.value)}<option value={item.value}>{item.label}</option
@@ -190,7 +199,7 @@
           draft.model_key = event.currentTarget.value || undefined;
           draft.connection_id = undefined;
         }}
-        class="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink disabled:opacity-50"
+        class="min-h-9 min-w-0 rounded-md border border-line bg-panel px-3 py-1.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
       >
         <option value="">Все модели</option>
         {#if draft.connection_id && !draft.model_key}<option
@@ -209,7 +218,7 @@
         onchange={(event) => {
           draft.group = event.currentTarget.value || undefined;
         }}
-        class="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink disabled:opacity-50"
+        class="min-h-9 min-w-0 rounded-md border border-line bg-panel px-3 py-1.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
       >
         <option value="">Все группы</option>
         {#each groupItems as item (item.value)}<option value={item.value}>{item.label}</option
@@ -224,7 +233,7 @@
         onchange={(event) => {
           draft.category = event.currentTarget.value || undefined;
         }}
-        class="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink disabled:opacity-50"
+        class="min-h-9 min-w-0 rounded-md border border-line bg-panel px-3 py-1.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
       >
         <option value="">Все категории</option>
         {#each categoryItems as item (item.value)}<option value={item.value}>{item.label}</option
@@ -253,17 +262,8 @@
     >
   {/if}
   {#if validation}<p role="alert" class="text-sm text-danger">{validation}</p>{/if}
-  <div class="flex flex-wrap gap-2">
-    <button
-      type="submit"
-      class="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-accent"
-      >Применить фильтры</button
-    >
-    <button
-      type="button"
-      onclick={() => onApply({})}
-      class="rounded-xl border border-line px-4 py-2 text-sm font-medium hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent"
-      >Сбросить фильтры</button
-    >
+  <div class="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
+    <Button variant="ghost" onclick={() => onApply({})}>Сбросить фильтры</Button>
+    <Button variant="primary" type="submit">Применить фильтры</Button>
   </div>
 </form>

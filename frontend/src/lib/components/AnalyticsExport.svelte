@@ -32,9 +32,10 @@
 </script>
 
 <section
+  id="analytics-export"
   aria-label="Экспорт аналитики"
   aria-busy={pending !== null}
-  class="rounded-xl border border-line bg-panel p-4"
+  class="scroll-mt-24 rounded-lg border border-line bg-panel p-4"
 >
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="min-w-0 flex-[1_1_280px]">
@@ -52,6 +53,7 @@
     <div class="flex flex-wrap gap-2">
       {#each formats as format (format)}
         <Button
+          variant="secondary"
           disabled={pending !== null || !overview.series_key}
           loading={pending === format}
           onclick={() => download(format)}

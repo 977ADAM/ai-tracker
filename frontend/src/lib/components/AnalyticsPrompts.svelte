@@ -42,9 +42,10 @@
 </script>
 
 <section
+  id="analytics-prompts"
   aria-label="Аналитика промптов"
   aria-busy={loading}
-  class="space-y-4 rounded-xl border border-line bg-panel p-4 sm:p-5"
+  class="scroll-mt-24 space-y-3 rounded-lg border border-line bg-panel p-4"
 >
   <div>
     <h2 class="text-lg font-semibold text-ink">Аналитика промптов</h2>
