@@ -75,7 +75,7 @@
             <select
               bind:value={threshold}
               onchange={() => (page = 1)}
-              class="rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink"
+              class="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink"
             >
               <option value={0.25}>25%</option>
               <option value={0.5}>50%</option>
@@ -101,7 +101,7 @@
         bind:value={term}
         oninput={() => (page = 1)}
         placeholder={isPrompts ? 'Текст, группа или категория' : 'Название группы'}
-        class="rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink"
+        class="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink"
       />
     </label>
     <p class="text-xs text-muted">
@@ -184,7 +184,7 @@
                 >
                 {#if isPrompts}
                   <td class="min-w-32 px-3 py-3 text-xs">
-                    {#if assessment === 'weak'}<span class="font-medium text-amber-800"
+                    {#if assessment === 'weak'}<span class="font-medium text-warning"
                         >Слабый запрос</span
                       >
                     {:else if assessment === 'insufficient'}<span class="text-muted"

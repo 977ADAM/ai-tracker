@@ -15,10 +15,10 @@
 >
   {#if $notification}
     <div
-      class="flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink shadow-lg"
+      class="flex items-center gap-3 rounded-xl border border-line bg-panel px-4 py-3 text-sm text-ink shadow-lg"
     >
       <svg
-        class="size-5 shrink-0 text-teal-700"
+        class="size-5 shrink-0 text-secondary"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"

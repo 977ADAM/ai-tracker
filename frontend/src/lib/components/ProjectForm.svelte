@@ -29,7 +29,7 @@
   let error = $state('');
   let fieldErrors = $state<Record<string, string>>({});
   const inputClass =
-    'mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft';
+    'mt-2 w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft';
   const categories = [
     ['commercial', 'Коммерческий'],
     ['informational', 'Информационный'],
@@ -97,8 +97,10 @@
   }
 </script>
 
-<form onsubmit={save} class="space-y-8 rounded-2xl border border-line bg-white p-5 sm:p-8">
-  {#if error}<p role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>{/if}
+<form onsubmit={save} class="space-y-8 rounded-2xl border border-line bg-panel p-5 sm:p-8">
+  {#if error}<p role="alert" class="rounded-lg bg-danger-soft p-3 text-sm text-danger">
+      {error}
+    </p>{/if}
   <section>
     <h2 class="text-lg font-semibold">Основное</h2>
     <div class="mt-4 grid gap-5 sm:grid-cols-2">
@@ -109,7 +111,7 @@
             maxlength="100"
             required
             aria-invalid={!!fieldErrors.name}
-          />{#if fieldErrors.name}<span class="text-xs text-red-600">{fieldErrors.name}</span
+          />{#if fieldErrors.name}<span class="text-xs text-danger">{fieldErrors.name}</span
             >{/if}</label
         >{/if}<label class="text-sm font-medium"
         >Название бренда<input
@@ -118,7 +120,7 @@
           maxlength="100"
           required
           aria-invalid={!!fieldErrors.brand}
-        />{#if fieldErrors.brand}<span class="text-xs text-red-600">{fieldErrors.brand}</span
+        />{#if fieldErrors.brand}<span class="text-xs text-danger">{fieldErrors.brand}</span
           >{/if}</label
       ><label class="text-sm font-medium sm:col-span-2"
         >Сайт<input
@@ -129,7 +131,7 @@
           maxlength="2048"
           required
           aria-invalid={!!fieldErrors.site}
-        />{#if fieldErrors.site}<span class="text-xs text-red-600">{fieldErrors.site}</span
+        />{#if fieldErrors.site}<span class="text-xs text-danger">{fieldErrors.site}</span
           >{/if}</label
       >
     </div>
@@ -170,7 +172,7 @@
       <p class="mt-2 text-xs text-muted">
         Сохраняются в проекте и повторяются при каждом замере. До 400 символов и 40 слов.
       </p>
-      {#if fieldErrors.queries}<p role="alert" class="mt-2 text-sm text-red-600">
+      {#if fieldErrors.queries}<p role="alert" class="mt-2 text-sm text-danger">
           {fieldErrors.queries}
         </p>{/if}
       <div class="mt-4 space-y-3">
@@ -205,7 +207,7 @@
       <p class="mt-2 text-xs text-muted">
         Каждый запрос отправляется каждой выбранной модели. Подключения — в «Настройках API».
       </p>
-      {#if fieldErrors.models}<p role="alert" class="mt-2 text-sm text-red-600">
+      {#if fieldErrors.models}<p role="alert" class="mt-2 text-sm text-danger">
           {fieldErrors.models}
         </p>{/if}
       <div class="mt-4 grid gap-2 sm:grid-cols-2">
@@ -223,7 +225,7 @@
               ></span
             ></label
           >{/each}{#each ids.filter((id) => !providers.some((p) => p.id === id)) as id (id)}<label
-            class="rounded-lg border border-red-200 p-3 text-sm text-red-700"
+            class="rounded-lg border border-danger/30 p-3 text-sm text-danger"
             ><input type="checkbox" value={id} bind:group={ids} /> Удалённая модель — снимите выбор</label
           >{/each}
       </div>
@@ -289,7 +291,7 @@
     <button
       type="submit"
       disabled={saving}
-      class="rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
+      class="rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-on-accent disabled:opacity-50"
       >{saving ? 'Сохраняем…' : initial ? 'Сохранить проект' : 'Создать проект'}</button
     ><a
       href={initial ? resolve('/projects/[id]', { id: initial.id }) : resolve('/')}

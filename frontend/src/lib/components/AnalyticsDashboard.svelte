@@ -182,16 +182,16 @@
 <main class="mx-auto max-w-[1920px] space-y-4 px-4 py-5 sm:px-6">
   <nav
     aria-label="Хлебные крошки"
-    class="mb-6 flex min-w-0 items-center gap-3 rounded-lg bg-slate-50 px-3 py-3 text-xs text-slate-500"
+    class="mb-6 flex min-w-0 items-center gap-3 rounded-lg bg-subtle px-3 py-3 text-xs text-muted"
   >
     <a href={`${base}/`} class="shrink-0 hover:text-accent">Трекер ИИ</a>
     <span aria-hidden="true">›</span>
     <a href={`${base}/projects/${project.id}`} class="truncate hover:text-accent">{project.name}</a>
     <span aria-hidden="true">›</span>
-    <span aria-current="page" class="shrink-0 text-slate-600">Аналитика</span>
+    <span aria-current="page" class="shrink-0 text-muted">Аналитика</span>
   </nav>
 
-  <header class="rounded-2xl border border-line bg-white px-4 py-5 sm:px-6">
+  <header class="rounded-2xl border border-line bg-panel px-4 py-5 sm:px-6">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div class="min-w-0 flex-[1_1_280px]">
         <h1 class="text-2xl font-semibold tracking-tight text-ink">Аналитика проекта</h1>
@@ -201,7 +201,7 @@
         type="button"
         onclick={load}
         disabled={loading}
-        class="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
+        class="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
       >
         Обновить отчёт
       </button>
@@ -241,12 +241,12 @@
 
   <section aria-label="Отчёт аналитики" aria-busy={loading} class="space-y-4">
     {#if loading}
-      <p role="status" class="rounded-xl border border-line bg-white p-4 text-sm text-muted">
+      <p role="status" class="rounded-xl border border-line bg-panel p-4 text-sm text-muted">
         Загрузка аналитики…
       </p>
     {:else if error}
-      <div class="rounded-xl border border-line bg-white p-4">
-        <p role="alert" class="text-sm text-red-700">{error}</p>
+      <div class="rounded-xl border border-line bg-panel p-4">
+        <p role="alert" class="text-sm text-danger">{error}</p>
         <button
           type="button"
           onclick={load}
@@ -255,7 +255,7 @@
         >
       </div>
     {:else if report}
-      <section aria-label="Параметры отчёта" class="rounded-xl border border-line bg-white p-4">
+      <section aria-label="Параметры отчёта" class="rounded-xl border border-line bg-panel p-4">
         <h2 class="text-sm font-semibold">Период отчёта</h2>
         <p class="mt-1 text-sm text-ink">
           {report.period.start_date} — {report.period.end_date}, {report.period.timezone}
@@ -274,7 +274,7 @@
       {#if report.warnings.length}
         <section
           aria-label="Предупреждения аналитики"
-          class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+          class="rounded-xl border border-warning/30 bg-warning-soft p-4 text-sm text-warning"
         >
           <h2 class="font-semibold">Особенности отчёта</h2>
           <ul class="mt-1 list-disc space-y-1 pl-5">
@@ -285,7 +285,7 @@
         </section>
       {/if}
       {#if report.measurements.included === 0}
-        <div class="rounded-xl border border-line bg-white p-6 text-center">
+        <div class="rounded-xl border border-line bg-panel p-6 text-center">
           <h2 class="font-semibold">Нет данных для аналитики</h2>
           <p class="mt-2 text-sm text-muted">
             Нет замеров, соответствующих выбранным фильтрам. Измените фильтры или перейдите к
@@ -304,7 +304,7 @@
         {/if}
         <section aria-label="Ключевые показатели" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {#each cards as card (card.label)}
-            <article class="min-w-0 rounded-xl border border-line bg-white p-4">
+            <article class="min-w-0 rounded-xl border border-line bg-panel p-4">
               <h2 class="text-xs font-medium text-muted">{card.label}</h2>
               <p class="mt-2 text-2xl font-semibold break-all text-ink tabular-nums">
                 {card.value}

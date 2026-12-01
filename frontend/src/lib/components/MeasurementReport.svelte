@@ -55,7 +55,7 @@
           {snapshot.comparison.reason}
         </p>{/if}
     </div>
-    <section class="overflow-hidden rounded-xl border border-line bg-white">
+    <section class="overflow-hidden rounded-xl border border-line bg-panel">
       <h2 class="px-4 pt-4 font-semibold">Модели и позиция бренда</h2>
       <div class="overflow-x-auto">
         <table class="w-full">
@@ -84,7 +84,7 @@
         </table>
       </div>
     </section>
-    <section class="overflow-hidden rounded-xl border border-line bg-white">
+    <section class="overflow-hidden rounded-xl border border-line bg-panel">
       <h2 class="px-4 pt-4 font-semibold">Запросы</h2>
       <div class="overflow-x-auto">
         <table class="w-full">
@@ -107,7 +107,7 @@
         </table>
       </div>
     </section>
-    {#if a.groups?.length}<section class="overflow-hidden rounded-xl border border-line bg-white">
+    {#if a.groups?.length}<section class="overflow-hidden rounded-xl border border-line bg-panel">
         <h2 class="px-4 pt-4 font-semibold">Группы промптов</h2>
         <table class="w-full">
           <thead
@@ -125,7 +125,7 @@
         </table>
       </section>{/if}
     {#if a.competitors.length}<section
-        class="overflow-hidden rounded-xl border border-line bg-white"
+        class="overflow-hidden rounded-xl border border-line bg-panel"
       >
         <h2 class="px-4 pt-4 font-semibold">Конкуренты</h2>
         <table class="w-full">
@@ -144,7 +144,7 @@
         </table>
       </section>{/if}
   {/if}
-  {#if view === 'sources'}<section class="overflow-hidden rounded-xl border border-line bg-white">
+  {#if view === 'sources'}<section class="overflow-hidden rounded-xl border border-line bg-panel">
       <h2 class="px-4 pt-4 font-semibold">Цитирование сайта моделями</h2>
       <table class="w-full">
         <thead
@@ -164,7 +164,7 @@
         >
       </table>
     </section>
-    <section class="overflow-hidden rounded-xl border border-line bg-white">
+    <section class="overflow-hidden rounded-xl border border-line bg-panel">
       <h2 class="px-4 pt-4 font-semibold">Источники</h2>
       {#if a.sources.length}<table class="w-full">
           <thead
@@ -182,7 +182,7 @@
         </p>{/if}
     </section>
   {/if}
-  <section class="overflow-hidden rounded-xl border border-line bg-white">
+  <section class="overflow-hidden rounded-xl border border-line bg-panel">
     <h2 class="px-4 pt-4 font-semibold">
       {view === 'sources' ? 'Ответы с веб-поиском' : 'Ответы моделей'}
     </h2>
@@ -235,7 +235,7 @@
       >{/if}
   </section>
   {#if view === 'mentions' && snapshot.snapshot.project.yandex_enabled}<section
-      class="overflow-hidden rounded-xl border border-line bg-white"
+      class="overflow-hidden rounded-xl border border-line bg-panel"
     >
       <h2 class="px-4 pt-4 font-semibold">
         Яндекс · регион {snapshot.snapshot.project.yandex_region}

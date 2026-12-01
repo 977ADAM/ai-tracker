@@ -15,11 +15,11 @@
 <dialog
   bind:this={dialog}
   onclose={onClose}
-  class="m-auto max-h-[85vh] w-[calc(100%_-_2rem)] max-w-3xl rounded-2xl border border-line bg-white p-0 text-ink shadow-2xl backdrop:bg-black/40"
+  class="m-auto max-h-[85vh] w-[calc(100%_-_2rem)] max-w-3xl rounded-2xl border border-line bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/40"
   aria-labelledby="answer-title"
 >
   <div
-    class="sticky top-0 flex items-start justify-between gap-4 border-b border-line bg-white p-5"
+    class="sticky top-0 flex items-start justify-between gap-4 border-b border-line bg-panel p-5"
   >
     <div>
       <h2 id="answer-title" class="text-lg font-semibold">{row.query}</h2>
@@ -32,7 +32,7 @@
     >
   </div>
   <div class="p-5">
-    <div class="prose prose-sm max-w-none">{@html html}</div>
+    <div class="prose prose-sm max-w-none dark:prose-invert">{@html html}</div>
     {#if row.brand_mentioned}<div class="mt-6 rounded-xl bg-canvas p-4">
         <h3 class="text-sm font-semibold">
           Тональность: {sentimentLabels[row.sentiment?.label ?? 'unknown']}

@@ -13,7 +13,12 @@
   } = $props();
   const tooltipId = $props.id();
   let expanded = $state(false);
-  const colors = ['#76b719', '#ffc34d', '#ff6669', '#aeb8c3'];
+  const colors = [
+    'var(--ui-chart-positive)',
+    'var(--ui-chart-neutral)',
+    'var(--ui-chart-negative)',
+    'var(--ui-chart-unknown)',
+  ];
   let parts = $derived([
     sentiment.positive,
     sentiment.neutral,
@@ -47,7 +52,7 @@
     }}
   >
     <svg viewBox="0 0 120 120" class="size-full -rotate-90" aria-hidden="true">
-      <circle cx="60" cy="60" r="50" fill="none" stroke="#eff3f7" stroke-width="12" />
+      <circle cx="60" cy="60" r="50" fill="none" stroke="var(--ui-chart-track)" stroke-width="12" />
       {#each segments as segment (segment)}
         <circle
           cx="60"
@@ -63,31 +68,31 @@
       {/each}
     </svg>
     <div class="absolute inset-0 flex flex-col items-center justify-center">
-      <strong class="text-[clamp(24px,2.3vw,32px)] tracking-tight text-slate-600"
+      <strong class="text-[clamp(24px,2.3vw,32px)] tracking-tight text-muted"
         >{visibility == null ? '—' : Math.round(visibility * 100) + '%'}</strong
       >
       {#if delta != null}<span
           title="Изменение видимости к предыдущему замеру, в процентных пунктах"
           class="mt-1 text-xs font-semibold"
-          class:text-red-600={delta < 0}
-          class:text-lime-700={delta > 0}
-          class:text-slate-500={delta === 0}>{delta > 0 ? '+' : ''}{delta} п.п.</span
+          class:text-danger={delta < 0}
+          class:text-success={delta > 0}
+          class:text-muted={delta === 0}>{delta > 0 ? '+' : ''}{delta} п.п.</span
         >{/if}
     </div>
   </button>
   <div
     id={tooltipId}
     role="tooltip"
-    class={`ring-tooltip absolute bottom-full left-0 z-20 mb-2 w-60 rounded-xl border border-line bg-white p-3 text-xs leading-5 text-slate-700 shadow-lg ${expanded ? 'block' : 'hidden group-focus-within:block group-hover:block'}`}
+    class={`ring-tooltip absolute bottom-full left-0 z-20 mb-2 w-60 rounded-xl border border-line bg-panel p-3 text-xs leading-5 text-ink shadow-lg ${expanded ? 'block' : 'hidden group-focus-within:block group-hover:block'}`}
   >
     <p class="mb-1 font-semibold">Распределение ответов</p>
     {#if successful > 0}
       <dl class="space-y-1">
-        {#each [{ label: 'Положительные', value: sentiment.positive, color: colors[0] }, { label: 'Нейтральные', value: sentiment.neutral, color: colors[1] }, { label: 'Отрицательные', value: sentiment.negative, color: colors[2] }, { label: 'Тональность не определена', value: sentiment.unknown, color: colors[3] }, { label: 'Без упоминания бренда', value: withoutMention, color: '#eff3f7' }] as row (row.label)}
+        {#each [{ label: 'Положительные', value: sentiment.positive, color: colors[0] }, { label: 'Нейтральные', value: sentiment.neutral, color: colors[1] }, { label: 'Отрицательные', value: sentiment.negative, color: colors[2] }, { label: 'Тональность не определена', value: sentiment.unknown, color: colors[3] }, { label: 'Без упоминания бренда', value: withoutMention, color: 'var(--ui-chart-track)' }] as row (row.label)}
           <div class="flex items-center justify-between gap-3">
             <dt class="flex items-center gap-2">
               <span
-                class="size-2 shrink-0 rounded-full border border-slate-300"
+                class="size-2 shrink-0 rounded-full border border-line"
                 style:background={row.color}
                 aria-hidden="true"
               ></span>{row.label}
@@ -96,7 +101,7 @@
           </div>
         {/each}
       </dl>
-      <p class="mt-2 border-t border-line pt-2 text-slate-600">Всего получено: {successful}</p>
+      <p class="mt-2 border-t border-line pt-2 text-muted">Всего получено: {successful}</p>
     {:else}
       <p>Успешных ответов пока нет.</p>
     {/if}

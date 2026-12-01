@@ -106,7 +106,7 @@
 <section
   aria-label="Историческая динамика"
   aria-busy={loading}
-  class="space-y-4 rounded-xl border border-line bg-white p-4 sm:p-5"
+  class="space-y-4 rounded-xl border border-line bg-panel p-4 sm:p-5"
 >
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
@@ -118,7 +118,7 @@
         Метрика графика
         <select
           bind:value={metric}
-          class="max-w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent"
+          class="max-w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent"
         >
           {#each timelineMetrics as item (item.key)}
             <option value={item.key}>{item.label}</option>
@@ -131,7 +131,7 @@
   {#if loading}
     <p role="status" class="text-sm text-muted">Загрузка динамики…</p>
   {:else if error}
-    <p role="alert" class="text-sm text-red-700">{error}</p>
+    <p role="alert" class="text-sm text-danger">{error}</p>
     <button
       type="button"
       onclick={initial && onReload ? onReload : load}
@@ -196,7 +196,7 @@
                   cy={dot.y}
                   r={selectedIndex === index ? 5 : 3}
                   stroke-width="1.5"
-                  class={dot.complete ? 'fill-accent stroke-white' : 'fill-white stroke-accent'}
+                  class={dot.complete ? 'fill-accent stroke-panel' : 'fill-panel stroke-accent'}
                 >
                   <title
                     >{timelineDate(points[index].created_at)}: {analyticsPercent(

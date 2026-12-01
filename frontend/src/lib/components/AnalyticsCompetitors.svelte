@@ -47,7 +47,14 @@
   let pending = false;
 
   const maxBrands = 6;
-  const colors = ['#1769e0', '#b45309', '#047857', '#9333ea', '#be123c', '#475569'];
+  const colors = [
+    'var(--ui-accent)',
+    'var(--ui-chart-competitor-2)',
+    'var(--ui-chart-competitor-3)',
+    'var(--ui-chart-competitor-4)',
+    'var(--ui-chart-competitor-5)',
+    'var(--ui-chart-competitor-6)',
+  ];
   const ticks = [0, 25, 50, 75, 100];
   const columns = [
     { key: 'brand', label: 'Бренд' },
@@ -128,7 +135,7 @@
 <section
   aria-label="Конкурентная аналитика"
   aria-busy={loading}
-  class="space-y-4 rounded-xl border border-line bg-white p-4 sm:p-5"
+  class="space-y-4 rounded-xl border border-line bg-panel p-4 sm:p-5"
 >
   <div>
     <h2 class="text-lg font-semibold text-ink">Конкурентная аналитика</h2>
@@ -137,7 +144,7 @@
   {#if loading}
     <p role="status" class="text-sm text-muted">Загрузка конкурентов…</p>
   {:else if error}
-    <p role="alert" class="text-sm text-red-700">{error}</p>
+    <p role="alert" class="text-sm text-danger">{error}</p>
     <button
       type="button"
       onclick={initial && onReload ? onReload : load}
@@ -217,7 +224,7 @@
                 </td>
                 <td
                   class="px-2 py-3 tabular-nums"
-                  class:text-red-700={(row.competitive_gap_pp ?? 0) < 0}
+                  class:text-danger={(row.competitive_gap_pp ?? 0) < 0}
                 >
                   {formatTimelineDelta(row.competitive_gap_pp)}
                 </td>
@@ -241,7 +248,7 @@
           Метрика конкурентов
           <select
             bind:value={metric}
-            class="rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent"
+            class="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent"
           >
             <option value="visibility">Видимость</option>
             <option value="share_of_voice">Share of Voice</option>
@@ -307,7 +314,7 @@
                     cx={dot.x}
                     cy={dot.y}
                     r={i === index ? 5 : 3}
-                    fill={dot.complete ? line.color : 'white'}
+                    fill={dot.complete ? line.color : 'var(--ui-panel)'}
                     stroke={line.color}
                   >
                     <title

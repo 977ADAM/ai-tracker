@@ -49,15 +49,15 @@
 
 <nav
   aria-label="Хлебные крошки"
-  class="mb-6 flex min-w-0 items-center gap-3 rounded-lg bg-slate-50 px-3 py-3 text-xs text-slate-500"
+  class="mb-6 flex min-w-0 items-center gap-3 rounded-lg bg-subtle px-3 py-3 text-xs text-muted"
 >
   <a href={`${base}/`} aria-label="Главная" class="hover:text-accent">⌂</a><span aria-hidden="true"
     >›</span
   ><a href={`${base}/`} aria-label="Проекты" class="shrink-0 hover:text-accent">Трекер ИИ</a><span
     aria-hidden="true">›</span
-  ><span aria-current="page" class="truncate text-slate-600">{project.name}</span>
+  ><span aria-current="page" class="truncate text-muted">{project.name}</span>
 </nav>
-<header class="rounded-2xl border border-line bg-white px-4 py-5 sm:px-6">
+<header class="rounded-2xl border border-line bg-panel px-4 py-5 sm:px-6">
   <div class="flex flex-wrap items-start justify-between gap-4">
     <div class="min-w-0 flex-[1_1_280px]">
       {#if editing}<form onsubmit={rename} class="flex flex-wrap items-center gap-2">
@@ -66,15 +66,16 @@
             bind:value={name}
             maxlength="100"
             required
-            class="min-w-40 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-base"
+            class="min-w-40 flex-1 rounded-lg border border-line px-3 py-2 text-base"
           /><button
             disabled={busy}
-            class="rounded-lg bg-accent px-3 py-2 text-xs font-medium text-white">Сохранить</button
-          ><button type="button" onclick={() => (editing = false)} class="text-xs text-slate-500"
+            class="rounded-lg bg-accent px-3 py-2 text-xs font-medium text-on-accent"
+            >Сохранить</button
+          ><button type="button" onclick={() => (editing = false)} class="text-xs text-muted"
             >Отмена</button
           >
         </form>
-        {#if error}<p role="alert" class="mt-2 text-xs text-red-600">{error}</p>{/if}{:else}<div
+        {#if error}<p role="alert" class="mt-2 text-xs text-danger">{error}</p>{/if}{:else}<div
           class="flex min-w-0 items-start gap-2"
         >
           <h1
@@ -87,11 +88,11 @@
             aria-label="Изменить название проекта"
             disabled={busy}
             onclick={edit}
-            class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg text-lg text-slate-500 hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+            class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg text-lg text-muted hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
             >✎</button
           >
         </div>{/if}
-      <p class="mt-2 text-sm text-slate-500">Бренд: <strong>«{project.brand}»</strong></p>
+      <p class="mt-2 text-sm text-muted">Бренд: <strong>«{project.brand}»</strong></p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <button
@@ -99,7 +100,7 @@
         title="Запустить новый замер"
         disabled={busy || active || !ready}
         onclick={onStart}
-        class="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
+        class="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
         ><span aria-hidden="true">↻</span>Запустить замер</button
       ><a
         href={`${base}/projects/${project.id}/settings`}

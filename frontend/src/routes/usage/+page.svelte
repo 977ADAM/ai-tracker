@@ -19,9 +19,9 @@
   let report = $state<UsageReport | null>(null);
   let busy = $state(false);
   let error = $state('');
-  const field = 'rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink';
+  const field = 'rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink';
   const button =
-    'rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium hover:bg-canvas disabled:opacity-50';
+    'rounded-lg border border-line bg-panel px-3 py-2 text-sm font-medium hover:bg-canvas disabled:opacity-50';
 
   async function load() {
     if (busy) return;
@@ -76,7 +76,7 @@
 <svelte:head><title>Расходы — ИИ-трекинг</title></svelte:head>
 
 {#snippet breakdown(title: string, data: UsageBreakdown, kind: string)}
-  <section class="min-w-0 rounded-xl border border-line bg-white p-4">
+  <section class="min-w-0 rounded-xl border border-line bg-panel p-4">
     <h2 class="mb-2 text-sm font-semibold">{title}</h2>
     {#if data.items.length < data.total_groups}
       <p class="mb-2 text-xs text-muted">
@@ -149,7 +149,7 @@
     началу вызова (UTC).
   </p>
   <form
-    class="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-white p-4"
+    class="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-panel p-4"
     onsubmit={(e) => {
       e.preventDefault();
       void load();
@@ -199,7 +199,7 @@
       >{busy ? 'Загрузка…' : 'Обновить отчёт'}</button
     >
   </form>
-  {#if error}<p role="alert" class="text-sm text-red-700">{error}</p>{/if}
+  {#if error}<p role="alert" class="text-sm text-danger">{error}</p>{/if}
   {#if report}
     <p class="text-xs text-muted">
       Отчёт за {report.query.start_date} — {report.query.end_date}, UTC. {report.query.scope ===
@@ -211,14 +211,14 @@
       {report.query.measurement_id ? `· Замер: ${report.query.measurement_id}` : ''}
     </p>
     <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Итоги отчёта">
-      <div class="rounded-xl border border-line bg-white p-4">
+      <div class="rounded-xl border border-line bg-panel p-4">
         <p class="text-xs text-muted">Известная стоимость</p>
         <p class="text-xl font-bold break-all tabular-nums">{usd(report.totals.cost_usd)}</p>
         <p class="text-xs text-muted">
           Рассчитано {report.totals.priced_attempts} из {report.totals.attempts} вызовов
         </p>
       </div>
-      <div class="rounded-xl border border-line bg-white p-4">
+      <div class="rounded-xl border border-line bg-panel p-4">
         <p class="text-xs text-muted">Вызовы без стоимости</p>
         <p class="text-xl font-bold">
           {report.totals.unknown_cost_attempts + report.totals.unpriced_attempts}
@@ -228,14 +228,14 @@
             .unknown_cost_attempts}
         </p>
       </div>
-      <div class="rounded-xl border border-line bg-white p-4">
+      <div class="rounded-xl border border-line bg-panel p-4">
         <p class="text-xs text-muted">Известные токены</p>
         <p class="text-xl font-bold break-all">{report.totals.total_tokens ?? '—'}</p>
         <p class="text-xs text-muted">
           Вход: {report.totals.input_tokens ?? '—'} · Выход: {report.totals.output_tokens ?? '—'}
         </p>
       </div>
-      <div class="rounded-xl border border-line bg-white p-4">
+      <div class="rounded-xl border border-line bg-panel p-4">
         <p class="text-xs text-muted">Поисковые вызовы</p>
         <p class="text-xl font-bold">{report.totals.search_calls ?? '—'}</p>
         <p class="text-xs text-muted">Незавершённые попытки: {report.totals.started_attempts}</p>

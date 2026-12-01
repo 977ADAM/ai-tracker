@@ -44,7 +44,7 @@
 <section
   aria-label="Аналитика промптов"
   aria-busy={loading}
-  class="space-y-4 rounded-xl border border-line bg-white p-4 sm:p-5"
+  class="space-y-4 rounded-xl border border-line bg-panel p-4 sm:p-5"
 >
   <div>
     <h2 class="text-lg font-semibold text-ink">Аналитика промптов</h2>
@@ -57,7 +57,7 @@
   {#if loading}
     <p role="status" class="text-sm text-muted">Загрузка аналитики промптов…</p>
   {:else if error}
-    <p role="alert" class="text-sm text-red-700">{error}</p>
+    <p role="alert" class="text-sm text-danger">{error}</p>
     <button
       type="button"
       onclick={initial && onReload ? onReload : load}

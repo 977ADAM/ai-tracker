@@ -88,7 +88,7 @@ it('shows truthful visibility, sentiment and partial coverage', () => {
   expect(screen.getByText('43%')).toBeTruthy();
   expect(screen.getByText('Изменения — к предыдущему замеру')).toBeTruthy();
   expect(screen.getByText('Всего упоминаний').parentElement?.textContent).toContain('32 из 75');
-  expect(screen.getByText('+1').className).toContain('text-red-600');
+  expect(screen.getByText('+1').className).toContain('text-danger');
   expect(
     screen.getByTitle('Последний завершённый замер: 09.10.2026 15:00 · московское время'),
   ).toBeTruthy();

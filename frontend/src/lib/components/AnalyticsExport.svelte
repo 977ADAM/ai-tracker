@@ -33,7 +33,7 @@
 <section
   aria-label="Экспорт аналитики"
   aria-busy={pending !== null}
-  class="rounded-xl border border-line bg-white p-4"
+  class="rounded-xl border border-line bg-panel p-4"
 >
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="min-w-0 flex-[1_1_280px]">
@@ -67,6 +67,6 @@
     <p role="status" class="mt-2 text-sm text-muted">Подготовка {pending.toUpperCase()}…</p>
   {/if}
   {#if error}
-    <p role="alert" class="mt-2 text-sm text-red-700">{error}</p>
+    <p role="alert" class="mt-2 text-sm text-danger">{error}</p>
   {/if}
 </section>

@@ -31,7 +31,7 @@
 </svelte:head>
 
 {#if navigationError}
-  <p role="alert" class="p-4 text-sm text-red-700">{navigationError}</p>
+  <p role="alert" class="p-4 text-sm text-danger">{navigationError}</p>
 {/if}
 
 {#key data.project.id}

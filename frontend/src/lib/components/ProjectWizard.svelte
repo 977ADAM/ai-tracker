@@ -55,7 +55,7 @@
   let dialog: HTMLDialogElement;
   const labels = ['Бренд и сайт', 'Описание', 'Промпты', 'Конкуренты', 'Нейросети', 'Запуск'];
   const input =
-    'mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm text-slate-700 outline-none focus:border-accent focus:ring-1 focus:ring-accent';
+    'mt-2 w-full rounded-lg border border-line bg-panel px-3 py-3 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent';
   let estimate = $derived(queries.length * ids.length);
   let selectable = $derived(providers.slice(0, 5).map((p) => p.id));
   let allSelected = $derived(selectable.length > 0 && selectable.every((id) => ids.includes(id)));
@@ -240,7 +240,7 @@
     e.preventDefault();
     void leave();
   }}
-  class="wizard-dialog m-auto max-h-[95vh] w-[calc(100%_-_1rem)] max-w-4xl rounded-xl border-0 bg-white p-0 text-slate-700 shadow-2xl backdrop:bg-black/40"
+  class="wizard-dialog m-auto max-h-[95vh] w-[calc(100%_-_1rem)] max-w-4xl rounded-xl border-0 bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/40"
   aria-labelledby="wizard-title"
 >
   <div class="flex items-center justify-between gap-4 px-5 pt-6 sm:px-7">
@@ -249,14 +249,14 @@
     </h1>
     <button
       aria-label="Закрыть мастер"
-      class="size-8 rounded-lg text-2xl text-slate-400 hover:bg-slate-100"
+      class="size-8 rounded-lg text-2xl text-muted hover:bg-subtle"
       onclick={leave}>×</button
     >
   </div>
   <div class="px-5 pt-6 sm:px-7">
     <nav
       aria-label="Шаги создания проекта"
-      class="flex gap-2 overflow-x-auto rounded-full bg-slate-100 px-3 py-2"
+      class="flex gap-2 overflow-x-auto rounded-full bg-subtle px-3 py-2"
     >
       {#each labels as label, i (label)}<button
           disabled={i + 1 > reached || busy || generating || importing}
@@ -265,25 +265,25 @@
             error = '';
           }}
           aria-current={step === i + 1 ? 'step' : undefined}
-          class={`flex shrink-0 items-center gap-2 rounded-full px-2 py-1 text-xs ${step === i + 1 ? 'bg-accent font-semibold text-white' : i + 1 < step ? 'text-accent' : 'text-slate-500'}`}
+          class={`flex shrink-0 items-center gap-2 rounded-full px-2 py-1 text-xs ${step === i + 1 ? 'bg-accent font-semibold text-on-accent' : i + 1 < step ? 'text-accent' : 'text-muted'}`}
           ><span
-            class={`grid size-5 place-items-center rounded-full border ${i + 1 < step ? 'border-accent bg-accent text-white' : 'border-current'}`}
+            class={`grid size-5 place-items-center rounded-full border ${i + 1 < step ? 'border-accent bg-accent text-on-accent' : 'border-current'}`}
             >{i + 1 < step ? '✓' : i + 1}</span
           >{label}</button
-        >{#if i < 5}<span class="my-auto text-slate-300" aria-hidden="true">›</span>{/if}{/each}
+        >{#if i < 5}<span class="my-auto text-muted" aria-hidden="true">›</span>{/if}{/each}
     </nav>
   </div>
   <div class="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-7">
     <h2 class={`text-2xl font-semibold tracking-tight ${step === 5 ? 'sr-only' : ''}`}>
       {step === 4 ? 'Бренды конкурентов' : labels[step - 1]}
     </h2>
-    {#if error}<p role="alert" class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+    {#if error}<p role="alert" class="mt-4 rounded-lg bg-danger-soft p-3 text-sm text-danger">
         {error}
       </p>{/if}
-    {#if warning}<p role="status" class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+    {#if warning}<p role="status" class="mt-4 rounded-lg bg-warning-soft p-3 text-sm text-warning">
         {warning}
       </p>{/if}
-    {#if sources.length}<details open class="mt-4 rounded-lg bg-slate-50 p-3 text-sm">
+    {#if sources.length}<details open class="mt-4 rounded-lg bg-subtle p-3 text-sm">
         <summary class="cursor-pointer font-semibold"
           >Источники поиска DeepSeek ({sources.length})</summary
         >
@@ -293,11 +293,11 @@
                 href={source.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="text-blue-700 underline">{source.title}</a
+                class="text-accent underline">{source.title}</a
               >
             </li>{/each}
         </ul>
-        <p class="mt-2 text-xs text-slate-500">Проверьте предложение перед сохранением.</p>
+        <p class="mt-2 text-xs text-muted">Проверьте предложение перед сохранением.</p>
       </details>{/if}
     {#if generating}<p
         role="status"
@@ -305,13 +305,13 @@
       >
         DeepSeek ищет сведения и готовит предложения…
       </p>{/if}
-    {#if step === 1}<p class="mt-4 text-sm text-slate-500">
+    {#if step === 1}<p class="mt-4 text-sm text-muted">
         Укажите название бренда для поиска упоминаний, а сайт — для проверки цитируемости в ИИ.
       </p>
       <div class="mt-7 space-y-5">
-        <label class="block text-sm text-slate-400"
+        <label class="block text-sm text-muted"
           ><span class="flex justify-between"
-            ><span>Бренд <span class="text-red-400">*</span></span><span class="text-xs"
+            ><span>Бренд <span class="text-danger">*</span></span><span class="text-xs"
               >{brand.length} / 100</span
             ></span
           ><input
@@ -323,8 +323,8 @@
             placeholder="Например, Додо Пицца"
           /></label
         >
-        <p class="-mt-3 text-xs text-slate-500">Пример: Додо Пицца</p>
-        <label class="block text-sm text-slate-400"
+        <p class="-mt-3 text-xs text-muted">Пример: Додо Пицца</p>
+        <label class="block text-sm text-muted"
           ><span class="flex justify-between"
             ><span>Сайт</span><span class="text-xs">{site.length} / 2048</span></span
           ><input
@@ -335,24 +335,24 @@
             placeholder="dodopizza.ru"
           /></label
         >
-        <p class="-mt-3 text-xs text-slate-500">
+        <p class="-mt-3 text-xs text-muted">
           Сохраним как {savedHost() || 'example.ru'}, {subdomains ? 'с учётом' : 'без учёта'} поддоменов
         </p>
-        <label class="flex items-center gap-3 text-sm text-slate-500"
+        <label class="flex items-center gap-3 text-sm text-muted"
           ><input type="checkbox" bind:checked={subdomains} class="size-5 accent-accent" />Учитывать
           поддомены сайта</label
         >
       </div>
-    {:else if step === 2}<p class="mt-4 max-w-2xl text-sm leading-relaxed text-slate-500">
+    {:else if step === 2}<p class="mt-4 max-w-2xl text-sm leading-relaxed text-muted">
         Добавьте описание бренда и варианты его названия — синонимы и сокращения.<br />Так проверка
         упоминаний будет точнее. DeepSeek использует встроенный веб-поиск. Генерация новых
         предложений выполняется при переходе на шаг и расходует токены служебной модели. Приложение
         не загружает ваш сайт напрямую.
       </p>
       <div class="mt-7 space-y-5">
-        <label class="block text-sm text-slate-400"
+        <label class="block text-sm text-muted"
           ><span class="flex justify-between"
-            ><span>Описание бренда <span class="text-red-400">*</span></span><span class="text-xs"
+            ><span>Описание бренда <span class="text-danger">*</span></span><span class="text-xs"
               >{description.length} / 500</span
             ></span
           ><textarea
@@ -362,17 +362,17 @@
             class={input}
             placeholder="Введите описание бренда"></textarea></label
         >
-        <p class="-mt-3 text-xs text-slate-500">
+        <p class="-mt-3 text-xs text-muted">
           Пример: Международная сеть пиццерий. Пицца и доставка — основной продукт.
         </p>
-        <label class="block text-sm text-slate-400"
+        <label class="block text-sm text-muted"
           >Варианты названия бренда: синонимы/сокращения<textarea
             bind:value={aliases}
             rows="3"
             class={input}
             placeholder="Введите варианты названия бренда, каждый с новой строки"></textarea></label
         >
-        <p class="-mt-3 text-xs text-slate-500">
+        <p class="-mt-3 text-xs text-muted">
           Пример:<br />Додо Пицца<br />Додопицца<br />Dodo Pizza
         </p>
       </div>
@@ -380,7 +380,7 @@
         <button
           disabled={busy || generating || importing}
           onclick={() => generate('description')}
-          class="rounded-lg bg-slate-400 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
+          class="rounded-lg bg-subtle px-5 py-3 text-sm font-semibold text-ink disabled:opacity-50"
           >✧ Сгенерировать</button
         >
       </div>
@@ -391,15 +391,14 @@
         {generating}
         onGenerate={(count) => generate('queries', count)}
       />
-    {:else if step === 4}<p class="mt-4 text-sm text-slate-500">
+    {:else if step === 4}<p class="mt-4 text-sm text-muted">
         Выберите конкурентов, чтобы видеть их упоминания по вашим промптам и сравнить видимость
         брендов.
       </p>
       <div class="mt-12">
         <label class="block text-sm"
           ><span class="flex justify-between"
-            ><span>Бренд</span><span class="text-xs text-slate-400"
-              >{competitorInput.length} / 100</span
+            ><span>Бренд</span><span class="text-xs text-muted">{competitorInput.length} / 100</span
             ></span
           >
           <div class="mt-2 flex gap-4">
@@ -408,7 +407,7 @@
               disabled={busy || generating || importing}
               bind:value={competitorInput}
               maxlength="100"
-              class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-3 text-sm outline-none focus:border-accent"
+              class="min-w-0 flex-1 rounded-lg border border-line px-3 py-3 text-sm outline-none focus:border-accent"
               placeholder="Введите бренд или сайт конкурента"
             /><button
               disabled={busy ||
@@ -417,25 +416,25 @@
                 !competitorInput.trim() ||
                 competitors.length >= 10}
               onclick={addCompetitor}
-              class="rounded-lg bg-slate-400 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40"
+              class="rounded-lg bg-subtle px-5 py-3 text-sm font-semibold text-ink disabled:opacity-40"
               >＋ Добавить</button
             >
           </div></label
         >
-        <p class="mt-2 text-xs text-slate-400">
+        <p class="mt-2 text-xs text-muted">
           Например, бренд конкурента или competitor.ru. Сайт необязателен для проверки упоминаний.
         </p>
       </div>
       <div class="mt-5 flex flex-wrap gap-2">
         {#each competitors as c, i (c)}<span
-            class="inline-flex items-center gap-3 rounded-lg bg-slate-100 px-3 py-2 text-sm"
-            >{c.brand}{#if c.site_url}<span class="text-xs text-slate-400"
+            class="inline-flex items-center gap-3 rounded-lg bg-subtle px-3 py-2 text-sm"
+            >{c.brand}{#if c.site_url}<span class="text-xs text-muted"
                 >{c.site_url.replace(/^https?:\/\//, '')}</span
               >{/if}<button
               aria-label={`Удалить конкурента ${i + 1}`}
               disabled={busy || generating || importing}
               onclick={() => (competitors = competitors.filter((_, n) => n !== i))}
-              class="text-lg text-slate-400">×</button
+              class="text-lg text-muted">×</button
             ></span
           >{/each}
       </div>
@@ -443,18 +442,18 @@
         <button
           disabled={busy || generating || importing}
           onclick={() => generate('competitors')}
-          class="rounded-lg bg-slate-400 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
+          class="rounded-lg bg-subtle px-5 py-3 text-sm font-semibold text-ink disabled:opacity-50"
           >✧ Сгенерировать</button
         >
       </div>
-    {:else if step === 5}<p class="text-sm text-slate-500">
+    {:else if step === 5}<p class="text-sm text-muted">
         Выберите нейросети, в которых хотите проверить упоминания и цитируемость по промптам. До
         пяти моделей.
       </p>
       <div class="mt-6 overflow-x-auto">
         <table class="w-full text-sm">
           <thead
-            ><tr class="border-b border-slate-200"
+            ><tr class="border-b border-line"
               ><th class="py-4 text-left"
                 ><label class="inline-flex items-center gap-4"
                   ><input
@@ -466,14 +465,14 @@
                     class="model-toggle"
                   />{providers.length > 5 ? 'Все (до 5)' : 'Все'}</label
                 ></th
-              ><th class="px-3 py-4 text-center text-xs font-normal text-slate-400"
+              ><th class="px-3 py-4 text-center text-xs font-normal text-muted"
                 >Вызовы API:<br /><strong class="mt-1 block">1 промпт</strong></th
-              ><th class="px-3 py-4 text-center text-xs font-normal text-slate-400"
+              ><th class="px-3 py-4 text-center text-xs font-normal text-muted"
                 >Все промпты<br /><strong class="mt-1 block">({queries.length})</strong></th
               ></tr
             ></thead
           ><tbody
-            >{#each providers as p (p.id)}<tr class="border-b border-slate-200"
+            >{#each providers as p (p.id)}<tr class="border-b border-line"
                 ><td class="py-4"
                   ><label class="flex items-center gap-3"
                     ><input
@@ -484,25 +483,25 @@
                       disabled={ids.length >= 5 && !ids.includes(p.id)}
                       class="model-toggle"
                     /><span
-                      class="grid size-6 shrink-0 place-items-center rounded-full bg-blue-50 text-xs font-semibold text-blue-500"
+                      class="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent"
                       aria-hidden="true">{p.name.slice(0, 1)}</span
                     ><span
                       >{p.name}{#if p.answer_mode === 'deepseek_web'}<span
-                          class="ml-1 text-slate-400"
+                          class="ml-1 text-muted"
                           title="Веб-поиск и источники">◎</span
-                        >{/if}{#if !p.configured}<span class="mt-1 block text-xs text-amber-600"
+                        >{/if}{#if !p.configured}<span class="mt-1 block text-xs text-warning"
                           >Ключ не задан</span
                         >{/if}</span
                     ></label
                   ></td
-                ><td class="px-3 py-4 text-center text-slate-500">1</td><td
-                  class="px-3 py-4 text-center font-semibold text-slate-500">{queries.length}</td
+                ><td class="px-3 py-4 text-center text-muted">1</td><td
+                  class="px-3 py-4 text-center font-semibold text-muted">{queries.length}</td
                 ></tr
               >{/each}</tbody
           >
         </table>
       </div>
-      <p class="mt-4 text-xs text-slate-400">
+      <p class="mt-4 text-xs text-muted">
         Выбрано нейросетей: {ids.length} из {providers.length} · В проекте {countLabel(
           queries.length,
           'промпт',
@@ -510,25 +509,25 @@
           'промптов',
         )} · За проверку: {countLabel(estimate, 'вызов', 'вызова', 'вызовов')}
       </p>
-      {#if !providers.length}<p class="mt-4 text-sm text-slate-500">
+      {#if !providers.length}<p class="mt-4 text-sm text-muted">
           Добавьте подключения в общих настройках API. Черновик сохранён.
         </p>{/if}{#each ids.filter((id) => !providers.some((p) => p.id === id)) as missing (missing)}<label
-          class="mt-3 block text-sm text-red-600"
+          class="mt-3 block text-sm text-danger"
           ><input type="checkbox" value={missing} bind:group={ids} /> Удалённая модель — снимите выбор</label
         >{/each}
-    {:else}<p class="mt-4 text-sm text-slate-500">
+    {:else}<p class="mt-4 text-sm text-muted">
         Проверьте настройки проекта и запустите первую проверку.
       </p>
       <div class="mt-8 space-y-2 text-xs">
-        <div class="grid gap-3 rounded-lg bg-slate-100 px-5 py-4 sm:grid-cols-3">
+        <div class="grid gap-3 rounded-lg bg-subtle px-5 py-4 sm:grid-cols-3">
           <span>Бренд: <strong>{brand}</strong></span><span
             >Сайт: <strong>{savedHost()}</strong></span
           ><span>Кол-во конкурентов: <strong>{competitors.length}</strong></span>
         </div>
         <div class="flex flex-wrap gap-2">
-          <span class="rounded-lg bg-slate-100 px-5 py-4"
+          <span class="rounded-lg bg-subtle px-5 py-4"
             >Выбрано: <strong>{ids.length} из {providers.length}</strong></span
-          ><span class="rounded-lg bg-slate-100 px-5 py-4"
+          ><span class="rounded-lg bg-subtle px-5 py-4"
             >В проекте: <strong
               >{countLabel(queries.length, 'промпт', 'промпта', 'промптов')}</strong
             ></span
@@ -538,10 +537,10 @@
           >
         </div>
       </div>
-      <p class="mt-4 text-xs text-slate-400">
+      <p class="mt-4 text-xs text-muted">
         Дополнительные вызовы служебной модели для оценки тональности: до {estimate}.
       </p>
-      <details class="mt-6 text-sm text-slate-500">
+      <details class="mt-6 text-sm text-muted">
         <summary class="cursor-pointer">Дополнительно: выдача Яндекса</summary><label
           class="mt-4 flex items-center gap-3"
           ><input type="checkbox" bind:checked={yandex} class="size-5 accent-accent" />Также
@@ -565,19 +564,18 @@
     {/if}
   </div>
   <footer
-    class="mx-5 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 py-4 sm:mx-7"
+    class="mx-5 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line py-4 sm:mx-7"
   >
     <div class="flex flex-wrap gap-3">
       {#if step > 1}<button
           aria-label="Назад"
           disabled={busy || generating || importing}
           onclick={back}
-          class="rounded-lg border border-slate-300 px-4 py-3 text-slate-400 disabled:opacity-40"
-          >‹</button
+          class="rounded-lg border border-line px-4 py-3 text-muted disabled:opacity-40">‹</button
         >{/if}{#if step < 6}<button
           disabled={busy || generating || importing}
           onclick={next}
-          class="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white disabled:opacity-50"
+          class="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-on-accent disabled:opacity-50"
           >✓ Далее</button
         >{:else}<button
           disabled={busy || generating || importing}
@@ -587,14 +585,14 @@
         ><button
           disabled={busy || generating || importing}
           onclick={start}
-          class="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white disabled:opacity-50"
+          class="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-on-accent disabled:opacity-50"
           >↻ {initial ? 'Сохранить и запустить проверку' : 'Создать и запустить проверку'}</button
         >{/if}
     </div>
     {#if step < 6}<button
         disabled={busy || generating || importing}
         onclick={pause}
-        class="text-xs text-slate-400">{id ? 'Продолжить позже' : 'Отмена'}</button
+        class="text-xs text-muted">{id ? 'Продолжить позже' : 'Отмена'}</button
       >{/if}
   </footer>
 </dialog>
@@ -611,7 +609,8 @@
     height: 18px;
     position: relative;
     border-radius: 999px;
-    background: #cbd5e1;
+    background: var(--ui-subtle);
+    border: 1px solid var(--ui-muted);
     cursor: pointer;
     flex-shrink: 0;
   }
@@ -620,17 +619,19 @@
     position: absolute;
     width: 14px;
     height: 14px;
-    left: 2px;
-    top: 2px;
+    left: 1px;
+    top: 1px;
     border-radius: 50%;
-    background: white;
+    background: var(--ui-ink);
     transition: transform 0.15s;
   }
   .model-toggle:checked {
-    background: var(--color-secondary);
+    background: var(--ui-accent);
+    border-color: var(--ui-accent);
   }
   .model-toggle:checked::before {
     transform: translateX(14px);
+    background: var(--ui-on-accent);
   }
   .model-toggle:focus-visible {
     outline: 2px solid var(--color-accent);

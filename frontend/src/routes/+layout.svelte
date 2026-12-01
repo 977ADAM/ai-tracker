@@ -2,6 +2,7 @@
   import { base, resolve } from '$app/paths';
   import { tick } from 'svelte';
   import '../app.css';
+  import ThemeSwitcher from '$lib/theme/ThemeSwitcher.svelte';
   import NotificationToast from '$lib/components/NotificationToast.svelte';
   import ConfigPanel from '$lib/components/ConfigPanel.svelte';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
@@ -132,13 +133,12 @@
 
 <svelte:head>
   <link rel="icon" type="image/svg+xml" href={`${base}/logo.svg`} />
-  <meta name="theme-color" content="#1769e0" />
 </svelte:head>
 
 <svelte:window onkeydown={onKeydown} />
 
 <div class="min-h-screen bg-canvas font-sans text-ink antialiased">
-  <header class="border-b border-line bg-white/90">
+  <header class="border-b border-line bg-panel/90">
     <div
       class="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-8"
     >
@@ -156,16 +156,17 @@
       </div>
       <nav
         aria-label="Основная навигация"
-        class="flex items-center gap-1 rounded-full border border-line bg-canvas p-1 text-xs font-semibold"
+        class="flex flex-wrap items-center gap-1 rounded-full border border-line bg-canvas p-1 text-xs font-semibold"
       >
+        <ThemeSwitcher />
         <a
           href={resolve('/usage')}
-          class="rounded-full px-4 py-2 text-ink transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          class="rounded-full px-4 py-2 text-ink transition hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >Расходы</a
         >
         <button
           type="button"
-          class="rounded-full px-4 py-2 text-ink transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          class="rounded-full px-4 py-2 text-ink transition hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           bind:this={opener}
           onclick={open}
           aria-expanded={settingsOpen}

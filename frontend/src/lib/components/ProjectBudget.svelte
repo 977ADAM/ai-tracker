@@ -13,7 +13,7 @@
   let conflict = $state(false);
   const path = () => `/api/projects/${encodeURIComponent(projectId)}/budget`;
   const button = 'rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-40';
-  const field = 'mt-1 block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm';
+  const field = 'mt-1 block w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm';
   const labels = {
     disabled: 'Лимит отключён',
     available: 'Новый замер разрешён по бюджету',
@@ -70,7 +70,7 @@
     value === null ? '—' : '$' + value.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
 </script>
 
-<section class="mt-6 rounded-xl border border-line bg-white p-4 sm:p-5" aria-label="Бюджет проекта">
+<section class="mt-6 rounded-xl border border-line bg-panel p-4 sm:p-5" aria-label="Бюджет проекта">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <h2 class="font-semibold">Бюджет проекта (USD)</h2>
     <button type="button" class={button} aria-expanded={expanded} onclick={toggle}>
@@ -135,7 +135,7 @@
         </fieldset>
       </form>
     {/if}
-    {#if error}<p role="alert" class="mt-3 text-sm text-red-700">{error}</p>{/if}
+    {#if error}<p role="alert" class="mt-3 text-sm text-danger">{error}</p>{/if}
     {#if conflict}<p class="mt-2 text-sm text-muted">
         Загрузите сохранённые настройки перед повторным редактированием.
       </p>{/if}

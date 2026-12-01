@@ -131,7 +131,7 @@
 <section
   aria-label="Источники цитирования"
   aria-busy={sourcesLoading}
-  class="space-y-4 rounded-xl border border-line bg-white p-4 sm:p-5"
+  class="space-y-4 rounded-xl border border-line bg-panel p-4 sm:p-5"
 >
   <div>
     <h2 class="text-lg font-semibold text-ink">Источники цитирования</h2>
@@ -145,7 +145,7 @@
   {#if sourcesLoading}
     <p role="status" class="text-sm text-muted">Загрузка источников…</p>
   {:else if sourcesError}
-    <p role="alert" class="text-sm text-red-700">{sourcesError}</p>
+    <p role="alert" class="text-sm text-danger">{sourcesError}</p>
     <button
       type="button"
       onclick={initial && onReload ? onReload : loadSources}
@@ -266,7 +266,7 @@
 <section
   aria-label="Поисковая выдача Яндекса"
   aria-busy={searchLoading}
-  class="space-y-4 rounded-xl border border-line bg-white p-4 sm:p-5"
+  class="space-y-4 rounded-xl border border-line bg-panel p-4 sm:p-5"
 >
   <div>
     <h2 class="text-lg font-semibold text-ink">Поисковая выдача Яндекса</h2>
@@ -276,7 +276,7 @@
     </p>
   </div>
   {#if modelFiltered}
-    <p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+    <p class="rounded-lg border border-warning/30 bg-warning-soft p-3 text-xs text-warning">
       Фильтр модели определяет выборку замеров, но не фильтрует запросы Яндекса внутри них. Фильтры
       промптов учитываются.
     </p>
@@ -284,7 +284,7 @@
   {#if searchLoading}
     <p role="status" class="text-sm text-muted">Загрузка поисковой выдачи…</p>
   {:else if searchError}
-    <p role="alert" class="text-sm text-red-700">{searchError}</p>
+    <p role="alert" class="text-sm text-danger">{searchError}</p>
     <button
       type="button"
       onclick={initial && onReload ? onReload : loadSearch}

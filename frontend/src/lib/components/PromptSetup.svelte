@@ -99,36 +99,36 @@
   }
 </script>
 
-<p class="mt-4 text-sm leading-relaxed text-slate-500">
+<p class="mt-4 text-sm leading-relaxed text-muted">
   Введите или сгенерируйте автоматически промпты для проверки упоминаний и цитируемости.<br
   />Распределяйте их в группы по продуктам или сценариям.
 </p>
 <div
   role="tablist"
   aria-label="Способ добавления промптов"
-  class="mt-8 flex border-b-2 border-slate-200"
+  class="mt-8 flex border-b-2 border-line"
 >
   <button
     role="tab"
     aria-selected={tab === 'generation'}
     onclick={() => switchTab('generation')}
-    class={`border-b-2 px-5 py-3 text-sm font-semibold ${tab === 'generation' ? 'border-lime-600 text-lime-600' : 'border-transparent text-slate-500'}`}
+    class={`border-b-2 px-5 py-3 text-sm font-semibold ${tab === 'generation' ? 'border-success text-success' : 'border-transparent text-muted'}`}
     >Генерация</button
   ><button
     role="tab"
     aria-selected={tab === 'list'}
     onclick={() => switchTab('list')}
-    class={`border-b-2 px-5 py-3 text-sm font-semibold ${tab === 'list' ? 'border-lime-600 text-lime-600' : 'border-transparent text-slate-500'}`}
+    class={`border-b-2 px-5 py-3 text-sm font-semibold ${tab === 'list' ? 'border-success text-success' : 'border-transparent text-muted'}`}
     >Из списка</button
   >
 </div>
-{#if error}<p role="alert" class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+{#if error}<p role="alert" class="mt-4 rounded-lg bg-danger-soft p-3 text-sm text-danger">
     {error}
   </p>{/if}
 {#if tab === 'generation'}
   <div class="mt-5 space-y-4">
     {#each queries as q, i (q)}<div>
-        <label class="block text-sm text-slate-400"
+        <label class="block text-sm text-muted"
           ><span class="flex justify-between"
             ><span>Промпт {i + 1}</span><span class="text-xs">{q.text.length} / 400</span></span
           ><textarea
@@ -136,20 +136,20 @@
             bind:value={q.text}
             rows="3"
             maxlength="400"
-            class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-3 text-sm text-slate-700 outline-none focus:border-lime-500"
+            class="mt-2 w-full rounded-lg border border-line px-3 py-3 text-sm text-ink outline-none focus:border-success"
             placeholder="Введите текст промпта или сгенерируйте по сайту"></textarea></label
         >
-        <div class="flex items-center gap-2 rounded-b-lg bg-slate-100 p-2 text-sm text-slate-500">
+        <div class="flex items-center gap-2 rounded-b-lg bg-subtle p-2 text-sm text-muted">
           <span>Группы:</span><select
             aria-label={`Группа промпта ${i + 1}`}
             bind:value={q.group}
-            class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2"
+            class="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2"
             ><option value={null}>Выберите группу</option>{#each groups as group (group)}<option
                 value={group}>{group}</option
               >{/each}</select
           ><button
             aria-label={`Удалить промпт ${i + 1}`}
-            class="size-8 text-xl text-slate-400"
+            class="size-8 text-xl text-muted"
             onclick={() => (queries = queries.filter((_, n) => n !== i))}>×</button
           >
         </div>
@@ -160,37 +160,37 @@
       aria-label="Новая группа промптов"
       bind:value={newGroup}
       maxlength="100"
-      class="min-w-32 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+      class="min-w-32 flex-1 rounded-lg border border-line px-3 py-2 text-sm"
       placeholder="Новая группа: продукт или сценарий"
     /><button
       disabled={!newGroup.trim()}
-      class="rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-500"
+      class="rounded-lg border border-line px-3 py-2 text-xs text-muted"
       onclick={addGroup}>Добавить группу</button
     >
   </div>
   <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
     <button
       disabled={queries.length >= 20 || generating}
-      class="rounded-lg border border-lime-600 px-5 py-3 text-sm text-lime-600 disabled:opacity-40"
+      class="rounded-lg border border-success px-5 py-3 text-sm text-success disabled:opacity-40"
       onclick={add}>Добавить ещё</button
     >
     <div class="relative flex gap-1">
       <button
         disabled={generating}
         onclick={() => generate(10)}
-        class="rounded-lg bg-slate-400 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
+        class="rounded-lg bg-subtle px-5 py-3 text-sm font-semibold text-ink disabled:opacity-50"
         >✧ Сгенерировать</button
       ><button
         aria-label="Количество промптов для генерации"
         aria-expanded={menu}
         disabled={generating}
         onclick={() => (menu = !menu)}
-        class="rounded-lg bg-slate-400 px-4 py-3 text-white">⌄</button
+        class="rounded-lg bg-subtle px-4 py-3 text-ink">⌄</button
       >{#if menu}<div
-          class="absolute top-full right-0 z-10 mt-2 w-48 rounded-lg border border-slate-200 bg-white p-1 shadow-lg"
+          class="absolute top-full right-0 z-10 mt-2 w-48 rounded-lg border border-line bg-panel p-1 shadow-lg"
         >
           {#each [5, 10, 20] as count (count)}<button
-              class="block w-full rounded px-3 py-2 text-left text-sm hover:bg-slate-50"
+              class="block w-full rounded px-3 py-2 text-left text-sm hover:bg-subtle"
               onclick={() => generate(count)}>Сгенерировать {count}</button
             >{/each}
         </div>{/if}
@@ -198,7 +198,7 @@
   </div>
 {:else}
   <div class="mt-5 flex flex-wrap items-start gap-4">
-    <label class="cursor-pointer rounded-lg bg-slate-400 px-5 py-3 text-sm font-semibold text-white"
+    <label class="cursor-pointer rounded-lg bg-subtle px-5 py-3 text-sm font-semibold text-ink"
       >↑ {uploading ? 'Загружаем…' : 'Загрузить файлом'}<input
         aria-label="Загрузить промпты файлом"
         type="file"
@@ -208,23 +208,21 @@
         class="sr-only"
       /></label
     >
-    <div class="flex-1 text-xs leading-relaxed text-slate-400">
+    <div class="flex-1 text-xs leading-relaxed text-muted">
       <p>Загрузите TXT, CSV или XLSX, каждый промпт с новой строки.</p>
       <p>Для групп используйте CSV или XLSX с колонками «Промпт» и «Группа». До 256 КБ.</p>
       <p class="mt-1">
-        Примеры файлов: <a
-          href={`${base}/templates/prompts.txt`}
-          download
-          class="ml-2 text-blue-600">▧ txt</a
-        ><a href={`${base}/templates/prompts.csv`} download class="ml-2 text-blue-600">▧ csv</a><a
+        Примеры файлов: <a href={`${base}/templates/prompts.txt`} download class="ml-2 text-accent"
+          >▧ txt</a
+        ><a href={`${base}/templates/prompts.csv`} download class="ml-2 text-accent">▧ csv</a><a
           href={`${base}/templates/prompts.xlsx`}
           download
-          class="ml-2 text-blue-600">▧ xlsx</a
+          class="ml-2 text-accent">▧ xlsx</a
         >
       </p>
     </div>
   </div>
-  <label class="mt-6 block text-sm text-slate-400"
+  <label class="mt-6 block text-sm text-muted"
     ><span class="flex justify-between"
       ><span>Список промптов, каждый с новой строки</span><span class="text-xs"
         >{queries.length} / 20</span
@@ -235,13 +233,13 @@
       bind:value={text}
       oninput={editList}
       rows="8"
-      class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-3 text-sm text-slate-700 outline-none focus:border-lime-500"
+      class="mt-2 w-full rounded-lg border border-line px-3 py-3 text-sm text-ink outline-none focus:border-success"
     ></textarea></label
   >
-  <p class="mt-2 text-xs text-slate-400">
+  <p class="mt-2 text-xs text-muted">
     Максимальная длина одного промпта — 400 символов, до 40 слов.
   </p>
-  {#if groups.length}<p class="mt-3 text-xs text-slate-500">
+  {#if groups.length}<p class="mt-3 text-xs text-muted">
       Группы из файла: {groups.join(', ')}
     </p>{/if}
 {/if}

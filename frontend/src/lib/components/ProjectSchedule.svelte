@@ -41,7 +41,7 @@
     'Asia/Yekaterinburg',
     'Asia/Almaty',
   ];
-  const field = 'mt-1 block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm';
+  const field = 'mt-1 block w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm';
   const button = 'rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-40';
   const path = () => `/api/projects/${encodeURIComponent(projectId)}/schedule`;
   let payload = $derived(schedulePayload(draft));
@@ -177,7 +177,7 @@
 </script>
 
 <section
-  class="mt-6 rounded-xl border border-line bg-white p-4 sm:p-5"
+  class="mt-6 rounded-xl border border-line bg-panel p-4 sm:p-5"
   aria-label="Расписание замеров"
 >
   <div class="flex flex-wrap items-center justify-between gap-3">
@@ -214,7 +214,7 @@
     </div>
   </div>
   {#if !saved && error}
-    <p role="alert" class="mt-3 text-sm text-red-700">{error}</p>
+    <p role="alert" class="mt-3 text-sm text-danger">{error}</p>
     <button type="button" class={button} onclick={load} disabled={busy}>Повторить загрузку</button>
   {/if}
   {#if expanded && saved}
@@ -327,7 +327,7 @@
           <button
             type="submit"
             disabled={conflict || !changed}
-            class="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+            class="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent disabled:opacity-40"
             >Сохранить расписание</button
           >
           <button type="button" class={button} onclick={showPreview}>Предпросмотр 5 запусков</button
@@ -341,12 +341,12 @@
       </fieldset>
     </form>
     {#if conflict}
-      <p role="alert" class="mt-3 text-sm text-red-700">
+      <p role="alert" class="mt-3 text-sm text-danger">
         Расписание изменено другим сотрудником. Ваши правки сохранены в форме. Загрузите актуальные
         настройки перед повторным сохранением.
       </p>
     {/if}
-    {#if error}<p role="alert" class="mt-3 text-sm text-red-700">{error}</p>{/if}
+    {#if error}<p role="alert" class="mt-3 text-sm text-danger">{error}</p>{/if}
     {#if preview && preview.key === payloadKey}
       <div class="mt-4 rounded-lg border border-line p-3">
         <h3 class="text-sm font-semibold">Ближайшие запланированные даты</h3>
@@ -365,7 +365,7 @@
           >Обновить историю</button
         >
       </div>
-      {#if historyError}<p role="alert" class="mt-2 text-sm text-red-700">{historyError}</p>{/if}
+      {#if historyError}<p role="alert" class="mt-2 text-sm text-danger">{historyError}</p>{/if}
       {#if historyBusy}<p role="status" class="mt-2 text-sm text-muted">Загрузка истории…</p>{/if}
       {#if historyLoaded && !history.length}<p class="mt-2 text-sm text-muted">
           Автоматических запусков пока нет.

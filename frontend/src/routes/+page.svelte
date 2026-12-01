@@ -155,15 +155,15 @@
     {#if projects.length || error}
       <a
         href={`${base}/projects/new`}
-        class="rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white hover:bg-accent-dark"
+        class="rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-on-accent hover:bg-accent-dark"
         >+ Создать проект</a
       >
     {/if}
   </div>
-  {#if error}<p role="alert" class="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">
+  {#if error}<p role="alert" class="mb-5 rounded-xl bg-danger-soft p-4 text-sm text-danger">
       {error}
     </p>{/if}
-  {#if pollingError}<p role="status" class="mb-5 text-sm text-red-700">{pollingError}</p>{/if}
+  {#if pollingError}<p role="status" class="mb-5 text-sm text-danger">{pollingError}</p>{/if}
   {#if projects.length}<div
       class="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
     >
@@ -174,7 +174,7 @@
           onDelete={() => (deleteId = p.id)}
         />{/each}
     </div>{:else if !error}<div
-      class="rounded-2xl border border-dashed border-line bg-white px-6 py-20 text-center"
+      class="rounded-2xl border border-dashed border-line bg-panel px-6 py-20 text-center"
     >
       <h2 class="text-xl font-semibold">Узнайте, видят ли нейросети ваш бренд</h2>
       <ol class="mx-auto mt-8 grid max-w-3xl gap-6 text-left sm:grid-cols-3 sm:gap-8">
@@ -209,12 +209,12 @@
       </ol>
       <a
         href={`${base}/projects/new`}
-        class="mt-6 inline-flex rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white"
+        class="mt-6 inline-flex rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-on-accent"
         >Создать проект</a
       >
     </div>{/if}
   {#if cursor}<button
-      class="mt-6 rounded-lg border border-line bg-white px-5 py-2 text-sm"
+      class="mt-6 rounded-lg border border-line bg-panel px-5 py-2 text-sm"
       disabled={busy === 'more'}
       onclick={more}>Показать ещё</button
     >{/if}

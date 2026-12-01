@@ -324,18 +324,18 @@
     <ProjectSchedule projectId={project.id} />
     <ProjectBudget projectId={project.id} />
   {/key}
-  {#if !ready}<div class="mt-6 rounded-xl border border-line bg-white p-6">
+  {#if !ready}<div class="mt-6 rounded-xl border border-line bg-panel p-6">
       <h2 class="font-semibold">Проект создан</h2>
       <p class="mt-2 text-sm text-muted">
         Добавьте запросы и выберите модели внутри проекта, чтобы запустить первый замер.
       </p>
       <a
         href={resolve('/projects/[id]/setup', { id: project.id })}
-        class="mt-4 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white"
+        class="mt-4 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent"
         >Продолжить настройку</a
       >
     </div>{/if}
-  {#if error}<p role="alert" class="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">
+  {#if error}<p role="alert" class="mt-5 rounded-xl bg-danger-soft p-4 text-sm text-danger">
       {error}
     </p>{/if}
   {#if active}<div
@@ -353,12 +353,12 @@
       </div>
       <button
         disabled={busy}
-        class="rounded-lg border border-line bg-white px-4 py-2 text-sm"
+        class="rounded-lg border border-line bg-panel px-4 py-2 text-sm"
         onclick={cancel}>Отменить замер</button
       >
     </div>{/if}
   <div class="mt-8 grid items-start gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-    <aside class="rounded-xl border border-line bg-white p-4">
+    <aside class="rounded-xl border border-line bg-panel p-4">
       <h2 class="font-semibold">История замеров</h2>
       <div class="mt-4 space-y-2">
         {#each history as m (m)}<div
@@ -376,7 +376,7 @@
               ></button
             >{#if !isActiveMeasurement(m.status)}<button
                 aria-label="Удалить замер"
-                class="mt-2 text-xs text-red-500"
+                class="mt-2 text-xs text-danger"
                 onclick={() => (deleteRun = m.id)}>Удалить</button
               >{/if}
           </div>{/each}{#if !history.length}<p class="text-sm text-muted">
@@ -418,7 +418,7 @@
     </div>
   </div>
   <section
-    class="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-100 bg-white p-5"
+    class="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-danger/30 bg-panel p-5"
     aria-labelledby="delete-project-title"
   >
     <div>
@@ -429,7 +429,7 @@
       type="button"
       disabled={busy || !!active}
       onclick={() => (deleteProject = true)}
-      class="rounded-xl border border-red-300 px-4 py-2.5 text-sm font-medium text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-40"
+      class="rounded-xl border border-danger/50 px-4 py-2.5 text-sm font-medium text-danger transition hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:opacity-40"
       >Удалить проект</button
     >
   </section>
