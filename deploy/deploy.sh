@@ -32,6 +32,10 @@ trap restore_before_migration EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
+# The checked-out backend manifest is the application version source.
+expected_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' backend/pyproject.toml)"
+test -n "$expected_version"
+
 docker compose config --quiet
 docker compose build backend frontend
 
@@ -57,10 +61,19 @@ migration_started=true
 docker compose run --rm --no-deps -T migrate < /dev/null
 docker compose up -d --no-deps backend frontend
 
+version_matches() {
+  curl --fail --silent --show-error --max-time 10 "$1" \
+    | docker compose exec -T backend python -c \
+      'import json, sys; sys.exit(json.load(sys.stdin) != {"version": sys.argv[1]})' "$expected_version"
+}
+
 healthy=false
 for _ in $(seq 1 24); do
   if curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8000/api/projects >/dev/null \
-    && curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3001/clustering/tracker/ >/dev/null; then
+    && curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3001/clustering/tracker/ >/dev/null \
+    && test "$(docker compose exec -T frontend node -p 'require("./package.json").version')" = "$expected_version" \
+    && version_matches http://127.0.0.1:8000/api/version \
+    && version_matches http://127.0.0.1:3001/clustering/tracker/api/version; then
     healthy=true
     break
   fi

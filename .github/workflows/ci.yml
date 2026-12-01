@@ -74,5 +74,6 @@ jobs:
           python-version: '3.13'
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      - run: uv sync --frozen
-      - run: uv run pytest
+      - run: uv sync --locked
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen pytest

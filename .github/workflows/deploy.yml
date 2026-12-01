@@ -4,26 +4,60 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-tracker-deploy
+  cancel-in-progress: false
+
 jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.revision.outputs.commit }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.ref_type == 'tag' && github.sha || 'refs/heads/main' }}
+          persist-credentials: false
+      - id: revision
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: resolve
+    uses: ./.github/workflows/ci.yml
+    with:
+      commit: ${{ needs.resolve.outputs.commit }}
+
   deploy:
+    needs: [resolve, check]
     runs-on: ubuntu-latest
     steps:
       - name: SSH Deploy
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
+        env:
+          RELEASE_COMMIT: ${{ needs.resolve.outputs.commit }}
         with:
           host: ${{ secrets.HOST }}
           username: ${{ secrets.USERNAME }}
           key: ${{ secrets.KEY }}
           port: ${{ secrets.PORT }}
           command_timeout: 15m
-          envs: GITHUB_REF_NAME
+          envs: GITHUB_REF_NAME,GITHUB_REF_TYPE,RELEASE_COMMIT
           script: |
             set -euo pipefail
             cd /opt/ai-tracker
             git fetch --tags --force --prune origin
-            if git rev-parse "refs/tags/${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-              git reset --hard "refs/tags/${GITHUB_REF_NAME}"
+            git cat-file -e "${RELEASE_COMMIT}^{commit}"
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              test "$(git rev-parse "refs/tags/${GITHUB_REF_NAME}^{commit}")" = "$RELEASE_COMMIT"
             else
-              git reset --hard origin/main
+              git merge-base --is-ancestor "$RELEASE_COMMIT" origin/main
             fi
+            test -z "$(git status --porcelain --untracked-files=no)" || {
+              echo 'Tracked local changes; deployment stopped.' >&2
+              exit 1
+            }
+            git reset --hard "$RELEASE_COMMIT"
             bash deploy/deploy.sh
