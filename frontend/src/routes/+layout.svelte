@@ -53,24 +53,26 @@
   }
 
   function onTabKeydown(event: KeyboardEvent) {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key))
+      return;
     event.preventDefault();
     if (event.key === 'Home') activeTab = SETTINGS_TABS[0];
     else if (event.key === 'End') activeTab = SETTINGS_TABS[SETTINGS_TABS.length - 1];
     else {
-      const step = event.key === 'ArrowRight' ? 1 : -1;
+      const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
       const index = SETTINGS_TABS.indexOf(activeTab);
       activeTab = SETTINGS_TABS[(index + step + SETTINGS_TABS.length) % SETTINGS_TABS.length];
     }
     tabElement(activeTab)?.focus();
   }
 
-  function close() {
+  async function close() {
     if (!settingsOpen) return;
     settingsOpen = false;
     resetConfig();
-    // The keyboard user came from the opener, so the opener takes focus back.
-    opener?.focus();
+    // Wait until the application header is no longer inert.
+    await tick();
+    if (!settingsOpen) opener?.focus();
   }
 
   async function closeConfig() {
@@ -79,6 +81,13 @@
     // The settings dialog is inert while this window is open, so wait until it is not.
     await tick();
     configButton?.focus();
+  }
+
+  function skipToContent(event: MouseEvent) {
+    const content = document.getElementById('workspace-content');
+    if (!content) return;
+    event.preventDefault();
+    content.focus();
   }
 
   function showConfig() {
@@ -93,7 +102,7 @@
     const root = topPanel();
     if (!root) return [];
     return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-      (item) => item.getClientRects().length > 0,
+      (item) => item.tabIndex >= 0 && item.getClientRects().length > 0,
     );
   }
 
@@ -140,7 +149,13 @@
 <svelte:window onkeydown={onKeydown} />
 
 <div class="min-h-screen bg-canvas font-sans text-ink antialiased">
-  <header class="sticky top-0 z-30 border-b border-line bg-panel lg:h-14">
+  <header class="sticky top-0 z-30 border-b border-line bg-panel lg:h-14" inert={settingsOpen}>
+    <a
+      href="#workspace-content"
+      onclick={skipToContent}
+      class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:rounded-md focus:bg-panel focus:px-3 focus:py-2 focus:text-ink focus:outline-2 focus:outline-accent"
+      >Перейти к содержимому</a
+    >
     <div
       class="flex min-h-[55px] flex-wrap items-center justify-between gap-2 px-4 py-2 lg:flex-nowrap"
     >
@@ -175,9 +190,13 @@
     </div>
   </header>
 
-  <div class="flex min-w-0 flex-col lg:flex-row">
+  <div class="flex min-w-0 flex-col lg:flex-row" inert={settingsOpen}>
     <Sidebar routeId={page.route?.id ?? null} />
-    <div class="min-w-0 flex-1">
+    <div
+      id="workspace-content"
+      tabindex="-1"
+      class="min-w-0 flex-1 scroll-mt-24 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+    >
       {@render children()}
     </div>
   </div>

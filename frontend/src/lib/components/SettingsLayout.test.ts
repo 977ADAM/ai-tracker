@@ -116,6 +116,33 @@ describe('settings dialog navigation', () => {
     expect(document.activeElement).toBe(models);
   });
 
+  it('supports vertical tab navigation and restores focus after Escape', async () => {
+    await openSettings();
+    const tabs = screen.getByRole('tablist', { name: 'Разделы настроек' });
+    const models = within(tabs).getByRole('tab', { name: 'Модели' });
+    const search = within(tabs).getByRole('tab', { name: 'Поисковые системы' });
+    models.focus();
+    await fireEvent.keyDown(models, { key: 'ArrowDown' });
+    expect(search.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(search);
+    await fireEvent.keyDown(search, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(models);
+    await fireEvent.keyDown(models, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Настройки API' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Настройки API' }));
+  });
+
+  it('provides a skip link to the workspace content', async () => {
+    render(Layout, {
+      props: { data, children: createRawSnippet(() => ({ render: () => '<main>Page</main>' })) },
+    });
+    const link = screen.getByRole('link', { name: 'Перейти к содержимому' });
+    const content = document.getElementById('workspace-content');
+    expect(link.getAttribute('href')).toBe('#workspace-content');
+    await fireEvent.click(link);
+    expect(document.activeElement).toBe(content);
+  });
+
   it('renders the service-LLM settings panel on the SEO tab without exposing a key field value', async () => {
     await openSettings();
     const seo = within(screen.getByRole('tablist', { name: 'Разделы настроек' })).getByRole('tab', {

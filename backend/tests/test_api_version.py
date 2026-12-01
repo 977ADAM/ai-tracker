@@ -15,7 +15,7 @@ from app.version import application_version
 
 BACKEND = Path(__file__).resolve().parents[1]
 PROJECT = BACKEND / "pyproject.toml"
-RELEASE = "0.2.0-alpha.4"
+RELEASE = "0.2.0-alpha.5"
 SCHEMA_HEAD = "0008_project_budgets"
 
 
@@ -40,7 +40,7 @@ def test_release_package_metadata_matches_api_version():
         lock = tomllib.load(handle)
     root_package = next(item for item in lock["package"] if item["name"] == project["name"])
     assert project["version"] == RELEASE
-    assert root_package["version"] == "0.2.0a4"
+    assert root_package["version"] == "0.2.0a5"
     assert root_package["source"] == {"virtual": "."}
 
     frontend = BACKEND.parent / "frontend"
