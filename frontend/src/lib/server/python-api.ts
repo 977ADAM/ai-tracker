@@ -14,7 +14,7 @@ const DEFAULT_API_ORIGIN = 'http://127.0.0.1:8000';
 const MAX_BODY_BYTES = 64 * 1024;
 /** The shared request budget; a real LLM call does not fit into it. */
 export const DEFAULT_TIMEOUT_MS = 10_000;
-/** `POST /api/seo/settings/test` waits for one real chat completion. */
+/** `POST /api/settings/seo/test` waits for one real chat completion. */
 export const SEO_SETTINGS_TEST_TIMEOUT_MS = 120_000;
 
 function json(value: unknown, status = 200): Response {
@@ -114,15 +114,15 @@ export function providerPath(id: string): ApiPath {
 
 export function settingsProviderPath(id: string): ApiPath {
   if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) throw new Error('Invalid provider ID');
-  return `/api/providers/settings/${encodeURIComponent(id)}`;
+  return `/api/settings/providers/${encodeURIComponent(id)}`;
 }
 
 function validPath(path: ApiPath): boolean {
   // The service-LLM settings of the measurements and project generation.
   if (
-    path === '/api/seo/settings' ||
-    path === '/api/seo/settings/credentials' ||
-    path === '/api/seo/settings/test'
+    path === '/api/settings/seo' ||
+    path === '/api/settings/seo/credentials' ||
+    path === '/api/settings/seo/test'
   )
     return true;
   if (
@@ -132,12 +132,12 @@ function validPath(path: ApiPath): boolean {
     path === '/api/usage/report'
   )
     return true;
-  if (path === '/api/providers' || path === '/api/providers/settings') return true;
-  if (path === '/api/search/settings' || path === '/api/search/settings/credentials') return true;
-  if (path.startsWith('/api/providers/settings/')) {
+  if (path === '/api/providers' || path === '/api/settings/providers') return true;
+  if (path === '/api/settings/search' || path === '/api/settings/search/credentials') return true;
+  if (path.startsWith('/api/settings/providers/')) {
     try {
       return (
-        settingsProviderPath(decodeURIComponent(path.slice('/api/providers/settings/'.length))) ===
+        settingsProviderPath(decodeURIComponent(path.slice('/api/settings/providers/'.length))) ===
         path
       );
     } catch {
@@ -273,7 +273,7 @@ export function publicSeoSettingsTest(value: unknown): SeoSettingsTest {
  * keeps the short shared budget.
  */
 export function apiTimeoutMs(path: ApiPath): number | undefined {
-  if (path === '/api/seo/settings/test') return SEO_SETTINGS_TEST_TIMEOUT_MS;
+  if (path === '/api/settings/seo/test') return SEO_SETTINGS_TEST_TIMEOUT_MS;
   return DEFAULT_TIMEOUT_MS;
 }
 
@@ -319,7 +319,7 @@ export async function loadPageData(): Promise<{
   try {
     const [providerResponse, settingsResponse] = await Promise.all([
       pythonApi('/api/providers'),
-      pythonApi('/api/providers/settings'),
+      pythonApi('/api/settings/providers'),
     ]);
     if (
       !providerResponse.ok ||
@@ -358,7 +358,7 @@ export async function loadPageData(): Promise<{
 
 async function loadSeoSettings(): Promise<{ settings: SeoSettings | null; error: string }> {
   try {
-    const response = await pythonApi('/api/seo/settings');
+    const response = await pythonApi('/api/settings/seo');
     if (
       !response.ok ||
       !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')
@@ -375,7 +375,7 @@ async function loadSearchSettings(): Promise<{
   error: string;
 }> {
   try {
-    const response = await pythonApi('/api/search/settings');
+    const response = await pythonApi('/api/settings/search');
     if (
       !response.ok ||
       !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')
@@ -425,10 +425,10 @@ export async function proxyJson(
   if (!['GET', 'POST', 'PUT', 'DELETE'].includes(method))
     return json({ detail: 'Недопустимый метод' }, 405);
   const searchSettingsPath =
-    path === '/api/search/settings' || path === '/api/search/settings/credentials';
+    path === '/api/settings/search' || path === '/api/settings/search/credentials';
   if (
     searchSettingsPath &&
-    !(path === '/api/search/settings' ? ['GET', 'PUT'].includes(method) : method === 'DELETE')
+    !(path === '/api/settings/search' ? ['GET', 'PUT'].includes(method) : method === 'DELETE')
   )
     return json({ detail: 'Недопустимый метод' }, 405);
   if (path === '/api/usage/report' && method !== 'POST')
@@ -438,21 +438,21 @@ export async function proxyJson(
   if (path === '/api/version' && method !== 'GET')
     return json({ detail: 'Недопустимый метод' }, 405);
   const seoSettingsPath =
-    path === '/api/seo/settings' ||
-    path === '/api/seo/settings/credentials' ||
-    path === '/api/seo/settings/test';
+    path === '/api/settings/seo' ||
+    path === '/api/settings/seo/credentials' ||
+    path === '/api/settings/seo/test';
   if (seoSettingsPath) {
     const allowed =
-      path === '/api/seo/settings'
+      path === '/api/settings/seo'
         ? ['GET', 'PUT']
-        : path === '/api/seo/settings/credentials'
+        : path === '/api/settings/seo/credentials'
           ? ['DELETE']
           : ['POST'];
     if (!allowed.includes(method)) return json({ detail: 'Недопустимый метод' }, 405);
   }
   // The connection probe is a bodyless POST: it carries no payload and triggers
   // one upstream chat call.
-  const bodylessPost = path === '/api/seo/settings/test';
+  const bodylessPost = path === '/api/settings/seo/test';
   let body: string | undefined;
   if (method !== 'GET') {
     if (!sameOriginRequest(request)) return json({ detail: 'Недопустимый источник запроса' }, 403);
@@ -508,16 +508,16 @@ export async function proxyJson(
       if (!Array.isArray(items)) throw new Error('Invalid tariffs');
       return json({ items: items.map(publicPricing) }, upstream.status);
     }
-    if (path === '/api/seo/settings' || path === '/api/seo/settings/credentials')
+    if (path === '/api/settings/seo' || path === '/api/settings/seo/credentials')
       return json(publicSeoSettings(value), upstream.status);
-    if (path === '/api/seo/settings/test')
+    if (path === '/api/settings/seo/test')
       return json(publicSeoSettingsTest(value), upstream.status);
     if (searchSettingsPath) return json(publicSearchSettings(value), upstream.status);
     if (path === '/api/providers' && method === 'GET') {
       if (!Array.isArray(value)) throw new Error('Invalid providers');
       return json(value.map(publicProvider), upstream.status);
     }
-    if (path === '/api/providers/settings' && method === 'GET') {
+    if (path === '/api/settings/providers' && method === 'GET') {
       if (!Array.isArray(value)) throw new Error('Invalid settings providers');
       return json(value.map(publicSettingsProvider), upstream.status);
     }
@@ -525,9 +525,9 @@ export async function proxyJson(
       return json(publicConfig(value), upstream.status);
     if (path === '/api/version' && method === 'GET')
       return json({ version: requiredString(record(value).version) }, upstream.status);
-    if (path.startsWith('/api/providers/settings/') && method === 'DELETE')
+    if (path.startsWith('/api/settings/providers/') && method === 'DELETE')
       return json({ deleted: record(value).deleted === true }, upstream.status);
-    if (path.startsWith('/api/providers/settings') && method !== 'DELETE')
+    if (path.startsWith('/api/settings/providers') && method !== 'DELETE')
       return json(publicSettingsProvider(value), upstream.status);
     if (path.startsWith('/api/providers/') && method === 'DELETE')
       return json({ deleted: record(value).deleted === true }, upstream.status);

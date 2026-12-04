@@ -157,7 +157,7 @@
       >Перейти к содержимому</a
     >
     <div
-      class="flex min-h-[55px] flex-wrap items-center justify-between gap-2 px-4 py-2 lg:flex-nowrap"
+      class="flex min-h-13.75 flex-wrap items-center justify-between gap-2 px-4 py-2 lg:flex-nowrap"
     >
       <div class="inline-flex items-baseline gap-2">
         <a
@@ -184,7 +184,7 @@
           aria-expanded={settingsOpen}
           aria-controls="settings-panel"
         >
-          Настройки API
+          Настройки
         </button>
       </nav>
     </div>
@@ -226,8 +226,7 @@
           class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-6"
         >
           <div>
-            <h2 id="settings-title" class="text-lg font-semibold tracking-tight">Настройки API</h2>
-            <p class="text-xs text-muted">Подключения, поиск, служебная модель и тарифы</p>
+            <h2 id="settings-title" class="text-lg font-semibold tracking-tight">Настройки</h2>
           </div>
           <div class="ml-auto flex items-center gap-2">
             <button
@@ -278,16 +277,6 @@
               onclick={() => (activeTab = 'models')}
               class={`inline-flex min-h-9 items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium transition hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-full ${activeTab === 'models' ? 'bg-accent-soft text-accent' : 'text-ink'}`}
             >
-              <svg
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                class="size-4 shrink-0"
-                aria-hidden="true"
-              >
-                <path d="M4 5.5h12M4 10h12M4 14.5h7" stroke-linecap="round" />
-              </svg>
               Модели
             </button>
             <button
@@ -327,16 +316,6 @@
               onclick={() => (activeTab = 'seo')}
               class={`inline-flex min-h-9 items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium transition hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-full ${activeTab === 'seo' ? 'bg-accent-soft text-accent' : 'text-ink'}`}
             >
-              <svg
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                class="size-4 shrink-0"
-                aria-hidden="true"
-              >
-                <path d="M4 15.5V11m4 4.5V6m4 9.5V8.5m4 7V4.5" stroke-linecap="round" />
-              </svg>
               Служебная LLM
             </button>
             <button
@@ -349,8 +328,9 @@
               bind:this={pricingTab}
               onclick={() => (activeTab = 'pricing')}
               class={`inline-flex min-h-9 items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium transition hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-full ${activeTab === 'pricing' ? 'bg-accent-soft text-accent' : 'text-ink'}`}
-              >Тарифы</button
             >
+              Тарифы
+            </button>
           </div>
 
           <div

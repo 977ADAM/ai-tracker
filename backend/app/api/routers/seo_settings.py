@@ -15,7 +15,7 @@ from app.api.schemas.seo_settings import (
     SeoSettingsWriteRequest,
 )
 
-router = APIRouter(prefix="/seo/settings", tags=["seo"])
+router = APIRouter(prefix="/settings/seo", tags=["seo"])
 
 
 @router.get("", response_model=SeoSettingsResponse)

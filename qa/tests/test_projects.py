@@ -22,7 +22,7 @@ def port():
         return s.getsockname()[1]
 
 
-@pytest.fixture(params=["", "/clustering/tracker"], ids=["root", "deploy-prefix"])
+@pytest.fixture(params=["", "/tracker"], ids=["root", "deploy-prefix"])
 def project_instance(tmp_path, request):
     base_path = request.param
     api_port, ui_port = port(), port()

@@ -38,7 +38,7 @@ function openSettings() {
   render(Layout, {
     props: { data, children: createRawSnippet(() => ({ render: () => '<main>Page</main>' })) },
   });
-  return fireEvent.click(screen.getByRole('button', { name: 'Настройки API' }));
+  return fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
 }
 
 describe('settings dialog navigation', () => {
@@ -128,8 +128,8 @@ describe('settings dialog navigation', () => {
     await fireEvent.keyDown(search, { key: 'ArrowUp' });
     expect(document.activeElement).toBe(models);
     await fireEvent.keyDown(models, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Настройки API' })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Настройки API' }));
+    expect(screen.queryByRole('dialog', { name: 'Настройки' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Настройки' }));
   });
 
   it('provides a skip link to the workspace content', async () => {

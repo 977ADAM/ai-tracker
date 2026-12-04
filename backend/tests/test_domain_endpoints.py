@@ -19,7 +19,7 @@ from app.domain.endpoints import validate_endpoint
         "https://u:p@api.example.com/v1/chat/completions",
         "https://api.example.com/v1/chat/completions?x=1",
         "https://api.example.com/v1/chat/completions#x",
-        "https://api.example.com/v1/other",
+        "https://api.example.com/v1//other",
         "https://api.example.com:8443/v1/chat/completions",
     ],
 )
@@ -37,6 +37,11 @@ def test_rejects_unsafe_endpoint(url):
 )
 def test_accepts_chat_endpoint(url):
     assert validate_endpoint(url) == url
+
+
+@pytest.mark.parametrize("url", ["https://api.example.com/api/v1", "https://api.example.com/api/v1/"])
+def test_appends_chat_path_to_base_url(url):
+    assert validate_endpoint(url) == "https://api.example.com/api/v1/chat/completions"
 
 
 @pytest.mark.parametrize("value", [None, 42, "https://api.example.com/v1/chat/completions" + "x" * 2048])

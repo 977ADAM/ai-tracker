@@ -63,7 +63,7 @@ def test_get_returns_exact_safe_fields_for_mixed_sources(make_client, settings, 
     )
     repository.update({"endpoint": OTHER_ENDPOINT})
     with make_client(seo_settings_repository=repository) as client:
-        response = client.get("/api/seo/settings")
+        response = client.get("/api/settings/seo")
 
     assert response.status_code == 200
     assert set(response.json()) == PUBLIC_FIELDS
@@ -76,7 +76,7 @@ def test_get_returns_exact_safe_fields_for_mixed_sources(make_client, settings, 
 
 def test_partial_put_and_empty_values_preserve_saved_settings(make_client):
     with make_client() as client:
-        created = client.put("/api/seo/settings", json={
+        created = client.put("/api/settings/seo", json={
             "endpoint": ENDPOINT, "model": MODEL, "api_key": KEY,
         })
         assert created.status_code == 200
@@ -85,19 +85,19 @@ def test_partial_put_and_empty_values_preserve_saved_settings(make_client):
             "endpoint_source": "ui", "model_source": "ui", "api_key_source": "ui",
         }
 
-        partial = client.put("/api/seo/settings", json={"model": "other-model"})
+        partial = client.put("/api/settings/seo", json={"model": "other-model"})
         assert partial.status_code == 200
         assert partial.json()["endpoint"] == ENDPOINT
         assert partial.json()["model"] == "other-model"
         assert partial.json()["has_api_key"] is True
 
-        unchanged = client.put("/api/seo/settings", json={
+        unchanged = client.put("/api/settings/seo", json={
             "endpoint": "", "model": "", "api_key": "",
         })
         assert unchanged.status_code == 200
         assert unchanged.json() == partial.json()
         assert KEY not in unchanged.text
-        assert client.get("/api/seo/settings").json() == partial.json()
+        assert client.get("/api/settings/seo").json() == partial.json()
 
 
 def test_put_rejects_null_wrong_type_unknown_fields_and_unsafe_endpoints(make_client):
@@ -108,7 +108,7 @@ def test_put_rejects_null_wrong_type_unknown_fields_and_unsafe_endpoints(make_cl
             {"endpoint": "http://remote.example.com/v1/chat/completions"},
             {"endpoint": f"https://user:{KEY}@api.example.com/v1/chat/completions"},
         ):
-            response = client.put("/api/seo/settings", json=payload)
+            response = client.put("/api/settings/seo", json=payload)
             assert response.status_code == 400, payload
             assert isinstance(response.json()["detail"], str)
             assert KEY not in response.text
@@ -121,10 +121,10 @@ def test_delete_resets_overrides_and_preserves_environment_fallbacks(
         settings, secrets, env_endpoint=ENDPOINT, env_model=MODEL, env_api_key=ENV_KEY,
     )
     with make_client(seo_settings_repository=repository) as client:
-        client.put("/api/seo/settings", json={
+        client.put("/api/settings/seo", json={
             "endpoint": OTHER_ENDPOINT, "model": "ui-model", "api_key": KEY,
         })
-        response = client.delete("/api/seo/settings/credentials")
+        response = client.delete("/api/settings/seo/credentials")
 
         assert response.status_code == 200
         assert response.json() == {
@@ -137,7 +137,7 @@ def test_delete_resets_overrides_and_preserves_environment_fallbacks(
 
 def test_delete_without_saved_values_is_a_safe_noop(make_client):
     with make_client() as client:
-        response = client.delete("/api/seo/settings/credentials")
+        response = client.delete("/api/settings/seo/credentials")
 
     assert response.status_code == 200
     assert response.json() == {
@@ -149,7 +149,7 @@ def test_delete_without_saved_values_is_a_safe_noop(make_client):
 def test_settings_test_reports_success_without_the_key(make_client, fake_settings_service):
     service = fake_settings_service(endpoint=ENDPOINT, model=MODEL, api_key=KEY)
     with make_client(seo_settings_service=service) as client:
-        response = client.post("/api/seo/settings/test")
+        response = client.post("/api/settings/seo/test")
 
     assert response.status_code == 200
     assert response.json() == {"ok": True, "model": MODEL}
@@ -165,7 +165,7 @@ def test_settings_test_reports_a_safe_error_without_the_upstream_body(
 
     service = fake_settings_service(handler, endpoint=ENDPOINT, model=MODEL, api_key=KEY)
     with make_client(seo_settings_service=service) as client:
-        response = client.post("/api/seo/settings/test")
+        response = client.post("/api/settings/seo/test")
 
     assert response.status_code == 200
     assert response.json() == {"ok": False, "error": AUTHORIZATION_ERROR}
@@ -176,7 +176,7 @@ def test_settings_test_reports_a_safe_error_without_the_upstream_body(
 def test_settings_test_requires_a_configuration(make_client, fake_settings_service):
     service = fake_settings_service()
     with make_client(seo_settings_service=service) as client:
-        response = client.post("/api/seo/settings/test")
+        response = client.post("/api/settings/seo/test")
 
     assert response.status_code == 400
     assert response.json() == {"detail": NOT_CONFIGURED}
@@ -184,8 +184,8 @@ def test_settings_test_requires_a_configuration(make_client, fake_settings_servi
 
 def test_the_settings_resource_lives_under_the_api_prefix(make_client):
     with make_client() as client:
-        assert client.get("/api/seo/settings").status_code == 200
-        assert client.get("/seo/settings").status_code == 404
+        assert client.get("/api/settings/seo").status_code == 200
+        assert client.get("/settings/seo").status_code == 404
 
 
 def test_the_test_schema_reports_a_chat_probe(make_client):

@@ -4,13 +4,13 @@ export type ApiPath =
   | '/api/config'
   | '/api/version'
   | '/api/providers'
-  | '/api/providers/settings'
-  | '/api/search/settings'
-  | '/api/search/settings/credentials'
-  | '/api/seo/settings'
-  | '/api/seo/settings/credentials'
-  | '/api/seo/settings/test'
-  | `/api/providers/settings/${string}`
+  | '/api/settings/providers'
+  | '/api/settings/search'
+  | '/api/settings/search/credentials'
+  | '/api/settings/seo'
+  | '/api/settings/seo/credentials'
+  | '/api/settings/seo/test'
+  | `/api/settings/providers/${string}`
   | `/api/providers/${string}`;
 
 export type SettingsModel = { id: string; model: string; name: string };

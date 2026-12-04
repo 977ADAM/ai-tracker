@@ -50,7 +50,7 @@
     busy = true;
     feedback = null;
     try {
-      const response = await fetch(`${base}/api/search/settings`, {
+      const response = await fetch(`${base}/api/settings/search`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
@@ -78,7 +78,7 @@
     feedback = null;
     apiKey = '';
     try {
-      const response = await fetch(`${base}/api/search/settings/credentials`, { method: 'DELETE' });
+      const response = await fetch(`${base}/api/settings/search/credentials`, { method: 'DELETE' });
       current = await publicState(response);
       enabled = current.enabled;
       folderId = current.folder_id ?? '';

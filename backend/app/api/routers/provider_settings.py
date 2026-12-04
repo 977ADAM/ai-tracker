@@ -16,22 +16,22 @@ from app.api.schemas.providers import DeletedResponse
 router = APIRouter(tags=["provider settings"])
 
 
-@router.get("/providers/settings", response_model=list[SettingsProviderResponse])
+@router.get("/settings/providers", response_model=list[SettingsProviderResponse])
 def list_settings_providers(settings: ProviderSettingsServiceDep) -> list[dict[str, Any]]:
     return settings.list_public()
 
 
-@router.post("/providers/settings", response_model=SettingsProviderResponse)
+@router.post("/settings/providers", response_model=SettingsProviderResponse)
 def create_settings_provider(settings: ProviderSettingsServiceDep, payload: SettingsWriteRequest) -> dict[str, Any]:
     return settings.save(payload.model_dump(exclude_unset=True))
 
 
-@router.put("/providers/settings/{group_id}", response_model=SettingsProviderResponse)
+@router.put("/settings/providers/{group_id}", response_model=SettingsProviderResponse)
 def update_settings_provider(group_id: str, settings: ProviderSettingsServiceDep, payload: SettingsWriteRequest) -> dict[str, Any]:
     return settings.save(payload.model_dump(exclude_unset=True), group_id)
 
 
-@router.delete("/providers/settings/{group_id}", response_model=DeletedResponse)
+@router.delete("/settings/providers/{group_id}", response_model=DeletedResponse)
 def delete_settings_provider(group_id: str, settings: ProviderSettingsServiceDep) -> dict[str, bool]:
     settings.delete(group_id)
     return {"deleted": True}

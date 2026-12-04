@@ -19,7 +19,7 @@
   /** `form: true` belongs to the creation card; otherwise it belongs to a provider. */
   type Feedback = { kind: Kind; text: string; providerId: string | null; form: boolean };
 
-  const SETTINGS_PATH = `${base}/api/providers/settings`;
+  const SETTINGS_PATH = `${base}/api/settings/providers`;
 
   const field =
     'block w-full min-h-9 rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink outline-none transition placeholder:text-muted/80 focus:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60';
@@ -398,11 +398,11 @@
                     class={field}
                     type="url"
                     bind:value={draft.endpoint}
-                    placeholder="https://api.example.com/v1/chat/completions"
+                    placeholder="https://api.deepseek.com/v1"
                   />
                   <p class={hint}>
-                    Публичный HTTPS-адрес, заканчивающийся на /chat/completions. Ключ передаётся
-                    этому API.
+                    Публичный HTTPS-адрес API. Приложение добавит /chat/completions, если его нет.
+                    Ключ передаётся этому API.
                   </p>
                 </div>
                 <div class="border-t border-line pt-3">
@@ -470,11 +470,11 @@
                   class={field}
                   type="url"
                   bind:value={draft.endpoint}
-                  placeholder="https://api.example.com/v1/chat/completions"
+                  placeholder="https://api.deepseek.com/v1"
                 />
                 <p class={hint}>
-                  Публичный HTTPS-адрес, заканчивающийся на /chat/completions. Ключ передаётся этому
-                  API.
+                  Публичный HTTPS-адрес API. Приложение добавит /chat/completions, если его нет.
+                  Ключ передаётся этому API.
                 </p>
               </div>
               <div>

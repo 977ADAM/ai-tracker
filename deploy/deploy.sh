@@ -5,6 +5,8 @@ set -euo pipefail
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 
 export AI_TRACKER_ORIGIN="${AI_TRACKER_ORIGIN:-https://dev.coresmart.tech}"
+export AI_TRACKER_BASE_PATH="${AI_TRACKER_BASE_PATH-/tracker}"
+frontend_url="http://127.0.0.1:3001${AI_TRACKER_BASE_PATH}"
 
 exec 9>.deploy.lock
 flock -n 9 || { echo 'Уже идёт другой деплой.' >&2; exit 1; }
@@ -70,10 +72,10 @@ version_matches() {
 healthy=false
 for _ in $(seq 1 24); do
   if curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8000/api/projects >/dev/null \
-    && curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3001/clustering/tracker/ >/dev/null \
+    && curl --fail --silent --show-error --max-time 10 "$frontend_url/" >/dev/null \
     && test "$(docker compose exec -T frontend node -p 'require("./package.json").version')" = "$expected_version" \
     && version_matches http://127.0.0.1:8000/api/version \
-    && version_matches http://127.0.0.1:3001/clustering/tracker/api/version; then
+    && version_matches "$frontend_url/api/version"; then
     healthy=true
     break
   fi

@@ -17,7 +17,7 @@ REQUIRED_PATH_SUFFIX = "/chat/completions"
 
 
 def validate_endpoint(value: object) -> str:
-    """Return a safe public HTTPS Chat Completions URL or raise ValidationError."""
+    """Normalize a public HTTPS base URL or Chat Completions URL."""
     if not isinstance(value, str) or len(value) > MAX_ENDPOINT_LENGTH:
         raise ValidationError("Укажите HTTPS-адрес Chat Completions API")
     try:
@@ -32,14 +32,13 @@ def validate_endpoint(value: object) -> str:
         or port is not None
         or url.username
         or url.password
-        or url.query
-        or url.fragment
-        or not url.path.endswith(REQUIRED_PATH_SUFFIX)
+        or "?" in value
+        or "#" in value
         or "//" in url.path
         or "\\" in value
         or any(character.isspace() for character in value)
     ):
-        raise ValidationError("Нужен публичный HTTPS-адрес, заканчивающийся на /chat/completions")
+        raise ValidationError("Укажите публичный HTTPS-адрес Chat Completions API")
 
     host = hostname.rstrip(".").lower()
     try:
@@ -64,4 +63,9 @@ def validate_endpoint(value: object) -> str:
         or url.netloc.endswith(".")
     ):
         raise ValidationError("Укажите публичный домен API")
-    return value
+    endpoint = value.rstrip("/")
+    if not url.path.rstrip("/").endswith(REQUIRED_PATH_SUFFIX):
+        endpoint += REQUIRED_PATH_SUFFIX
+    if len(endpoint) > MAX_ENDPOINT_LENGTH:
+        raise ValidationError("Адрес Chat Completions API слишком длинный")
+    return endpoint

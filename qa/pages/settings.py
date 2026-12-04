@@ -38,11 +38,11 @@ class SettingsPage:
     @property
     def opener(self) -> Locator:
         """The header button that opens the dialog and takes focus back on close."""
-        return self.page.get_by_role("button", name="Настройки API")
+        return self.page.get_by_role("button", name="Настройки")
 
     @property
     def dialog(self) -> Locator:
-        return self.page.get_by_role("dialog", name="Настройки API")
+        return self.page.get_by_role("dialog", name="Настройки")
 
     @property
     def close_button(self) -> Locator:

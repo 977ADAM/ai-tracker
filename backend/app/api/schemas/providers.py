@@ -48,7 +48,7 @@ class ProviderWriteRequest(BaseModel):
     kind: str | None = Field(default=None, description=f"Тип адаптера: {KIND_OPENAI}")
     endpoint: str | None = Field(
         default=None,
-        description="Публичный HTTPS-адрес, заканчивающийся на /chat/completions",
+        description="Публичный HTTPS-адрес API: базовый или полный с /chat/completions",
     )
     model: str | None = Field(default=None, description="Идентификатор модели, до 100 символов")
     api_key: str | None = Field(

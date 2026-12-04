@@ -273,13 +273,13 @@ SEO-анализ сайта и конкурентов, чат и агентны�
 | `POST /api/providers` | Создать подключение или задать ключ встроенному |
 | `PUT /api/providers/{id}` | Изменить подключение; пустой ключ сохраняет прежний |
 | `DELETE /api/providers/{id}` | Удалить подключение или сбросить ключ |
-| `GET`, `POST /api/providers/settings` | Группы подключений: провайдер с несколькими моделями |
-| `PUT`, `DELETE /api/providers/settings/{group_id}` | Изменить или удалить группу |
-| `GET`, `PUT /api/search/settings` | Настройки поисковой системы |
-| `DELETE /api/search/settings/credentials` | Сбросить учётные данные Яндекса |
-| `GET`, `PUT /api/seo/settings` | Настройки служебной LLM |
-| `DELETE /api/seo/settings/credentials` | Сбросить ключ служебной LLM |
-| `POST /api/seo/settings/test` | Проверить служебную LLM одним чат-вызовом |
+| `GET`, `POST /api/settings/providers` | Группы подключений: провайдер с несколькими моделями |
+| `PUT`, `DELETE /api/settings/providers/{group_id}` | Изменить или удалить группу |
+| `GET`, `PUT /api/settings/search` | Настройки поисковой системы |
+| `DELETE /api/settings/search/credentials` | Сбросить учётные данные Яндекса |
+| `GET`, `PUT /api/settings/seo` | Настройки служебной LLM |
+| `DELETE /api/settings/seo/credentials` | Сбросить ключ служебной LLM |
+| `POST /api/settings/seo/test` | Проверить служебную LLM одним чат-вызовом |
 
 Замер (`GET /api/measurements/{id}`) отдаёт агрегаты: доля ответов подключения, где модель
 сослалась на домен сайта; доли `first/early/late/absent` по абзацу первого упоминания бренда
@@ -352,7 +352,7 @@ SEO-анализ сайта и конкурентов, чат и агентны�
 
 - Docker: четыре службы — PostgreSQL (`postgres:18-bookworm`, публикуется на
   `127.0.0.1:5433`), одноразовая служба миграций `migrate`, backend на `127.0.0.1:8000` и
-  интерфейс на `127.0.0.1:3001` с base path `/clustering/tracker`
+  интерфейс на `127.0.0.1:3001/` с настраиваемым базовым путём
   ([docker-compose.yml](docker-compose.yml), [svelte.config.js](frontend/svelte.config.js));
   публичный origin задаётся `AI_TRACKER_ORIGIN`. Entrypoint backend миграций не содержит:
   их применяет `migrate`, и backend зависит от её успешного завершения.

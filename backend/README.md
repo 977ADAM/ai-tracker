@@ -216,6 +216,8 @@ loopback: это отдельный валидатор `validate_seo_endpoint`, 
 Chat Completions, один ключ и непустой список моделей (`ProviderModel`). У модели два разных
 поля: `id` — стабильный идентификатор внутри приложения, и `model` — идентификатор модели в
 API провайдера. Разные модели одной группы делят адрес и ключ, но выбираются по отдельности.
+При создании или редактировании можно ввести базовый адрес, например `https://api.deepseek.com/v1`,
+или полный адрес. Сервер при необходимости добавляет `/chat/completions` и сохраняет полный URL.
 
 Метаданные лежат в `providers.json` под ключом `groups` в версионированной форме
 (`{"version": 2, "groups": [...], "presets": {}}`); ключи остаются в системном хранилище и
@@ -263,24 +265,21 @@ API провайдера. Разные модели одной группы де
 
 | Метод | Путь | Назначение |
 | --- | --- | --- |
-| `GET` | `/api/providers/settings` | Группы провайдеров с их моделями, без ключей |
-| `POST` | `/api/providers/settings` | Создать группу провайдера вместе с её моделями |
-| `PUT` | `/api/providers/settings/{id}` | Обновить группу: имя, адрес, общий ключ и весь список моделей |
-| `DELETE` | `/api/providers/settings/{id}` | Удалить группу, её модели и сохранённый ключ |
+| `GET` | `/api/settings/providers` | Группы провайдеров с их моделями, без ключей |
+| `POST` | `/api/settings/providers` | Создать группу провайдера вместе с её моделями |
+| `PUT` | `/api/settings/providers/{id}` | Обновить группу: имя, адрес, общий ключ и весь список моделей |
+| `DELETE` | `/api/settings/providers/{id}` | Удалить группу, её модели и сохранённый ключ |
 | `GET` | `/api/providers` | Плоский список выбора: по одной строке на каждую модель |
 | `POST` | `/api/providers` | Создать OpenAI-совместимое подключение из одной модели |
 | `PUT` | `/api/providers/{id}` | Изменить одну модель группы |
 | `DELETE` | `/api/providers/{id}` | Удалить одну модель; последняя удаляет группу и ключ |
-| `GET` | `/api/search/settings` | Доступность и источники учётных данных Яндекса, без API-ключа |
-| `PUT` | `/api/search/settings` | Частично изменить `enabled`, `api_key` и/или `folder_id` |
-| `DELETE` | `/api/search/settings/credentials` | Сбросить оба переопределения интерфейса; ответ `200` с публичными настройками |
-| `GET` | `/api/seo/settings` | Публичные настройки служебной LLM, без ключа |
-| `PUT` | `/api/seo/settings` | Частично изменить `endpoint`, `model` и/или `api_key` |
-| `DELETE` | `/api/seo/settings/credentials` | Сбросить ключ интерфейса; ответ `200` с публичными настройками |
-| `POST` | `/api/seo/settings/test` | Один чат-вызов проверки соединения; `{ok, model, error}` |
-
-Статические маршруты `/api/providers/settings` и `/api/search/settings` объявлены раньше
-динамического `/api/providers/{id}`, поэтому «settings» не читается как ID подключения.
+| `GET` | `/api/settings/search` | Доступность и источники учётных данных Яндекса, без API-ключа |
+| `PUT` | `/api/settings/search` | Частично изменить `enabled`, `api_key` и/или `folder_id` |
+| `DELETE` | `/api/settings/search/credentials` | Сбросить оба переопределения интерфейса; ответ `200` с публичными настройками |
+| `GET` | `/api/settings/seo` | Публичные настройки служебной LLM, без ключа |
+| `PUT` | `/api/settings/seo` | Частично изменить `endpoint`, `model` и/или `api_key` |
+| `DELETE` | `/api/settings/seo/credentials` | Сбросить ключ интерфейса; ответ `200` с публичными настройками |
+| `POST` | `/api/settings/seo/test` | Один чат-вызов проверки соединения; `{ok, model, error}` |
 
 Публичные настройки имеют вид `{"yandex": {"enabled": true, "folder_id": null,
 "has_api_key": false, "api_key_source": "none", "folder_id_source": "none"}}`. Каждый источник

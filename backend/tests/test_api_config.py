@@ -42,9 +42,9 @@ def test_an_empty_directory_reports_nothing_stored(client, config_dir):
 
 
 def test_the_document_carries_every_section(client, config_dir):
-    assert client.post("/api/providers/settings", json=SETTINGS_BODY).status_code == 200
-    assert client.put("/api/seo/settings", json=SEO_BODY).status_code == 200
-    assert client.put("/api/search/settings", json={"enabled": True, "folder_id": "folder-1"}).status_code == 200
+    assert client.post("/api/settings/providers", json=SETTINGS_BODY).status_code == 200
+    assert client.put("/api/settings/seo", json=SEO_BODY).status_code == 200
+    assert client.put("/api/settings/search", json={"enabled": True, "folder_id": "folder-1"}).status_code == 200
 
     body = read_config(client)
     assert body["directory"] == str(config_dir)
@@ -61,7 +61,7 @@ def test_the_document_carries_every_section(client, config_dir):
 
 
 def test_a_section_that_was_never_saved_is_null(client, config_dir):
-    assert client.post("/api/providers/settings", json=SETTINGS_BODY).status_code == 200
+    assert client.post("/api/settings/providers", json=SETTINGS_BODY).status_code == 200
 
     document = sections(client)
 
@@ -73,7 +73,7 @@ def test_a_section_that_was_never_saved_is_null(client, config_dir):
 def test_a_broken_file_stays_readable_and_hides_no_other_section(client, config_dir):
     config_dir.mkdir(parents=True, exist_ok=True)
     (config_dir / "providers.json").write_text("{", encoding="utf-8")
-    assert client.put("/api/seo/settings", json=SEO_BODY).status_code == 200
+    assert client.put("/api/settings/seo", json=SEO_BODY).status_code == 200
 
     document = sections(client)
 

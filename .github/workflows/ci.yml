@@ -38,7 +38,7 @@ jobs:
       - run: npx vitest run
       - run: npm run build
         env:
-          AI_TRACKER_BASE_PATH: /clustering/tracker
+          AI_TRACKER_BASE_PATH: /tracker
 
   backend:
     runs-on: ubuntu-latest

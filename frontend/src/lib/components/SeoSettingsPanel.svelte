@@ -57,7 +57,7 @@
     busy = true;
     feedback = null;
     try {
-      const response = await fetch(`${base}/api/seo/settings`, {
+      const response = await fetch(`${base}/api/settings/seo`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
@@ -82,7 +82,7 @@
     busy = true;
     feedback = null;
     try {
-      const response = await fetch(`${base}/api/seo/settings/test`, { method: 'POST' });
+      const response = await fetch(`${base}/api/settings/seo/test`, { method: 'POST' });
       if (!response.ok) throw new Error('request failed');
       const value = (await response.json()) as {
         ok?: unknown;
@@ -114,7 +114,7 @@
     feedback = null;
     apiKey = '';
     try {
-      const response = await fetch(`${base}/api/seo/settings/credentials`, { method: 'DELETE' });
+      const response = await fetch(`${base}/api/settings/seo/credentials`, { method: 'DELETE' });
       apply(await publicState(response));
       await invalidateAll();
       feedback = {
@@ -130,10 +130,6 @@
 </script>
 
 <h3 class="text-base font-semibold tracking-tight text-ink">Служебная LLM</h3>
-<p class="mt-1.5 text-xs leading-5 text-muted">
-  Для генерации описания, промптов и конкурентов используется встроенный веб-поиск DeepSeek. Укажите
-  служебную модель DeepSeek и адрес api.deepseek.com. Эта же модель оценивает тональность ответов.
-</p>
 
 {#if loadError}
   <p

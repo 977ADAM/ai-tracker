@@ -65,8 +65,8 @@ def test_the_retired_routes_are_gone(client, path):
 
 
 def test_the_search_settings_routes_survive_the_cleanup(client):
-    assert client.get("/api/search/settings").status_code == 200
-    assert client.delete("/api/search/settings/credentials").status_code == 200
+    assert client.get("/api/settings/search").status_code == 200
+    assert client.delete("/api/settings/search/credentials").status_code == 200
 
 
 def test_the_service_exposes_api_routes_only(client):
@@ -86,7 +86,7 @@ def test_a_loopback_host_is_allowed(client):
 
 
 def test_an_application_error_is_reported_as_one_string(client):
-    response = client.post("/api/providers/settings", json={})
+    response = client.post("/api/settings/providers", json={})
 
     assert response.status_code == 400
     assert response.json() == {"detail": "Укажите название до 100 символов"}
@@ -100,7 +100,7 @@ def test_an_unexpected_error_stays_json_shaped_and_silent(make_client):
     client = make_client(client_options={"raise_server_exceptions": False})
     app.dependency_overrides[get_provider_settings_service] = lambda: Broken()
 
-    response = client.post("/api/providers/settings", json={})
+    response = client.post("/api/settings/providers", json={})
 
     assert response.status_code == 500
     assert response.json() == {"detail": "Внутренняя ошибка сервиса"}

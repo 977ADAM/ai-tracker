@@ -218,7 +218,7 @@
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <div class="min-w-[180px] flex-1 sm:max-w-sm">
+        <div class="min-w-45 flex-1 sm:max-w-sm">
           <TextInput
             type="search"
             bind:value={term}

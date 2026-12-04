@@ -3,20 +3,6 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <script>
-      // Set the theme before styles and hydration to avoid a flash of the wrong palette.
-      (() => {
-        let preference;
-        try {
-          preference = localStorage.getItem('ai-tracker.theme');
-        } catch {
-          // Storage may be blocked; use the system preference instead.
-        }
-        const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-        document.documentElement.dataset.theme =
-          preference === 'light' || preference === 'dark' ? preference : dark ? 'dark' : 'light';
-      })();
-    </script>
     %sveltekit.head%
   </head>
   <body data-sveltekit-preload-data="hover">

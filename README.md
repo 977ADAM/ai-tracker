@@ -184,7 +184,7 @@ API и интерфейс; ничего кроме Docker и compose не тре
 
 ```bash
 docker compose up -d --build      # секреты не нужны: их вводят в интерфейсе
-open http://localhost:3001/clustering/tracker/
+open http://localhost:3001/
 ```
 
 - `frontend` — собранный SvelteKit (adapter-node) на порту **3001**. Он же проксирует
@@ -192,11 +192,11 @@ open http://localhost:3001/clustering/tracker/
   и CORS не нужен.
 - `migrate` — тот же образ backend, но одна команда: `alembic upgrade head`. Служба
   применяет миграции и завершается; `backend` стартует только после её успешного
-  завершения (`service_completed_successfully`). Так N реплик не гоняются за одну и ту
-  же схему.
+  завершения (`service_completed_successfully`).
 - `backend` — FastAPI на порту **8000**, опубликован только на `127.0.0.1`. Интерфейс
   ходит в него по внутренней сети compose (`http://backend:8000`). Свои миграции он не
-  выполняет: схему приводит в порядок служба `migrate`.
+  выполняет: схему приводит в порядок служба `migrate`. При запуске стека Compose
+  ждёт успешного ответа `/api/version` перед запуском интерфейса.
 - `postgres` — PostgreSQL 18 (Debian bookworm) на порту **5433** хоста, чтобы не
   конфликтовать с локальным Postgres.app на 5432. Пароль и база — из
   `docker-compose.yml`; менять их для локального запуска не нужно.
@@ -216,10 +216,10 @@ open http://localhost:3001/clustering/tracker/
 | `AI_TRACKER_ALLOWED_HOSTS` | Имена, по которым принимается API, через запятую (по умолчанию `localhost,127.0.0.1`; в compose добавлено `backend`) |
 | `AI_TRACKER_API_HOSTS` | Хосты, к которым BFF вправе обращаться с сервера, через запятую; loopback разрешён всегда |
 
-Docker-образ интерфейса собран для пути `/clustering/tracker`, чтобы Angie мог разместить его
-рядом с другим приложением. Доступ к порту `3001` открыт только на `127.0.0.1`; при запуске
-на сервере установите `AI_TRACKER_ORIGIN` в публичный origin (схема и домен без пути), а
-Angie направьте на `http://127.0.0.1:3001` весь префикс `/clustering/tracker/` без его удаления.
+Docker Compose по умолчанию открывает интерфейс в корне сайта. Порт `3001` доступен
+через `127.0.0.1`. Для размещения под префиксом задайте `AI_TRACKER_BASE_PATH` при сборке,
+установите `AI_TRACKER_ORIGIN` в публичный origin и передавайте запросы из Angie вместе
+с префиксом. Скрипт `deploy/deploy.sh` по умолчанию использует `/tracker`.
 
 Запускайте **один экземпляр backend с одним воркером Uvicorn**. Фоновые задачи
 живут в памяти процесса; при старте backend незавершённые замеры помечаются

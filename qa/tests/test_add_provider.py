@@ -342,9 +342,9 @@ def test_dialog_reopens_with_the_saved_provider(settings_page: SettingsPage) -> 
 
 def test_the_browser_can_reach_the_settings_api(settings_page: SettingsPage, application: Application) -> None:
     """The page talks to Python through the SvelteKit BFF, not directly."""
-    response = settings_page.page.request.get(application.url("/api/providers/settings"))
+    response = settings_page.page.request.get(application.url("/api/settings/providers"))
     assert response.status == 200, (
-        f"BFF-роут /api/providers/settings ответил {response.status}. "
+        f"BFF-роут /api/settings/providers ответил {response.status}. "
         "Без него сохранение провайдера из браузера недостижимо."
     )
     assert "api_key" not in response.text()
