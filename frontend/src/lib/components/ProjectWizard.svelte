@@ -602,21 +602,6 @@
           <p class="mt-1 text-xs text-muted">{queries.length} × {ids.length}</p>
         </div>
       </div>
-      <p class="mt-4 text-xs text-muted">
-        Дополнительные вызовы служебной модели для оценки тональности: до {estimate}.
-      </p>
-      <div class="mt-5 rounded-lg border border-line bg-panel p-4 text-sm">
-        <h3 class="font-semibold">Поисковые системы</h3>
-        <p class="mt-2 text-muted">
-          {yandex ? `Яндекс · ТОП-${depth} · ${queries.length} поисков` : 'Не выбраны'}
-        </p>
-        <button
-          type="button"
-          class="mt-2 text-xs text-accent underline"
-          onclick={() => (step = 6)}
-          disabled={locked}>Изменить поисковые системы</button
-        >
-      </div>
     {/if}
   </div>
   <footer
