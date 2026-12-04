@@ -38,7 +38,7 @@
         <Button size="sm" onclick={() => dialog.close()}>Закрыть</Button>
       </div>
       <p class="mt-1 text-xs text-muted">
-        {row.provider_name} · {row.answer_mode === 'deepseek_web' ? 'Веб-поиск' : 'Текстовый ответ'}
+        {row.provider_name} · {row.answer_mode !== 'text' ? 'Веб-поиск' : 'Текстовый ответ'}
       </p>
       <div class="mt-3 flex flex-wrap gap-2">
         {#if row.status === 'success'}
@@ -51,7 +51,13 @@
         {:else}
           <Badge tone="warning">Ответ не завершён успешно</Badge>
         {/if}
-        {#if row.answer_mode !== 'text'}<Badge tone="info">Источники: {row.citations.length}</Badge
+        {#if row.search_status === 'not_used'}<Badge tone="neutral">Поиск не использован</Badge
+          >{/if}
+        {#if row.search_status === 'completed'}<Badge tone="info">Поиск выполнен</Badge>{/if}
+        {#if row.search_calls != null}<Badge tone="neutral"
+            >Поисковые вызовы: {row.search_calls}</Badge
+          >{/if}
+        {#if row.answer_mode !== 'text'}<Badge tone="info">Цитаты: {row.citations.length}</Badge
           >{/if}
       </div>
     </header>
@@ -99,10 +105,40 @@
             </p>{/if}
         </section>
       {/if}
+      {#if row.search_queries?.length}
+        <section>
+          <h3 class="text-sm font-semibold">Поисковые запросы модели</h3>
+          <ul class="mt-2 list-disc space-y-1 pl-5 text-sm">
+            {#each row.search_queries as query, index (index)}<li class="break-words">
+                {query}
+              </li>{/each}
+          </ul>
+        </section>
+      {/if}
+      {#if row.search_results?.length}
+        <section>
+          <h3 class="text-sm font-semibold">Найденные источники ({row.search_results.length})</h3>
+          <ul class="mt-2 space-y-2 text-sm">
+            {#each row.search_results as source (source)}
+              {@const url = safeCitationUrl(source.url)}
+              <li class="break-all">
+                {#if url}<a
+                    class="text-accent underline"
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer">{source.title ?? source.url}</a
+                  >{:else}{source.title ?? source.url}{/if}
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
       <section>
-        <h3 class="text-sm font-semibold">Источники</h3>
+        <h3 class="text-sm font-semibold">Цитированные источники</h3>
         {#if row.answer_mode === 'text'}
           <p class="mt-2 text-sm text-muted">Веб-поиск не запрашивался.</p>
+        {:else if row.search_status === 'not_used'}
+          <p class="mt-2 text-sm text-muted">Модель ответила без веб-поиска.</p>
         {:else if !row.citations.length}
           <p class="mt-2 text-sm text-muted">Ответ не содержит цитат.</p>
         {:else}

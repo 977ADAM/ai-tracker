@@ -75,6 +75,7 @@ class ConnectionRepository:
             groups.append(ProviderGroup(
                 id=item["id"], name=item["name"], endpoint=item["endpoint"],
                 models=(ProviderModel(id=item["id"], model=item["model"], name=item["model"]),),
+                kind=item.get("kind", "openai"), answer_mode=item.get("answer_mode", "text"),
             ))
         return groups
 

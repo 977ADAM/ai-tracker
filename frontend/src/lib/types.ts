@@ -21,6 +21,7 @@ export type SettingsProvider = {
   endpoint: string;
   configured: boolean;
   models: SettingsModel[];
+  answer_mode?: string;
 };
 
 export type PublicProvider = {

@@ -317,9 +317,11 @@ describe('provider settings BFF', () => {
       kind: 'openai',
       configured: true,
       api_key: 'secret',
+      answer_mode: 'openai_web_required',
       models: [{ id: 'model-1', model: 'api-model', name: 'Demo model', api_key: 'secret' }],
     });
     expect(projected).not.toHaveProperty('api_key');
+    expect(projected.answer_mode).toBe('openai_web_required');
     expect(projected.models).toEqual([{ id: 'model-1', model: 'api-model', name: 'Demo model' }]);
   });
 

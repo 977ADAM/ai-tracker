@@ -92,6 +92,24 @@ def capture_usage(payload: object, *, messages: bool = False) -> None:
         target.stats = parse_usage(payload, messages=messages)
 
 
+def capture_responses_usage(payload: object, search_calls: int | None) -> None:
+    """Responses counters are not Anthropic Messages counters."""
+    usage = _mapping(_mapping(payload).get("usage"))
+    inputs = _count(usage.get("input_tokens"))
+    outputs = _count(usage.get("output_tokens"))
+    total = _count(usage.get("total_tokens"))
+    if inputs is not None and outputs is not None and total != inputs + outputs:
+        total = None
+    target = observation.get()
+    if target is not None:
+        target.stats = UsageStats(
+            input_tokens=inputs, output_tokens=outputs, total_tokens=total,
+            cached_tokens=_subset(_count(_mapping(usage.get("input_tokens_details")).get("cached_tokens")), inputs),
+            reasoning_tokens=_subset(_count(_mapping(usage.get("output_tokens_details")).get("reasoning_tokens")), outputs),
+            search_calls=_count(search_calls),
+        )
+
+
 def capture_search_submission() -> None:
     target = observation.get()
     if target is not None:

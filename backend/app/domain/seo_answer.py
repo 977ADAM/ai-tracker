@@ -17,8 +17,10 @@ from app.domain.site_fetch import (
     is_public_address,
 )
 
-AnswerMode = Literal["text", "deepseek_web"]
-SearchStatus = Literal["not_requested", "completed", "error"]
+AnswerMode = Literal["text", "deepseek_web", "openai_web_auto", "openai_web_required"]
+ANSWER_MODES = ("text", "deepseek_web", "openai_web_auto", "openai_web_required")
+OPENAI_WEB_MODES = ("openai_web_auto", "openai_web_required")
+SearchStatus = Literal["not_requested", "not_used", "completed", "error"]
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,7 @@ class SeoAnswer:
     citations: tuple[Citation, ...]
     model: str
     search_calls: int | None
+    search_queries: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -68,12 +71,16 @@ def answer_from_dict(value: object) -> SeoAnswer:
     if not isinstance(value, dict):
         raise ValidationError("Некорректные данные источников")
     try:
+        queries = value.get("search_queries", ())
+        if not isinstance(queries, (list, tuple)) or any(not isinstance(q, str) or not q.strip() for q in queries):
+            raise ValueError
         result = SeoAnswer(**{**value,
+            "search_queries": tuple(queries),
             "search_results": tuple(SearchResult(**item) for item in value["search_results"]),
             "citations": tuple(Citation(**item) for item in value["citations"]),
         })
-        if (result.answer_mode not in ("text", "deepseek_web")
-            or result.search_status not in ("not_requested", "completed", "error")
+        if (result.answer_mode not in ANSWER_MODES
+            or result.search_status not in ("not_requested", "not_used", "completed", "error")
             or not isinstance(result.text, str) or not isinstance(result.model, str)
             or (result.search_calls is not None and (type(result.search_calls) is not int or result.search_calls < 0))):
             raise ValueError

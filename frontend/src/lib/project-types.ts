@@ -138,6 +138,10 @@ export type ModelRow = {
   sentiment_error: string | null;
   answer_mode: string;
   citations: Citation[];
+  search_status?: string | null;
+  search_calls?: number | null;
+  search_queries?: string[];
+  search_results?: { url: string; title: string | null }[];
 };
 export type SearchRow = {
   query_index: number;

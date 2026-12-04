@@ -373,6 +373,10 @@ class MeasurementRepository(ProjectStorage):
             "sentiment_error": row["sentiment_error"],
             "answer_mode": evidence["answer_mode"] if evidence else c["answer_mode"],
             "citations": evidence["citations"] if evidence else [],
+            "search_status": evidence["search_status"] if evidence else None,
+            "search_calls": evidence["search_calls"] if evidence else None,
+            "search_queries": evidence.get("search_queries", []) if evidence else [],
+            "search_results": evidence["search_results"] if evidence else [],
         }
 
     @staticmethod

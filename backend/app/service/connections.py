@@ -55,6 +55,8 @@ class ConnectionService:
         key = api_key_from_payload(payload)
         try:
             connection = self._build(payload, connection_id)
+            if connection_id is not None and self.require(connection_id).endpoint != connection.endpoint and not key:
+                raise ValidationError("При изменении адреса API введите ключ заново")
             self.repository.save(connection, key)
         except StorageError as exc:
             raise ConfigurationError(str(exc)) from exc

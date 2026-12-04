@@ -12,6 +12,7 @@
     name: string;
     endpoint: string;
     apiKey: string;
+    answerMode: string;
     models: DraftModel[];
     advanced: boolean;
   };
@@ -35,7 +36,14 @@
   }
 
   function emptyDraft(): Draft {
-    return { name: '', endpoint: '', apiKey: '', models: [emptyModel()], advanced: false };
+    return {
+      name: '',
+      endpoint: '',
+      apiKey: '',
+      answerMode: 'text',
+      models: [emptyModel()],
+      advanced: false,
+    };
   }
 
   let providers = $derived(data.settingsProviders ?? []);
@@ -79,6 +87,7 @@
       name: provider.name,
       endpoint: provider.endpoint,
       apiKey: '',
+      answerMode: provider.answer_mode ?? 'text',
       models: provider.models.map((model) => ({
         id: model.id,
         model: model.model,
@@ -122,6 +131,7 @@
       name: draft.name.trim(),
       endpoint: draft.endpoint.trim(),
       models,
+      answer_mode: draft.answerMode,
     };
     // An omitted key means "keep the one already stored".
     const key = draft.apiKey.trim();
@@ -219,6 +229,23 @@
       </p>
     {/if}
   {/if}
+{/snippet}
+
+{#snippet answerModeField()}
+  <div>
+    <label class={label} for="provider-answer-mode">Интернет-поиск</label>
+    <select id="provider-answer-mode" class={field} bind:value={draft.answerMode}>
+      <option value="text">Выключен — обычный ответ</option>
+      <option value="openai_web_auto">OpenAI — автоматический поиск</option>
+      <option value="openai_web_required">OpenAI — обязательный поиск</option>
+      <option value="deepseek_web">DeepSeek — веб-поиск</option>
+    </select>
+    <p class={hint}>
+      Режим применяется ко всем моделям этого провайдера. Для OpenAI используйте
+      https://api.openai.com/v1 и модель с поддержкой Responses Web Search. Поисковые вызовы
+      оплачиваются отдельно. Для сравнения режимов создайте отдельные подключения.
+    </p>
+  </div>
 {/snippet}
 
 {#snippet modelRows()}
@@ -405,6 +432,7 @@
                     Ключ передаётся этому API.
                   </p>
                 </div>
+                {@render answerModeField()}
                 <div class="border-t border-line pt-3">
                   <p class="text-xs font-semibold text-ink">Модели</p>
                   <p class={hint}>ID модели из API и её название в интерфейсе.</p>
@@ -477,6 +505,7 @@
                   Ключ передаётся этому API.
                 </p>
               </div>
+              {@render answerModeField()}
               <div>
                 <label class={label} for="create-key">API-ключ</label>
                 <input

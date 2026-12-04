@@ -27,7 +27,7 @@
   let a = $derived(snapshot.aggregates);
   let open = $state<ModelRow | null>(null);
   let visibleRows = $derived(
-    view === 'sources' ? modelRows.filter((r) => r.answer_mode === 'deepseek_web') : modelRows,
+    view === 'sources' ? modelRows.filter((r) => r.answer_mode !== 'text') : modelRows,
   );
   const posLabels: Record<string, string> = {
     first: 'Первый абзац',
@@ -199,9 +199,7 @@
           >{#each visibleRows as row (row)}<tr
               ><td class={`${td} min-w-40`}
                 ><span>{row.query}</span><span class="mt-1 block text-xs text-muted"
-                  >{row.provider_name} · {row.answer_mode === 'deepseek_web'
-                    ? 'Веб-поиск'
-                    : 'Текст'}</span
+                  >{row.provider_name} · {row.answer_mode !== 'text' ? 'Веб-поиск' : 'Текст'}</span
                 ></td
               ><td class={`${td} max-w-lg min-w-48`}
                 >{#if row.answer}<p>

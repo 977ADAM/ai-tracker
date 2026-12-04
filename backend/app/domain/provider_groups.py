@@ -10,7 +10,7 @@ from uuid import uuid4
 from app.core.errors import ValidationError
 from app.domain.endpoints import validate_endpoint
 from app.domain.limits import MAX_MODEL_LENGTH, MAX_NAME_LENGTH
-from app.domain.seo_answer import AnswerMode
+from app.domain.seo_answer import ANSWER_MODES, OPENAI_WEB_MODES, AnswerMode
 
 
 @dataclass(frozen=True)
@@ -83,8 +83,10 @@ def build_group(
 
 
 def validate_answer_mode(value: object, endpoint: str) -> AnswerMode:
-    if value not in ("text", "deepseek_web"):
+    if value not in ANSWER_MODES:
         raise ValidationError("Неизвестный режим ответа модели")
+    if value in OPENAI_WEB_MODES and endpoint != "https://api.openai.com/v1/chat/completions":
+        raise ValidationError("Веб-поиск OpenAI доступен только для https://api.openai.com/v1")
     if value == "deepseek_web":
         url = urlsplit(endpoint)
         if url.scheme != "https" or url.hostname != "api.deepseek.com" or url.port is not None or url.path not in ("/chat/completions", "/v1/chat/completions"):

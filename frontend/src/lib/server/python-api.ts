@@ -185,6 +185,7 @@ export function publicSettingsProvider(value: unknown): SettingsProvider {
     kind: requiredString(item.kind),
     endpoint: requiredString(item.endpoint),
     configured: item.configured,
+    ...(item.answer_mode == null ? {} : { answer_mode: requiredString(item.answer_mode) }),
     models: item.models.map((raw) => {
       const model = record(raw);
       return {

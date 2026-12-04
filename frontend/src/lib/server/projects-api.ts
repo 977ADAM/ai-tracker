@@ -281,6 +281,19 @@ function modelRow(v: unknown): ModelRow {
     error: nullable(r.error),
     sentiment_error: nullable(r.sentiment_error),
     answer_mode: str(r.answer_mode),
+    ...(r.search_status === undefined ? {} : { search_status: nullable(r.search_status) }),
+    ...(r.search_calls === undefined
+      ? {}
+      : { search_calls: r.search_calls === null ? null : num(r.search_calls) }),
+    ...(r.search_queries === undefined ? {} : { search_queries: arr(r.search_queries, str) }),
+    ...(r.search_results === undefined
+      ? {}
+      : {
+          search_results: arr(r.search_results, (v) => {
+            const source = obj(v);
+            return { url: safeUrl(source.url), title: nullable(source.title) };
+          }),
+        }),
     citations: arr(r.citations, (v) => {
       const c = obj(v);
       return {

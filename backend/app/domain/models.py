@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any
+
+from app.domain.seo_answer import AnswerMode
 
 KIND_OPENAI = "openai"
 SUPPORTED_KINDS = (KIND_OPENAI,)
@@ -20,7 +22,7 @@ class Connection:
     endpoint: str | None = None
     thinking_disabled: bool = False
     preset: bool = False
-    answer_mode: Literal["text", "deepseek_web"] = "text"
+    answer_mode: AnswerMode = "text"
 
     def metadata(self) -> dict[str, Any]:
         """The non-secret part that is persisted to disk."""

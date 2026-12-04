@@ -170,6 +170,10 @@ class ModelReportRow(TypedDict):
     sentiment_error: NotRequired[str | None]
     answer_mode: NotRequired[str]
     citations: NotRequired[list[CitationValue]]
+    search_status: NotRequired[str | None]
+    search_calls: NotRequired[int | None]
+    search_queries: NotRequired[list[str]]
+    search_results: NotRequired[list[dict[str, str | None]]]
 
 
 class SearchDocumentValue(TypedDict):

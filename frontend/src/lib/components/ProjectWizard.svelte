@@ -513,7 +513,7 @@
                       class="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent"
                       aria-hidden="true">{p.name.slice(0, 1)}</span
                     ><span
-                      >{p.name}{#if p.answer_mode === 'deepseek_web'}<span
+                      >{p.name}{#if p.answer_mode && p.answer_mode !== 'text'}<span
                           class="ml-1 text-muted"
                           title="Веб-поиск и источники">◎</span
                         >{/if}{#if !p.configured}<span class="mt-1 block text-xs text-warning"

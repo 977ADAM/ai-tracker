@@ -36,6 +36,8 @@ class ProviderSettingsService:
         reserved = {model.id for group in groups if group.id != group_id for model in group.models}
         group = build_group(payload, previous, reserved)
         key = api_key_from_payload(payload)
+        if previous and previous.endpoint != group.endpoint and not key:
+            raise ValidationError("При изменении адреса API введите ключ заново")
         try:
             self.repository.save_group(group, key)
         except StorageError as exc:

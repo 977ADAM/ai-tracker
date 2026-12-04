@@ -5,9 +5,15 @@ from app.core.errors import ProviderError
 from app.domain.models import Connection
 from app.domain.provider_groups import validate_answer_mode
 from app.domain.providers import AnswerProvider, ProviderFactory
-from app.domain.seo_answer import SeoAnswer, SeoAnswerProvider, SeoConnectionSnapshot
+from app.domain.seo_answer import (
+    OPENAI_WEB_MODES,
+    SeoAnswer,
+    SeoAnswerProvider,
+    SeoConnectionSnapshot,
+)
 from app.integrations.deepseek_web import DeepSeekWebClient
 from app.integrations.factory import build_provider
+from app.integrations.openai_web import OpenAIWebClient
 
 
 class TextSeoProvider:
@@ -31,6 +37,8 @@ def build_seo_answer_provider(
     mode = validate_answer_mode(snapshot.answer_mode, snapshot.endpoint)
     if mode == "deepseek_web":
         return DeepSeekWebClient(key, snapshot.model)
+    if mode in OPENAI_WEB_MODES:
+        return OpenAIWebClient(key, snapshot.model, mode)
     connection = Connection(snapshot.connection_id, snapshot.name, snapshot.kind, snapshot.model,
                             endpoint=snapshot.endpoint, thinking_disabled=snapshot.thinking_disabled)
     provider = text_factory(connection, key) if text_factory else build_provider(connection, key, settings)

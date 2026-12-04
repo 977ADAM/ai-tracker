@@ -221,7 +221,7 @@
               class="accent-accent"
             /><span
               >{p.name}<span class="ml-2 text-xs text-muted"
-                >{p.answer_mode === 'deepseek_web' ? 'Веб-поиск' : 'Текст'}</span
+                >{p.answer_mode && p.answer_mode !== 'text' ? 'Веб-поиск' : 'Текст'}</span
               ></span
             ></label
           >{/each}{#each ids.filter((id) => !providers.some((p) => p.id === id)) as id (id)}<label
