@@ -30,6 +30,7 @@ class ProjectSettings(TypedDict):
     connection_ids: list[str]
     yandex_enabled: bool
     yandex_region: NotRequired[int]
+    yandex_depth: NotRequired[int]
 
 
 class ProjectRecord(ProjectSettings):
@@ -212,6 +213,7 @@ class ClassifierSnapshot(TypedDict):
 class YandexSnapshot(TypedDict):
     region: int
     mode: str
+    depth: NotRequired[int]
 
 
 class MeasurementSnapshot(TypedDict):

@@ -241,7 +241,8 @@ class MeasurementService:
                 "model": client.model,
                 "prompt_version": PROMPT_VERSION,
             },
-            "yandex": {"region": p["yandex_region"], "mode": "async"}
+            "yandex": {"region": p["yandex_region"], "mode": "async",
+                       "depth": p.get("yandex_depth", 10)}
             if gateway
             else None,
             "metric_version": "project-metrics-v2",

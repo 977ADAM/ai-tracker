@@ -14,7 +14,12 @@ from urllib.parse import urlsplit
 from app.core.errors import ValidationError
 from app.domain.matching import mentions_host, normalize_text
 from app.domain.project_types import Competitor, ProjectQuery, ProjectSettings
-from app.domain.search import ALLOWED_SCHEMES, KNOWN_REGION_IDS
+from app.domain.search import (
+    ALLOWED_SCHEMES,
+    KNOWN_REGION_IDS,
+    SEARCH_DEPTHS,
+    TOP_RESULTS,
+)
 from app.domain.seo_answer import normalize_source_url
 from app.domain.site_fetch import canonical_host
 
@@ -85,6 +90,7 @@ def normalize_project(payload: object) -> ProjectSettings:
         "connection_ids",
         "yandex_enabled",
         "yandex_region",
+        "yandex_depth",
     }
     if not isinstance(payload, dict) or set(payload) - fields:
         raise ValidationError("Некорректные настройки проекта")
@@ -153,10 +159,13 @@ def normalize_project(payload: object) -> ProjectSettings:
         raise ValidationError("Некорректный выбор поддоменов")
     enabled = payload.get("yandex_enabled", False)
     region = payload.get("yandex_region", 213)
+    depth = payload.get("yandex_depth", TOP_RESULTS)
     if (
         type(enabled) is not bool
         or type(region) is not int
         or region not in KNOWN_REGION_IDS
+        or type(depth) is not int
+        or depth not in SEARCH_DEPTHS
     ):
         raise ValidationError("Некорректные настройки Яндекса")
     return {
@@ -171,6 +180,7 @@ def normalize_project(payload: object) -> ProjectSettings:
         "connection_ids": ids,
         "yandex_enabled": enabled,
         "yandex_region": region,
+        "yandex_depth": depth,
     }
 
 
@@ -207,9 +217,16 @@ def comparison_key(snapshot: dict) -> str:
         ),
         key=lambda c: (c["brand"], c["site_url"]),
     )
+    # Old snapshots implicitly requested TOP-10. Preserve their comparison keys.
+    depth = p.pop("yandex_depth", TOP_RESULTS)
     if not p.get("yandex_enabled"):
         p.pop("yandex_region", None)
         value["yandex"] = None
+    else:
+        if value.get("yandex") is not None:
+            value["yandex"].pop("depth", None)
+        if depth != TOP_RESULTS:
+            p["yandex_depth"] = depth
     connections = []
     for c in value["connections"]:
         connections.append(

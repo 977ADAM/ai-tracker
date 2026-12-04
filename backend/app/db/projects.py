@@ -31,6 +31,7 @@ class ProjectRepository(ProjectStorage):
                 "include_subdomains": True,
                 "brand_description": "",
                 "brand_aliases": [],
+                "yandex_depth": 10,
                 **json.loads(row["input_json"]),
                 "id": row["id"],
                 "revision": row["revision"],

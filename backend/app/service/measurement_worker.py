@@ -327,6 +327,9 @@ class MeasurementWorker:
                                 external_error(exc, "search", "Не удалось получить результаты Яндекса"),
                             )
 
+                        depth = p.get("yandex_depth", 10)
+                        # Keep legacy two-argument gateways compatible for TOP-10.
+                        depth_args = () if depth == 10 else (depth,)
                         if operation is None:
                             attempt = await self.usage.begin(
                                 "search_submit", "searchapi.api.cloud.yandex.net",
@@ -336,7 +339,7 @@ class MeasurementWorker:
                                 return
                             try:
                                 operation = await search_call(
-                                    attempt.call_async, gateway.submit, q["text"], p.get("yandex_region", 213)
+                                    attempt.call_async, gateway.submit, q["text"], p.get("yandex_region", 213), *depth_args
                                 )
                             except Exception as exc:  # noqa: BLE001 - external boundary
                                 self.limits.note_failure("search", exc)
@@ -368,7 +371,7 @@ class MeasurementWorker:
                                     await wait_poll(delay)
                                 if cancel_event.is_set():
                                     return
-                                docs = await search_call(gateway.result, operation)
+                                docs = await search_call(gateway.result, operation, *depth_args)
                             except Exception as exc:  # noqa: BLE001 - external boundary
                                 self.limits.note_failure("search", exc)
                                 if retries < POLL_RETRIES and can_retry_poll(exc):
@@ -386,7 +389,7 @@ class MeasurementWorker:
                             if cancel_event.is_set():
                                 return
                             if docs is not None:
-                                await run_db(self.repository.save_search_result, id, i, docs)
+                                await run_db(self.repository.save_search_result, id, i, docs[:depth])
                                 break
                             remaining = deadline - asyncio.get_running_loop().time()
                             if remaining <= 0:

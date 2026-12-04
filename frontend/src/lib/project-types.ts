@@ -12,6 +12,7 @@ export type ProjectInput = {
   connection_ids: string[];
   yandex_enabled: boolean;
   yandex_region: number;
+  yandex_depth?: number; // Legacy projects and snapshots default to 10.
 };
 export type Project = ProjectInput & {
   id: string;
@@ -97,7 +98,7 @@ export type Measurement = {
     project: ProjectInput;
     connections: ConnectionSnapshot[];
     classifier: { endpoint: string; model: string; prompt_version: string };
-    yandex: { region: number; mode: string } | null;
+    yandex: { region: number; mode: string; depth?: number } | null;
     metric_version: string;
   };
   progress: Progress;

@@ -109,3 +109,27 @@ it('projects only progress fields and rejects other methods and query parameters
     vi.unstubAllGlobals();
   }
 });
+
+it('validates search depth and defaults old project responses to TOP-10', () => {
+  const raw = {
+    id: 'p1',
+    name: 'Pizza',
+    brand: 'Dodo',
+    site_url: 'https://example.ru',
+    competitors: [],
+    queries: [],
+    connection_ids: [],
+    yandex_enabled: true,
+    yandex_region: 213,
+    revision: 1,
+    created_at: 'now',
+    updated_at: 'now',
+  };
+  expect(publicProject(raw).yandex_depth).toBe(10);
+  for (const depth of [10, 20, 50, 100]) {
+    expect(publicProject({ ...raw, yandex_depth: depth }).yandex_depth).toBe(depth);
+  }
+  for (const depth of [0, 11, 101, '20', null]) {
+    expect(() => publicProject({ ...raw, yandex_depth: depth })).toThrow();
+  }
+});

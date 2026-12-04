@@ -59,6 +59,11 @@ const query = (v: unknown) => {
   const r = obj(v);
   return { text: str(r.text), category: nullable(r.category), group: nullable(r.group) };
 };
+function searchDepth(v: unknown): number {
+  const depth = v === undefined ? 10 : num(v);
+  if (![10, 20, 50, 100].includes(depth)) throw new Error('Некорректная глубина поиска');
+  return depth;
+}
 function publicInput(v: unknown): ProjectInput {
   const r = obj(v);
   return {
@@ -73,6 +78,7 @@ function publicInput(v: unknown): ProjectInput {
     connection_ids: arr(r.connection_ids, str),
     yandex_enabled: bool(r.yandex_enabled),
     yandex_region: num(r.yandex_region),
+    yandex_depth: searchDepth(r.yandex_depth),
   };
 }
 export function publicProject(v: unknown): Project {
@@ -229,7 +235,7 @@ export function publicMeasurement(v: unknown): Measurement {
         model: str(c.model),
         prompt_version: str(c.prompt_version),
       },
-      yandex: y ? { region: num(y.region), mode: str(y.mode) } : null,
+      yandex: y ? { region: num(y.region), mode: str(y.mode), depth: searchDepth(y.depth) } : null,
       metric_version: str(s.metric_version),
     },
     progress: progress(r.progress),

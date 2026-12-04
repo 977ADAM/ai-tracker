@@ -9,12 +9,18 @@
   import { resolve } from '$app/paths';
   import { goto } from '$app/navigation';
   import type { Project, ProjectInput, ProjectQuery, Competitor } from '$lib/project-types';
-  import type { PublicProvider } from '$lib/types';
+  import type { PublicProvider, YandexSearchSettings } from '$lib/types';
+  import ProjectSearchSystems from './ProjectSearchSystems.svelte';
   import { projectRequest } from '$lib/project-client';
   let {
     initial = null,
     providers = [],
-  }: { initial?: Project | null; providers?: PublicProvider[] } = $props();
+    searchSettings = null,
+  }: {
+    initial?: Project | null;
+    providers?: PublicProvider[];
+    searchSettings?: YandexSearchSettings | null;
+  } = $props();
   let id = $state<string | null>(untrack(() => initial?.id ?? null));
   let revision = $state<number | null>(untrack(() => initial?.revision ?? null));
   let name = $state(untrack(() => initial?.name ?? ''));
@@ -34,7 +40,8 @@
   );
   let ids = $state<string[]>(untrack(() => initial?.connection_ids.slice() ?? []));
   let yandex = $state(untrack(() => initial?.yandex_enabled ?? false));
-  let region = $state(untrack(() => initial?.yandex_region ?? 213));
+  const region = untrack(() => initial?.yandex_region ?? 213);
+  let depth = $state(untrack(() => initial?.yandex_depth ?? 10));
   let step = $state(
     untrack(() =>
       !initial
@@ -45,7 +52,7 @@
             ? 3
             : !initial.connection_ids.length
               ? 5
-              : 6,
+              : 7,
     ),
   );
   let reached = $state(untrack(() => step));
@@ -55,7 +62,15 @@
   let warning = $state('');
   let sources = $state<{ url: string; title: string }[]>([]);
   let dialog: HTMLDialogElement;
-  const labels = ['Бренд и сайт', 'Описание', 'Промпты', 'Конкуренты', 'Нейросети', 'Запуск'];
+  const labels = [
+    'Бренд и сайт',
+    'Описание',
+    'Промпты',
+    'Конкуренты',
+    'Нейросети',
+    'Поисковые системы',
+    'Запуск',
+  ];
   let locked = $derived(busy || generating || importing);
   const input =
     'mt-2 w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent';
@@ -86,6 +101,7 @@
       connection_ids: ids,
       yandex_enabled: yandex,
       yandex_region: region,
+      yandex_depth: depth,
     };
   }
   async function save() {
@@ -263,7 +279,10 @@
       </div>
       <Button size="icon" variant="ghost" aria-label="Закрыть мастер" onclick={leave}>×</Button>
     </div>
-    <nav aria-label="Шаги создания проекта" class="mt-4 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+    <nav
+      aria-label="Шаги создания проекта"
+      class="mt-4 grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-7"
+    >
       {#each labels as label, i (label)}
         <button
           type="button"
@@ -542,6 +561,12 @@
           class="mt-3 block text-sm text-danger"
           ><input type="checkbox" value={missing} bind:group={ids} /> Удалённая модель — снимите выбор</label
         >{/each}
+    {:else if step === 6}
+      <ProjectSearchSystems settings={searchSettings} bind:yandex bind:depth disabled={locked} />
+      <p class="mt-3 text-xs text-muted">
+        Выбрано систем: {yandex ? 1 : 0} из 3.
+        {#if yandex}До {queries.length * depth} результатов за замер ({queries.length} поисковых запросов).{/if}
+      </p>
     {:else}<p class="mt-4 text-sm text-muted">
         Проверьте настройки проекта и запустите первую проверку.
       </p>
@@ -580,27 +605,18 @@
       <p class="mt-4 text-xs text-muted">
         Дополнительные вызовы служебной модели для оценки тональности: до {estimate}.
       </p>
-      <details class="mt-5 rounded-lg border border-line bg-panel p-4 text-sm text-muted">
-        <summary class="cursor-pointer">Дополнительно: выдача Яндекса</summary><label
-          class="mt-4 flex items-center gap-3"
-          ><input type="checkbox" bind:checked={yandex} class="size-5 accent-accent" />Также
-          проверить выдачу Яндекса</label
-        >{#if yandex}<label class="mt-3 block"
-            >Регион<select bind:value={region} class={input}
-              ><option value={213}>Москва</option><option value={1}>Москва и область</option><option
-                value={2}>Санкт-Петербург</option
-              ><option value={54}>Екатеринбург</option><option value={65}>Новосибирск</option
-              ><option value={43}>Казань</option><option value={47}>Нижний Новгород</option><option
-                value={39}>Ростов-на-Дону</option
-              ><option value={35}>Краснодар</option><option value={239}>Сочи</option><option
-                value={172}>Уфа</option
-              ><option value={28}>Махачкала</option><option value={1106}>Грозный</option><option
-                value={225}>Россия</option
-              ></select
-            ></label
-          >
-          <p class="mt-2 text-xs">Дополнительно {queries.length} поисков.</p>{/if}
-      </details>
+      <div class="mt-5 rounded-lg border border-line bg-panel p-4 text-sm">
+        <h3 class="font-semibold">Поисковые системы</h3>
+        <p class="mt-2 text-muted">
+          {yandex ? `Яндекс · ТОП-${depth} · ${queries.length} поисков` : 'Не выбраны'}
+        </p>
+        <button
+          type="button"
+          class="mt-2 text-xs text-accent underline"
+          onclick={() => (step = 6)}
+          disabled={locked}>Изменить поисковые системы</button
+        >
+      </div>
     {/if}
   </div>
   <footer
@@ -610,7 +626,16 @@
       {#if step > 1}
         <Button aria-label="Назад" disabled={locked} onclick={back}>‹ Назад</Button>
       {/if}
-      {#if step < 6}
+      {#if step === 6}
+        <Button
+          disabled={locked}
+          onclick={() => {
+            yandex = false;
+            void next();
+          }}>Пропустить</Button
+        >
+      {/if}
+      {#if step < 7}
         <Button variant="primary" disabled={locked} onclick={next}>✓ Далее</Button>
       {:else}
         <Button disabled={locked} onclick={pause}
@@ -621,7 +646,7 @@
         >
       {/if}
     </div>
-    {#if step < 6}
+    {#if step < 7}
       <Button variant="ghost" disabled={locked} onclick={pause}
         >{id ? 'Продолжить позже' : 'Отмена'}</Button
       >

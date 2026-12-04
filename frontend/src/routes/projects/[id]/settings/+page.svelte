@@ -12,10 +12,14 @@
   >
   <h1 class="mt-3 text-2xl font-semibold">Настройки проекта</h1>
   <p class="mt-1 mb-4 text-sm text-muted">
-    Бренд, промпты, конкуренты и модели для будущих замеров.
+    Бренд, промпты, конкуренты, нейросети и поисковые системы для будущих замеров.
   </p>
   <div class="mb-4">
     <ProjectNavigation projectId={data.project.id} current="settings" />
   </div>
-  <ProjectForm initial={data.project} providers={data.providers} />
+  <ProjectForm
+    initial={data.project}
+    providers={data.providers}
+    searchSettings={data.searchSettings}
+  />
 </main>

@@ -152,7 +152,7 @@ def build_container(
             rates=settings.measurement_rates,
         ),
     )
-    projects = ProjectService(project_repository, measurement_repository, connections)
+    projects = ProjectService(project_repository, measurement_repository, connections, search_settings)
     schedule_repository = ScheduleRepository(settings.database_url)
     return Container(
         settings=settings,

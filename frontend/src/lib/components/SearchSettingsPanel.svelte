@@ -197,3 +197,10 @@
     </div>
   </form>
 </article>
+
+{#each ['Google', 'Bing'] as engine (engine)}
+  <article class="mt-3 rounded-lg border border-line bg-subtle px-3 py-3 text-muted">
+    <h4 class="text-[13px] font-semibold">{engine}</h4>
+    <p class="mt-1 text-xs">Недоступно: подходящий официальный API пока не подключён.</p>
+  </article>
+{/each}

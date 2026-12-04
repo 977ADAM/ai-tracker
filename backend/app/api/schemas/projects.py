@@ -29,6 +29,7 @@ class ProjectRequest(BaseModel):
     connection_ids: list[str] = []
     yandex_enabled: bool = False
     yandex_region: int = 213
+    yandex_depth: int = Field(default=10, strict=True)
 
 
 class ProjectUpdateRequest(ProjectRequest):

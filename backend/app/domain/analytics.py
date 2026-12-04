@@ -312,7 +312,7 @@ class Rollup:
             item['successful'] += site['successful']
             item['found'] += site['found']
             if site['average_position'] is not None:
-                # Stored search mean is unrounded, based on integer ranks 1–10.
+                # Stored search mean is unrounded, based on integer ranks within the configured search depth.
                 item['position_sum'] += round(site['average_position'] * site['found'])
 
     def metrics(self) -> dict:

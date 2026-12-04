@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from app.core.errors import ConfigurationError
 from app.domain.project_types import Page, ProjectRecord, ProjectSummary
 from app.domain.projects import normalize_project
 
@@ -11,6 +12,7 @@ if TYPE_CHECKING:
     from app.db.measurements import MeasurementRepository
     from app.db.projects import ProjectRepository
     from app.service.connections import ConnectionService
+    from app.service.search_settings import SearchSettingsService
 
 
 class ProjectService:
@@ -19,6 +21,7 @@ class ProjectService:
         repository: ProjectRepository,
         measurements: MeasurementRepository,
         connections: ConnectionService,
+        search_settings: SearchSettingsService | None = None,
     ) -> None:
         self.repository, self.measurements, self.connections = (
             repository,
@@ -26,10 +29,21 @@ class ProjectService:
             connections,
         )
 
+        self.search_settings = search_settings
+
+    def _require_search(self) -> None:
+        if self.search_settings is None:
+            raise ConfigurationError("Настройте и включите поиск Яндекса")
+        self.search_settings.public()
+        if not self.search_settings.enabled() or self.search_settings.gateway_snapshot() is None:
+            raise ConfigurationError("Настройте и включите поиск Яндекса")
+
     def create(self, payload: object) -> ProjectRecord:
         p = normalize_project(payload)
         for id in p["connection_ids"]:
             self.connections.require(id)
+        if p["yandex_enabled"]:
+            self._require_search()
         return self.repository.create(p)
 
     def update(
@@ -41,6 +55,10 @@ class ProjectService:
         p = normalize_project(payload)
         for connection_id in p["connection_ids"]:
             self.connections.require(connection_id)
+        if p["yandex_enabled"]:
+            previous = self.repository.get(id)
+            if not previous["yandex_enabled"] or previous.get("yandex_depth", 10) != p.get("yandex_depth", 10):
+                self._require_search()
         return self.repository.update(id, p, expected_revision=expected_revision)
 
     def get(self, id: str) -> ProjectRecord:

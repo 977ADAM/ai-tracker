@@ -16,7 +16,7 @@ Python API, схема PostgreSQL и миграции описаны в
 | `/`                        | Таблица и карточки проектов: создание, удаление и запуск замера                            |
 | `/projects/new`            | Создание проекта ([ProjectWizard](src/lib/components/ProjectWizard.svelte))                |
 | `/projects/[id]`           | Страница проекта: шапка, запуск и отмена замера, отчёт и детализация строк                 |
-| `/projects/[id]/setup`     | Мастер настройки из шести шагов ([ProjectWizard](src/lib/components/ProjectWizard.svelte)) |
+| `/projects/[id]/setup`     | Мастер настройки из семи шагов ([ProjectWizard](src/lib/components/ProjectWizard.svelte)) |
 | `/projects/[id]/analytics` | Историческая аналитика и экспорт                                                           |
 | `/usage`                   | Расходы API                                                                                |
 | `/projects/[id]/settings`  | Настройки проекта                                                                          |

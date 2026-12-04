@@ -14,7 +14,8 @@ from urllib.parse import urlsplit
 
 from app.core.errors import ValidationError
 
-TOP_RESULTS = 10
+TOP_RESULTS = 10  # Legacy/default search depth.
+SEARCH_DEPTHS = (10, 20, 50, 100)
 
 ALLOWED_SCHEMES = ("http", "https")
 MAX_HOST_LENGTH = 253
@@ -59,9 +60,9 @@ class SearchDocument:
 class SearchGateway(Protocol):
     """Outbound port: submit one question for one region, then read its operation."""
 
-    async def submit(self, prompt: str, region: int) -> str: ...
+    async def submit(self, prompt: str, region: int, depth: int = TOP_RESULTS) -> str: ...
 
-    async def result(self, operation_id: str) -> tuple[SearchDocument, ...] | None: ...
+    async def result(self, operation_id: str, depth: int = TOP_RESULTS) -> tuple[SearchDocument, ...] | None: ...
 
 
 def normalize_search_host(value: str) -> str:
@@ -91,12 +92,12 @@ def result_url_host(value: str) -> str | None:
         return None
 
 
-def first_matching_result(host: str, documents: Sequence[SearchDocument]) -> tuple[int, str] | None:
-    """Return the rank and URL of the first of ten results on the host or its subdomains."""
+def first_matching_result(host: str, documents: Sequence[SearchDocument], depth: int = TOP_RESULTS) -> tuple[int, str] | None:
+    """Return the rank and URL of the first of the requested number of results on the host or its subdomains."""
     target = host.strip().rstrip(".").lower()
     if not target:
         return None
-    for position, document in enumerate(documents[:TOP_RESULTS], start=1):
+    for position, document in enumerate(documents[:depth], start=1):
         result_host = result_url_host(document.url)
         if result_host is not None and (result_host == target or result_host.endswith(f".{target}")):
             return position, document.url

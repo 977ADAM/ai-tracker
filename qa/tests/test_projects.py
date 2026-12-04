@@ -174,6 +174,8 @@ def test_project_creation_configuration_two_measurements_and_delete(
     page.get_by_role("button", name="✓ Далее").click()
     page.get_by_label("Выбрать все нейросети").check()
     page.get_by_role("button", name="✓ Далее").click()
+    expect(page.get_by_role("heading", name="Поисковые системы", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Пропустить", exact=True).click()
     expect(page.get_by_role("heading", name="Запуск", exact=True)).to_be_visible()
     # Confirming setup never launches a paid measurement by itself.
     projects = page.request.get(project_instance+"/api/projects").json()["items"]

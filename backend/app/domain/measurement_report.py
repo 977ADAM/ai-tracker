@@ -198,6 +198,7 @@ def build_measurement_report(
     }
     search: list[SearchMetric] = []
     if p["yandex_enabled"]:
+        depth = p.get("yandex_depth", 10)
         good = [r for r in search_rows if r["status"] == "success"]
         for site in [
             {"brand": p["brand"], "site_url": p["site_url"]},
@@ -210,6 +211,7 @@ def build_measurement_report(
                 match = first_matching_result(
                     canonical_host(site["site_url"]),
                     tuple(SearchDocument(**d) for d in r["documents"]),
+                    depth,
                 )
                 if site["site_url"] == p["site_url"] and not p.get(
                     "include_subdomains", True
@@ -217,7 +219,7 @@ def build_measurement_report(
                     match = next(
                         (
                             (index, doc["url"])
-                            for index, doc in enumerate(r["documents"][:10], 1)
+                            for index, doc in enumerate(r["documents"][:depth], 1)
                             if result_url_host(doc["url"])
                             and project_host_matches(p, doc["url"])
                         ),

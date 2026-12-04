@@ -17,7 +17,7 @@ import httpx
 from app.core.errors import ProviderError
 from app.core.retry_policy import parse_retry_after
 from app.domain.api_usage import capture_search_submission
-from app.domain.search import TOP_RESULTS, SearchDocument
+from app.domain.search import SEARCH_DEPTHS, TOP_RESULTS, SearchDocument
 
 SEARCH_ASYNC_URL = "https://searchapi.api.cloud.yandex.net/v2/web/searchAsync"
 OPERATIONS_URL = "https://operation.api.cloud.yandex.net/operations"
@@ -54,7 +54,7 @@ def decode_raw_data(value: object) -> bytes:
         raise ProviderError(RESULT_FAILED) from exc
 
 
-def parse_documents(raw: bytes) -> tuple[SearchDocument, ...]:
+def parse_documents(raw: bytes, depth: int = TOP_RESULTS) -> tuple[SearchDocument, ...]:
     """Extract the first-page documents in order; an error document is a failure.
 
     Each document keeps its ``<url>`` and its ``<title>``; a document without a
@@ -75,7 +75,7 @@ def parse_documents(raw: bytes) -> tuple[SearchDocument, ...]:
         documents.append(
             SearchDocument(url=url.strip(), title=title.strip() if isinstance(title, str) else "")
         )
-    return tuple(documents[:TOP_RESULTS])
+    return tuple(documents[:depth])
 
 
 class YandexSearchGateway:
@@ -86,14 +86,16 @@ class YandexSearchGateway:
         self.client = client
         self.headers = {"Authorization": f"Api-Key {api_key}", "Content-Type": "application/json"}
 
-    async def submit(self, prompt: str, region: int) -> str:
+    async def submit(self, prompt: str, region: int, depth: int = TOP_RESULTS) -> str:
         """Start one deferred search and return its operation ID."""
+        if type(depth) is not int or depth not in SEARCH_DEPTHS:
+            raise ProviderError("Некорректная глубина поиска Яндекса", kind="payload")
         body = {
             "query": {"searchType": SEARCH_TYPE, "queryText": prompt, "page": 0},
             "folderId": self.folder_id,
             "responseFormat": RESPONSE_FORMAT,
             "region": str(region),
-            "groupSpec": dict(GROUP_SPEC),
+            "groupSpec": {**GROUP_SPEC, "groupsOnPage": str(depth)},
         }
         try:
             response = await self.client.post(SEARCH_ASYNC_URL, headers=self.headers, json=body)
@@ -115,7 +117,7 @@ class YandexSearchGateway:
         capture_search_submission()
         return operation_id
 
-    async def result(self, operation_id: str) -> tuple[SearchDocument, ...] | None:
+    async def result(self, operation_id: str, depth: int = TOP_RESULTS) -> tuple[SearchDocument, ...] | None:
         """Return the ordered documents, or None while the operation is still running."""
         url = f"{OPERATIONS_URL}/{safe_operation_id(operation_id)}"
         try:
@@ -141,4 +143,4 @@ class YandexSearchGateway:
             raise ProviderError(OPERATION_FAILED)
         raw = operation.get("response")
         raw_data = raw.get("rawData") if isinstance(raw, dict) else None
-        return parse_documents(decode_raw_data(raw_data))
+        return parse_documents(decode_raw_data(raw_data), depth)

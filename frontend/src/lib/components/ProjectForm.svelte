@@ -5,12 +5,18 @@
   import { resolve } from '$app/paths';
   import { goto } from '$app/navigation';
   import type { Project, ProjectInput } from '$lib/project-types';
-  import type { PublicProvider } from '$lib/types';
+  import type { PublicProvider, YandexSearchSettings } from '$lib/types';
+  import ProjectSearchSystems from './ProjectSearchSystems.svelte';
   import { projectRequest } from '$lib/project-client';
   let {
     initial = null,
     providers = [],
-  }: { initial?: Project | null; providers?: PublicProvider[] } = $props();
+    searchSettings = null,
+  }: {
+    initial?: Project | null;
+    providers?: PublicProvider[];
+    searchSettings?: YandexSearchSettings | null;
+  } = $props();
   const draftProject = untrack(() =>
     initial ? { id: initial.id, revision: initial.revision } : null,
   );
@@ -21,7 +27,8 @@
   let competitors = $state(untrack(() => initial?.competitors.map((c) => ({ ...c })) ?? []));
   let ids = $state<string[]>(untrack(() => initial?.connection_ids.slice() ?? []));
   let yandex = $state(untrack(() => initial?.yandex_enabled ?? false));
-  let region = $state(untrack(() => initial?.yandex_region ?? 213));
+  const region = untrack(() => initial?.yandex_region ?? 213);
+  let depth = $state(untrack(() => initial?.yandex_depth ?? 10));
   let subdomains = $state(untrack(() => initial?.include_subdomains ?? true));
   let description = $state(untrack(() => initial?.brand_description ?? ''));
   let aliases = $state(untrack(() => initial?.brand_aliases?.join('\n') ?? ''));
@@ -36,22 +43,6 @@
     ['comparative', 'Сравнительный'],
     ['recommendation', 'Рекомендовательный'],
   ];
-  const regions = [
-    [213, 'Москва'],
-    [1, 'Москва и область'],
-    [2, 'Санкт-Петербург'],
-    [54, 'Екатеринбург'],
-    [65, 'Новосибирск'],
-    [43, 'Казань'],
-    [47, 'Нижний Новгород'],
-    [39, 'Ростов-на-Дону'],
-    [35, 'Краснодар'],
-    [239, 'Сочи'],
-    [172, 'Уфа'],
-    [28, 'Махачкала'],
-    [1106, 'Грозный'],
-    [225, 'Россия'],
-  ] as const;
   async function save(e: SubmitEvent) {
     e.preventDefault();
     if (saving) return;
@@ -81,6 +72,7 @@
         connection_ids: initial ? ids : [],
         yandex_enabled: initial ? yandex : false,
         yandex_region: region,
+        yandex_depth: depth,
       };
       const p = await projectRequest<Project>(
         draftProject ? `/api/projects/${draftProject.id}` : '/api/projects',
@@ -271,14 +263,8 @@
       </div>
     </section>
     <section class="rounded-lg border border-line bg-panel p-4 sm:p-5">
-      <label class="flex items-center gap-3 text-sm font-medium"
-        ><input type="checkbox" bind:checked={yandex} class="accent-accent" />Проверять выдачу
-        Яндекса</label
-      >{#if yandex}<label class="mt-3 block text-xs"
-          >Регион<select bind:value={region} class={inputClass}
-            >{#each regions as r (r)}<option value={r[0]}>{r[1]}</option>{/each}</select
-          ></label
-        >{/if}
+      <h2 class="mb-3 text-sm font-semibold">Поисковые системы</h2>
+      <ProjectSearchSystems settings={searchSettings} bind:yandex bind:depth disabled={saving} />
       <p class="mt-3 text-xs text-muted">
         На замер: {countLabel(queries.length * ids.length, 'ответ', 'ответа', 'ответов')} моделей, до
         {countLabel(queries.length * ids.length, 'оценки', 'оценок', 'оценок')} тональности{yandex

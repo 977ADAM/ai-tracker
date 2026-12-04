@@ -176,7 +176,7 @@ it('uses the last saved revision and does not start a measurement on conflict', 
 
 it('identifies the current step and prevents jumping ahead in a new project', () => {
   render(ProjectWizard, { providers: [] });
-  expect(screen.getByText('Шаг 1 из 6')).toBeTruthy();
+  expect(screen.getByText('Шаг 1 из 7')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Бренд и сайт' }).getAttribute('aria-current')).toBe(
     'step',
   );
@@ -197,8 +197,62 @@ it('shows the request estimate on the final step without starting a measurement'
     },
     providers: [],
   });
-  expect(screen.getByText('Шаг 6 из 6')).toBeTruthy();
+  expect(screen.getByText('Шаг 7 из 7')).toBeTruthy();
   expect(screen.getByText('Запросы к моделям за замер')).toBeTruthy();
   expect(screen.getByText('2 × 1')).toBeTruthy();
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('offers a separate optional search step and disables unconfigured systems', async () => {
+  const { fireEvent } = await import('@testing-library/svelte');
+  render(ProjectWizard, {
+    initial: { ...project, queries: [{ text: 'Pizza?', category: null }], connection_ids: ['m1'] },
+    providers: [],
+  });
+  await fireEvent.click(screen.getByRole('button', { name: 'Поисковые системы' }));
+  expect(screen.getByText('Шаг 6 из 7')).toBeTruthy();
+  for (const name of ['Яндекс', 'Google', 'Bing']) {
+    expect((screen.getByRole('checkbox', { name }) as HTMLInputElement).disabled).toBe(true);
+  }
+  expect(screen.getByRole('button', { name: 'Пропустить' })).toBeTruthy();
+});
+
+it('persists the selected Yandex depth and can skip the search step', async () => {
+  const { fireEvent } = await import('@testing-library/svelte');
+  const current = {
+    ...project,
+    queries: [{ text: 'Pizza?', category: null }],
+    connection_ids: ['m1'],
+  };
+  const fetcher = vi.fn(async (_path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    return new Response(JSON.stringify({ ...current, ...body, revision: 2 }));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(ProjectWizard, {
+    initial: current,
+    providers: [],
+    searchSettings: {
+      enabled: true,
+      has_api_key: true,
+      folder_id: 'folder',
+      api_key_source: 'ui',
+      folder_id_source: 'ui',
+    },
+  });
+  await fireEvent.click(screen.getByRole('button', { name: 'Поисковые системы' }));
+  await fireEvent.click(screen.getByRole('checkbox', { name: 'Яндекс' }));
+  await fireEvent.change(screen.getByLabelText('Глубина выдачи'), { target: { value: '100' } });
+  await fireEvent.click(screen.getByRole('button', { name: '✓ Далее' }));
+  await waitFor(() => expect(screen.getByText('Шаг 7 из 7')).toBeTruthy());
+  expect(JSON.parse(String(fetcher.mock.calls[0][1].body))).toMatchObject({
+    yandex_enabled: true,
+    yandex_depth: 100,
+  });
+  await fireEvent.click(screen.getByRole('button', { name: 'Поисковые системы' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Пропустить' }));
+  await waitFor(() => expect(screen.getByText('Шаг 7 из 7')).toBeTruthy());
+  expect(JSON.parse(String(fetcher.mock.calls[1][1].body))).toMatchObject({
+    yandex_enabled: false,
+  });
 });

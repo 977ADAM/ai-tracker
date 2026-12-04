@@ -186,6 +186,7 @@
         connection_ids: project.connection_ids,
         yandex_enabled: project.yandex_enabled,
         yandex_region: project.yandex_region,
+        yandex_depth: project.yandex_depth ?? 10,
       };
       project = await projectRequest<Project>(`/api/projects/${project.id}`, 'PUT', payload);
       notify('Название проекта сохранено');

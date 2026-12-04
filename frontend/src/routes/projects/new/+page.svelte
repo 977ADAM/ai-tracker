@@ -4,4 +4,4 @@
 </script>
 
 <svelte:head><title>Создание проекта · ИИ-трекинг</title></svelte:head>
-<ProjectWizard providers={data.providers} />
+<ProjectWizard providers={data.providers} searchSettings={data.searchSettings} />

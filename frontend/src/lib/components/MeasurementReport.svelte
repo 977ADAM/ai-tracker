@@ -251,14 +251,15 @@
       class="overflow-x-auto rounded-lg border border-line bg-panel"
     >
       <h2 class="px-4 py-3 text-sm font-semibold text-ink">
-        Яндекс · регион {snapshot.snapshot.project.yandex_region}
+        Яндекс · ТОП-{snapshot.snapshot.project.yandex_depth ?? 10} · регион {snapshot.snapshot
+          .project.yandex_region}
       </h2>
       <table class="w-full min-w-[400px]">
         <thead
           ><tr
-            ><th class={th}>Сайт</th><th class={th}>В первой десятке</th><th class={th}
-              >Средняя позиция</th
-            ></tr
+            ><th class={th}>Сайт</th><th class={th}
+              >В ТОП-{snapshot.snapshot.project.yandex_depth ?? 10}</th
+            ><th class={th}>Средняя позиция</th></tr
           ></thead
         ><tbody
           >{#each a.search as site (site)}<tr
@@ -269,10 +270,32 @@
         >
       </table>
       <div class="border-t border-line p-4 text-sm">
-        {#each searchRows as row (row)}<p class="mt-2">
-            {row.query}: {row.error ??
-              (row.status === 'success' ? `${row.documents.length} результатов` : row.status)}
-          </p>{/each}{#if searchCursor}<button
+        {#each searchRows as row (row)}
+          <details class="mt-2 rounded-md border border-line p-3">
+            <summary class="cursor-pointer break-words">
+              {row.query}: {row.error ??
+                (row.status === 'success' ? `${row.documents.length} результатов` : row.status)}
+            </summary>
+            {#if row.status === 'success' && row.documents.length}
+              <ol class="mt-3 space-y-2">
+                {#each row.documents as doc, i (i)}
+                  <li class="flex gap-3 border-t border-line pt-2">
+                    <span class="w-9 shrink-0 text-muted tabular-nums">{i + 1}.</span>
+                    <div class="min-w-0 flex-1">
+                      <a
+                        href={doc.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="break-words text-accent underline">{doc.title || doc.url}</a
+                      >
+                      <p class="mt-1 text-xs break-all text-muted">{doc.url}</p>
+                    </div>
+                  </li>
+                {/each}
+              </ol>
+            {/if}
+          </details>
+        {/each}{#if searchCursor}<button
             class="mt-4 rounded-lg border border-line px-4 py-2"
             disabled={loading}
             onclick={() => onMore('search')}>Показать ещё поиски</button
