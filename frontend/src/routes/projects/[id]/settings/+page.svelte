@@ -20,6 +20,7 @@
   <ProjectForm
     initial={data.project}
     providers={data.providers}
+    providerLoadError={data.providerLoadError}
     searchSettings={data.searchSettings}
   />
 </main>

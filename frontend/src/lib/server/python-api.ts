@@ -1,9 +1,10 @@
 import { publicUsageReport } from './usage-api';
 import type {
   ApiPath,
-  PublicProvider,
   PricingRecord,
   SettingsProvider,
+  SettingsModel,
+  ProviderId,
   YandexSearchSettings,
   SeoSettings,
   SeoSettingsTest,
@@ -16,6 +17,8 @@ const MAX_BODY_BYTES = 64 * 1024;
 export const DEFAULT_TIMEOUT_MS = 10_000;
 /** `POST /api/settings/seo/test` waits for one real chat completion. */
 export const SEO_SETTINGS_TEST_TIMEOUT_MS = 120_000;
+const PROVIDER_CATALOG_TIMEOUT_MS = 40_000;
+const PROVIDER_TEST_TIMEOUT_MS = 170_000;
 
 function json(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), {
@@ -39,6 +42,10 @@ function optionalString(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   if (typeof value !== 'string') throw new Error('Invalid API response');
   return value;
+}
+
+function nullableString(value: unknown): string | null {
+  return value === null ? null : requiredString(value);
 }
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T {
@@ -107,14 +114,31 @@ export function sameOriginRequest(request: Request): boolean {
   return host === (request.headers.get('host') || new URL(request.url).host);
 }
 
-export function providerPath(id: string): ApiPath {
-  if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) throw new Error('Invalid provider ID');
-  return `/api/providers/${encodeURIComponent(id)}`;
+// These IDs form the public route contract. Provider names and capabilities come from FastAPI.
+const PROVIDER_IDS: readonly ProviderId[] = [
+  'openai',
+  'google',
+  'deepseek',
+  'anthropic',
+  'xai',
+  'perplexity',
+  'yandex',
+  'mistral',
+];
+const SETTINGS_PROVIDERS = '/api/settings/providers';
+const SEARCH_MODES = ['optional', 'unsupported', 'always'] as const;
+type ProviderAction = 'models' | 'test';
+
+export function settingsProviderPath(id: string, action?: ProviderAction): ApiPath {
+  const providerId = oneOf(id, PROVIDER_IDS);
+  return `${SETTINGS_PROVIDERS}/${providerId}${action ? `/${action}` : ''}`;
 }
 
-export function settingsProviderPath(id: string): ApiPath {
-  if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) throw new Error('Invalid provider ID');
-  return `/api/settings/providers/${encodeURIComponent(id)}`;
+function providerSettingsRoute(path: ApiPath) {
+  const [, id, action, trailing] = path.slice(SETTINGS_PROVIDERS.length).split('/');
+  if (!id || trailing !== undefined || !PROVIDER_IDS.includes(id as ProviderId)) return null;
+  if (action !== undefined && action !== 'models' && action !== 'test') return null;
+  return { id, action };
 }
 
 function validPath(path: ApiPath): boolean {
@@ -134,22 +158,7 @@ function validPath(path: ApiPath): boolean {
     return true;
   if (path === '/api/providers' || path === '/api/settings/providers') return true;
   if (path === '/api/settings/search' || path === '/api/settings/search/credentials') return true;
-  if (path.startsWith('/api/settings/providers/')) {
-    try {
-      return (
-        settingsProviderPath(decodeURIComponent(path.slice('/api/settings/providers/'.length))) ===
-        path
-      );
-    } catch {
-      return false;
-    }
-  }
-  if (!path.startsWith('/api/providers/')) return false;
-  try {
-    return providerPath(decodeURIComponent(path.slice('/api/providers/'.length))) === path;
-  } catch {
-    return false;
-  }
+  return path.startsWith(SETTINGS_PROVIDERS + '/') && providerSettingsRoute(path) !== null;
 }
 
 /**
@@ -177,24 +186,96 @@ export function publicConfig(value: unknown): {
 
 export function publicSettingsProvider(value: unknown): SettingsProvider {
   const item = record(value);
-  if (!Array.isArray(item.models)) throw new Error('Invalid settings provider');
-  if (typeof item.configured !== 'boolean') throw new Error('Invalid settings provider');
-  return {
-    id: requiredString(item.id),
+  const provider = {
+    id: oneOf(item.id, PROVIDER_IDS),
     name: requiredString(item.name),
-    kind: requiredString(item.kind),
-    endpoint: requiredString(item.endpoint),
-    configured: item.configured,
-    ...(item.answer_mode == null ? {} : { answer_mode: requiredString(item.answer_mode) }),
-    models: item.models.map((raw) => {
-      const model = record(raw);
-      return {
-        id: requiredString(model.id),
-        model: requiredString(model.model),
-        name: requiredString(model.name),
-      };
-    }),
+    configured: requiredBoolean(item.configured),
+    connection_id: nullableString(item.connection_id),
+    model: nullableString(item.model),
+    model_name: nullableString(item.model_name),
+    folder_id: nullableString(item.folder_id),
+    web_search: requiredBoolean(item.web_search),
+    search_mode: oneOf(item.search_mode, SEARCH_MODES),
+    search_reason: nullableString(item.search_reason),
+    requires_folder_id: requiredBoolean(item.requires_folder_id),
   };
+  if (
+    (provider.configured && (!provider.connection_id || !provider.model || !provider.model_name)) ||
+    (provider.web_search && provider.search_mode === 'unsupported') ||
+    (provider.configured && !provider.web_search && provider.search_mode === 'always')
+  )
+    throw new Error('Invalid settings provider');
+  return provider;
+}
+
+function publicSettingsCatalog(value: unknown): SettingsProvider[] {
+  if (!Array.isArray(value) || value.length !== PROVIDER_IDS.length)
+    throw new Error('Invalid provider catalog');
+  const providers = value.map(publicSettingsProvider);
+  if (new Set(providers.map(({ id }) => id)).size !== PROVIDER_IDS.length)
+    throw new Error('Duplicate provider');
+  const connected = providers.flatMap(({ connection_id }) =>
+    connection_id ? [connection_id] : [],
+  );
+  if (new Set(connected).size !== connected.length) throw new Error('Duplicate connection');
+  return providers;
+}
+
+function publicSettingsModels(value: unknown): SettingsModel[] {
+  if (!Array.isArray(value)) throw new Error('Invalid model list');
+  const models = value.map((raw) => {
+    const item = record(raw);
+    return {
+      id: requiredString(item.id),
+      name: requiredString(item.name),
+      search_mode: oneOf(item.search_mode, SEARCH_MODES),
+      search_reason: nullableString(item.search_reason),
+    };
+  });
+  if (new Set(models.map(({ id }) => id)).size !== models.length)
+    throw new Error('Duplicate model');
+  return models;
+}
+
+function validProviderSettingsWrite(value: unknown, id: string, discovery: boolean) {
+  const item = record(value);
+  const keys = [
+    'api_key',
+    ...(id === 'yandex' ? ['folder_id'] : []),
+    ...(discovery ? [] : ['model', 'web_search']),
+  ];
+  if (Object.keys(item).some((key) => !keys.includes(key))) return false;
+  const validText = (key: string, maxLength: number) => {
+    const text = item[key];
+    return typeof text === 'string' && text.trim().length > 0 && text.length <= maxLength;
+  };
+  return (
+    (!('api_key' in item) || validText('api_key', 10_000)) &&
+    (!('folder_id' in item) || validText('folder_id', 50)) &&
+    (discovery || (validText('model', 512) && typeof item.web_search === 'boolean'))
+  );
+}
+
+function providerError(status: number): string {
+  switch (status) {
+    case 400:
+    case 422:
+      return 'Проверьте API-ключ, модель и параметры подключения.';
+    case 401:
+      return 'Неверный API-ключ.';
+    case 403:
+      return 'Недостаточно прав для доступа к API или модели.';
+    case 404:
+      return 'Модель недоступна с указанными настройками.';
+    case 409:
+      return 'Настройки подключения изменились. Обновите страницу и повторите операцию.';
+    case 429:
+      return 'Провайдер ограничил частоту запросов. Повторите позже.';
+    case 504:
+      return 'Провайдер не ответил вовремя. Повторите запрос.';
+    default:
+      return 'API провайдера недоступен. Повторите запрос позже.';
+  }
 }
 
 export function publicProvider(value: unknown): Record<string, unknown> {
@@ -270,11 +351,13 @@ export function publicSeoSettingsTest(value: unknown): SeoSettingsTest {
 /**
  * The request budget for one upstream path.
  *
- * The SEO connection test waits for a real LLM completion; every other call
- * keeps the short shared budget.
+ * Catalog model discovery is bounded at 30 seconds. A connection test performs
+ * discovery and can then spend up to 120 seconds on the model call.
  */
 export function apiTimeoutMs(path: ApiPath): number | undefined {
   if (path === '/api/settings/seo/test') return SEO_SETTINGS_TEST_TIMEOUT_MS;
+  if (path.startsWith(SETTINGS_PROVIDERS + '/'))
+    return path.endsWith('/test') ? PROVIDER_TEST_TIMEOUT_MS : PROVIDER_CATALOG_TIMEOUT_MS;
   return DEFAULT_TIMEOUT_MS;
 }
 
@@ -300,7 +383,6 @@ async function loadApplicationVersion(): Promise<string> {
 }
 
 export async function loadPageData(): Promise<{
-  providers: PublicProvider[];
   settingsProviders: SettingsProvider[];
   searchSettings: YandexSearchSettings | null;
   searchSettingsError: string;
@@ -309,51 +391,40 @@ export async function loadPageData(): Promise<{
   loadError: string;
   version: string;
 }> {
-  // The search and service-LLM settings are independent requests: a failure
-  // there must not stop the model list, and vice versa. The version is the
-  // same kind of independent read.
+  // Keep the catalog, search settings, service LLM and version independent.
   const [
+    { providers: settingsProviders, error: loadError },
     { settings: searchSettings, error: searchSettingsError },
     { settings: seoSettings, error: seoSettingsError },
     version,
-  ] = await Promise.all([loadSearchSettings(), loadSeoSettings(), loadApplicationVersion()]);
+  ] = await Promise.all([
+    loadSettingsCatalog(),
+    loadSearchSettings(),
+    loadSeoSettings(),
+    loadApplicationVersion(),
+  ]);
+  return {
+    settingsProviders,
+    searchSettings,
+    searchSettingsError,
+    seoSettings,
+    seoSettingsError,
+    loadError,
+    version,
+  };
+}
+
+async function loadSettingsCatalog(): Promise<{ providers: SettingsProvider[]; error: string }> {
   try {
-    const [providerResponse, settingsResponse] = await Promise.all([
-      pythonApi('/api/providers'),
-      pythonApi('/api/settings/providers'),
-    ]);
+    const response = await pythonApi(SETTINGS_PROVIDERS);
     if (
-      !providerResponse.ok ||
-      !settingsResponse.ok ||
-      !/^application\/json(?:\s*;|$)/i.test(providerResponse.headers.get('content-type') || '') ||
-      !/^application\/json(?:\s*;|$)/i.test(settingsResponse.headers.get('content-type') || '')
+      !response.ok ||
+      !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')
     )
-      throw new Error('Invalid API response');
-    const providers: unknown = await providerResponse.json();
-    const settingsProviders: unknown = await settingsResponse.json();
-    if (!Array.isArray(providers) || !Array.isArray(settingsProviders))
-      throw new Error('Invalid providers');
-    return {
-      providers: providers.map((item) => publicProvider(item) as PublicProvider),
-      settingsProviders: settingsProviders.map(publicSettingsProvider),
-      searchSettings,
-      searchSettingsError,
-      seoSettings,
-      seoSettingsError,
-      loadError: '',
-      version,
-    };
+      throw new Error('Invalid provider catalog');
+    return { providers: publicSettingsCatalog(await response.json()), error: '' };
   } catch {
-    return {
-      providers: [],
-      settingsProviders: [],
-      searchSettings,
-      searchSettingsError,
-      seoSettings,
-      seoSettingsError,
-      loadError: 'Python API недоступен. Проверьте, запущены ли оба сервиса.',
-      version,
-    };
+    return { providers: [], error: 'Не удалось загрузить каталог нейросетей. Обновите страницу.' };
   }
 }
 
@@ -451,10 +522,21 @@ export async function proxyJson(
           : ['POST'];
     if (!allowed.includes(method)) return json({ detail: 'Недопустимый метод' }, 405);
   }
+  const providerRoute = path.startsWith(SETTINGS_PROVIDERS + '/')
+    ? providerSettingsRoute(path)
+    : null;
+  if ((path === '/api/providers' || path === SETTINGS_PROVIDERS) && method !== 'GET')
+    return json({ detail: 'Недопустимый метод' }, 405);
+  if (
+    providerRoute &&
+    !(providerRoute.action ? method === 'POST' : ['PUT', 'DELETE'].includes(method))
+  )
+    return json({ detail: 'Недопустимый метод' }, 405);
   // The connection probe is a bodyless POST: it carries no payload and triggers
   // one upstream chat call.
   const bodylessPost = path === '/api/settings/seo/test';
   let body: string | undefined;
+  let draftKey: unknown;
   if (method !== 'GET') {
     if (!sameOriginRequest(request)) return json({ detail: 'Недопустимый источник запроса' }, 403);
     const declared = request.headers.get('content-length');
@@ -469,7 +551,14 @@ export async function proxyJson(
       if (new TextEncoder().encode(body).byteLength > MAX_BODY_BYTES)
         return json({ detail: 'Запрос слишком большой' }, 413);
       try {
-        JSON.parse(body);
+        const input: unknown = JSON.parse(body);
+        if (providerRoute) {
+          if (
+            !validProviderSettingsWrite(input, providerRoute.id, providerRoute.action === 'models')
+          )
+            return json({ detail: 'Некорректные поля настроек провайдера' }, 400);
+          draftKey = record(input).api_key;
+        }
       } catch {
         return json({ detail: 'Некорректный JSON' }, 400);
       }
@@ -482,11 +571,25 @@ export async function proxyJson(
       headers: body === undefined ? undefined : { 'content-type': 'application/json' },
       body,
     });
-  } catch {
+  } catch (error) {
+    if (providerRoute && error instanceof Error && error.name === 'TimeoutError')
+      return json({ detail: providerError(504) }, 504);
     return json({ detail: 'Python API недоступен' }, 502);
   }
-  if (method === 'DELETE' && upstream.status === 204 && !searchSettingsPath && !seoSettingsPath)
+  if (
+    method === 'DELETE' &&
+    upstream.status === 204 &&
+    !searchSettingsPath &&
+    !seoSettingsPath &&
+    !providerRoute
+  )
     return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+  if (
+    providerRoute &&
+    !upstream.ok &&
+    !/^application\/json(?:\s*;|$)/i.test(upstream.headers.get('content-type') || '')
+  )
+    return json({ detail: providerError(upstream.status) }, upstream.status);
   if (!/^application\/json(?:\s*;|$)/i.test(upstream.headers.get('content-type') || ''))
     return json({ detail: 'Некорректный ответ Python API' }, 502);
   try {
@@ -496,6 +599,23 @@ export async function proxyJson(
         return json({ detail: 'Ошибка настроек поисковой системы' }, upstream.status);
       if (seoSettingsPath)
         return json({ detail: 'Ошибка настроек служебной LLM' }, upstream.status);
+      if (providerRoute) {
+        // FastAPI maps external errors to safe user-facing messages.
+        const detail = record(value).detail;
+        const key = typeof draftKey === 'string' ? draftKey.trim() : '';
+        return json(
+          {
+            detail:
+              typeof detail === 'string' &&
+              detail.trim() &&
+              detail.length <= 512 &&
+              !(key && detail.includes(key))
+                ? detail
+                : providerError(upstream.status),
+          },
+          upstream.status,
+        );
+      }
       const detail = record(value).detail;
       return json(
         { detail: typeof detail === 'string' ? detail : 'Ошибка Python API' },
@@ -518,22 +638,23 @@ export async function proxyJson(
       if (!Array.isArray(value)) throw new Error('Invalid providers');
       return json(value.map(publicProvider), upstream.status);
     }
-    if (path === '/api/settings/providers' && method === 'GET') {
-      if (!Array.isArray(value)) throw new Error('Invalid settings providers');
-      return json(value.map(publicSettingsProvider), upstream.status);
-    }
+    if (path === SETTINGS_PROVIDERS) return json(publicSettingsCatalog(value), upstream.status);
     if (path === '/api/config' && method === 'GET')
       return json(publicConfig(value), upstream.status);
     if (path === '/api/version' && method === 'GET')
       return json({ version: requiredString(record(value).version) }, upstream.status);
-    if (path.startsWith('/api/settings/providers/') && method === 'DELETE')
-      return json({ deleted: record(value).deleted === true }, upstream.status);
-    if (path.startsWith('/api/settings/providers') && method !== 'DELETE')
-      return json(publicSettingsProvider(value), upstream.status);
-    if (path.startsWith('/api/providers/') && method === 'DELETE')
-      return json({ deleted: record(value).deleted === true }, upstream.status);
-    if (path.startsWith('/api/providers') && method !== 'DELETE')
-      return json(publicProvider(value), upstream.status);
+    if (providerRoute) {
+      if (providerRoute.action === 'models')
+        return json(publicSettingsModels(value), upstream.status);
+      if (providerRoute.action === 'test' && record(value).ok === true)
+        return json({ ok: true }, upstream.status);
+      if (method === 'DELETE' && record(value).deleted === true)
+        return json({ deleted: true }, upstream.status);
+      if (method === 'PUT') {
+        const saved = publicSettingsProvider(value);
+        if (saved.id === providerRoute.id && saved.configured) return json(saved, upstream.status);
+      }
+    }
     throw new Error('Unknown response');
   } catch {
     return json({ detail: 'Некорректный ответ Python API' }, 502);

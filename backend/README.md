@@ -46,7 +46,7 @@ app/
 │                    к PostgreSQL (`database.py`)
 ├── domain/          чистые правила: модели, лимиты, валидация, матчинг, проекты, метрики ответов
 ├── db/              персистентность в PostgreSQL: проекты и замеры; рядом —
-│                    providers.json, search-settings.json, seo-settings.json
+│                    provider-catalog.json, search-settings.json, seo-settings.json
 │                    и хранилище ключей
 ├── service/         сценарии: подключения, замеры проектов, генерация,
 │                    настройки поиска и служебной LLM
@@ -63,8 +63,10 @@ app/
 Зависимости направлены внутрь: `api → service → domain`, а `db` и `integrations` реализуют
 протоколы, объявленные в `domain`. `domain` и `core` не импортируют FastAPI, httpx или keyring.
 
-Ключи API никогда не покидают `db`: они уходят в системное хранилище (`keyring`, сервис
-`ai-tracker`) и не попадают ни в `providers.json`, ни в ответы API, ни в текст ошибок.
+Ключи API хранятся в Keyring. Ключи каталога нейросетей используют сервис
+`ai-tracker-provider-catalog`, ключи поиска и служебной LLM остаются в сервисе
+`ai-tracker`. Файл `provider-catalog.json` содержит по одной выбранной модели
+на провайдера и её настройки. Ответы приложения и сообщения об ошибках не содержат ключей.
 
 ## База данных и миграции
 
@@ -132,6 +134,39 @@ uv run python -m app.db.backfill_measurement_summaries
 Откат ревизии 0003 удаляет только производные данные; перед откатом верните
 предыдущую версию backend, остановив текущую.
 
+### Обновление до каталога нейросетей
+
+1. Дождитесь завершения активных замеров, остановите старый backend и
+   сделайте резервную копию PostgreSQL и конфигурации установки.
+2. Из каталога `backend`, от имени пользователя установки и с тем же
+   `AI_TRACKER_CONFIG_DIR`, выполните предварительную проверку, затем очистку.
+
+   ```bash
+   uv run python -m app.db.migrate_legacy_providers
+   uv run python -m app.db.migrate_legacy_providers --apply
+   ```
+
+   В Docker Compose остановите backend, соберите обновлённый образ и запустите
+   одноразовый контейнер с тем же томом настроек.
+
+   ```bash
+   docker compose stop backend
+   docker compose build backend
+   docker compose run --rm --no-deps backend python -m app.db.migrate_legacy_providers
+   docker compose run --rm --no-deps backend python -m app.db.migrate_legacy_providers --apply
+   ```
+
+3. Запустите обновлённое приложение обычным способом. Во вкладке «Модели»
+   заново подключите нужных провайдеров, затем выберите их в проектах, где
+   отображается предупреждение о старом подключении.
+
+Очистка удаляет `providers.json` и относящиеся к нему старые ключи Keyring,
+включая ключи старых встроенных подключений. При сбое повторите команду с
+`--apply`. Очистка оставляет настройки нового каталога, историю проектов и
+настройки поиска и служебной LLM. PostgreSQL команда не использует. Ключи,
+которые были заданы для старых подключений через переменные окружения, можно
+удалить из окружения вручную, если они больше нигде не используются.
+
 ## Запуск
 
 ```bash
@@ -172,9 +207,8 @@ uv run pytest
 | --- | --- |
 | `AI_TRACKER_DATABASE_URL` | Адрес PostgreSQL со всеми постоянными строками: проекты и замеры. По умолчанию `postgresql://adam977@localhost:5432/ai-tracker` (локальный Postgres.app) |
 | `AI_TRACKER_DB_POOL_MAX_SIZE` | Верхняя граница пула соединений на процесс (по умолчанию 8); считайте `воркеры × реплики × значение` против `max_connections` сервера |
-| `AI_TRACKER_CONFIG_DIR` | Каталог с `providers.json`, `search-settings.json`, `seo-settings.json` и файлом ключей. По умолчанию `~/.config/ai-tracker` |
+| `AI_TRACKER_CONFIG_DIR` | Каталог с `provider-catalog.json`, `search-settings.json`, `seo-settings.json` и файлом ключей. По умолчанию `~/.config/ai-tracker` |
 | `AI_TRACKER_ALLOWED_HOSTS` | Имена, по которым принимается API, через запятую. По умолчанию `localhost,127.0.0.1`; контейнеру нужно добавить своё имя (`backend`) |
-| `DEEPSEEK_API_KEY` | Запасной ключ для подключения с ID `deepseek` |
 | `YANDEX_SEARCH_API_KEY` | API-ключ Yandex Search API; запасное имя — `API_KEY` |
 | `YANDEX_SEARCH_FOLDER_ID` | Каталог Yandex Cloud; запасное имя — `FOLDER_ID` |
 | `SEO_LLM_ENDPOINT` | Адрес OpenAI-совместимого Chat Completions служебной LLM |
@@ -199,39 +233,45 @@ uv run pytest
 отдельной учётной записью `seo-llm`. Приоритет у значений интерфейса, затем у переменных
 `SEO_LLM_ENDPOINT`, `SEO_LLM_MODEL` и `SEO_LLM_API_KEY`; пустой ключ при сохранении не стирает
 действующий. Удалённый адрес обязан использовать HTTPS, HTTP и IP-литерал разрешены только для
-loopback: это отдельный валидатор `validate_seo_endpoint`, существующий `validate_endpoint`
-подключений моделей не ослаблен. Публичный ответ содержит адрес, модель, `has_api_key` и
+loopback. Служебная LLM использует отдельный валидатор `validate_seo_endpoint`. Публичный ответ содержит адрес, модель, `has_api_key` и
 источники каждого поля, но никогда сам ключ.
 
-## Встроенные подключения
+## Каталог нейросетей
 
-`core/config.py:BUILTIN_PRESETS` пуст: приложение не поставляет предустановленных подключений,
-и все подключения создаёт пользователь на экране настроек. Чтобы вернуть шаблоны, достаточно
-заполнить этот кортеж — код пресетов (сброс ключа и единственное редактируемое поле `api_key`)
-уже покрыт тестами.
+Реестр `app/integrations/provider_catalog.py` определяет официальные адреса,
+авторизацию, возможности поиска и форматы API. Каталог настроек всегда содержит
+восемь провайдеров. Список моделей запрашивается через официальные API по кнопке
+«Показать модели». Сохранение проверяет выбранную модель с актуальными учётными
+данными. «Проверить подключение» дополнительно отправляет запрос к выбранной модели.
 
-## Группы провайдеров и их модели
+В проекте сохраняется идентификатор подключения `catalog:<провайдер>`. При запуске
+движок фиксирует провайдера, модель, режим и Folder ID, если задан. Смена модели
+или режима начинает новую серию аналитики. Проекты со ссылками на прежние
+подключения требуют явного выбора моделей перед новым замером.
 
-Пользовательский провайдер — это группа (`ProviderGroup`): одно имя, один HTTPS-адрес
-Chat Completions, один ключ и непустой список моделей (`ProviderModel`). У модели два разных
-поля: `id` — стабильный идентификатор внутри приложения, и `model` — идентификатор модели в
-API провайдера. Разные модели одной группы делят адрес и ключ, но выбираются по отдельности.
-При создании или редактировании можно ввести базовый адрес, например `https://api.deepseek.com/v1`,
-или полный адрес. Сервер при необходимости добавляет `/chat/completions` и сохраняет полный URL.
+Включённый поиск требует подтверждения от API. Сохраняются доступные запросы,
+источники, цитаты и число поисковых вызовов. xAI и Perplexity передают итоговую
+стоимость запроса в USD с учётом поиска. Журнал использует эту сумму для отчётов
+и бюджетов. Если Perplexity возвращает отдельную однозначно относимую к поиску
+сумму, журнал сохраняет её в `search_cost_usd`. [xAI Cost
+Tracking](https://docs.grok.com/developers/cost-tracking), [Perplexity Agent
+API](https://docs.perplexity.ai/docs/agent-api/quickstart).
 
-Метаданные лежат в `providers.json` под ключом `groups` в версионированной форме
-(`{"version": 2, "groups": [...], "presets": {}}`); ключи остаются в системном хранилище и
-адресуются по ID группы. Старая форма с плоским списком `custom` читается как группы из одной
-модели: ID прежнего подключения становится одновременно ID группы и ID её модели, поэтому
-сохранённый ключ и прежние отметки в форме проверки продолжают работать. Новая форма
-записывается только при первом успешном сохранении или удалении — атомарно, через временный
-файл, `fsync` и `os.replace`. Битый или неполный старый файл не «починяется» молча: чтение
-возвращает понятную ошибку хранилища, а исходный файл и ключ остаются нетронутыми.
+Если API не передал итоговую стоимость, расходы считаются по настроенному тарифу
+и подтверждённым счётчикам. Журнал записывает вычислимую стоимость поиска отдельно.
+При недостатке данных соответствующая сумма остаётся неизвестной. Миграция
+`0009_provider_costs` добавляет эту разбивку и сохраняет ранее записанные итоги.
 
-Валидация живёт в `domain/provider_groups.py` (имя, адрес, от 1 до 50 моделей, уникальные ID
-моделей, отдельные `model` и `name`), сценарий — в `service/provider_settings.py`,
-персистентность — в `db/connections.py`. Повторный ID модели — как внутри одной группы, так и
-в двух разных — отклоняется до записи.
+| Провайдер | Список и текст | Обязательный интернет-поиск | Можно выключить |
+| --- | --- | --- | --- |
+| OpenAI / ChatGPT | [Models API](https://developers.openai.com/api/reference/resources/models/methods/list), Chat Completions | [Responses API](https://developers.openai.com/api/docs/guides/tools-web-search) для поддерживаемых моделей. У поисковых моделей поиск встроен | Да, кроме поисковых моделей |
+| Google Gemini | [Models API](https://aistudio.google.com/api-reference/models), `generateContent` | [Google Search Grounding](https://aistudio.google.com/docs/google-search) использует автоматический вызов. В каталоге доступен текстовый режим | Да |
+| DeepSeek | [Models API](https://api-docs.deepseek.com/api/list-models/), Chat Completions | [`deepseek-v4-pro` в Responses API](https://api-docs.deepseek.com/guides/responses_api/) | Да |
+| Anthropic Claude | [Models API](https://platform.claude.com/docs/en/api/models/list), Messages | [Web search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool) на моделях, допускающих принудительный вызов | Да |
+| xAI Grok | [Language Models API](https://docs.grok.com/developers/rest-api-reference/inference/models), Responses | [Web Search](https://docs.grok.com/developers/tools/web-search) для поддерживаемых Grok 4 | Да |
+| Perplexity | [Agent Models API](https://docs.perplexity.ai/api-reference/models-get), Agent API, собственные модели Sonar | [Web Search в Agent API](https://docs.perplexity.ai/docs/agent-api/tools/web-search) | Да, через `tool_choice: none` |
+| ЯндексGPT / Alice AI | [Models API](https://aistudio.yandex.ru/en/docs/ai-studio/operations/models/get), Chat Completions, API-ключ и Folder ID | [Responses API](https://aistudio.yandex.ru/en/docs/ai-studio/api/Responses/createResponse) для поддерживаемых моделей Яндекса | Да |
+| Mistral AI | [Models API](https://docs.mistral.ai/api/endpoint/models), Chat Completions | [Conversations API](https://docs.mistral.ai/api/endpoint/beta/conversations) с нативным `web_search` | Да |
 
 ## HTTP API
 
@@ -265,14 +305,12 @@ API провайдера. Разные модели одной группы де
 
 | Метод | Путь | Назначение |
 | --- | --- | --- |
-| `GET` | `/api/settings/providers` | Группы провайдеров с их моделями, без ключей |
-| `POST` | `/api/settings/providers` | Создать группу провайдера вместе с её моделями |
-| `PUT` | `/api/settings/providers/{id}` | Обновить группу: имя, адрес, общий ключ и весь список моделей |
-| `DELETE` | `/api/settings/providers/{id}` | Удалить группу, её модели и сохранённый ключ |
-| `GET` | `/api/providers` | Плоский список выбора: по одной строке на каждую модель |
-| `POST` | `/api/providers` | Создать OpenAI-совместимое подключение из одной модели |
-| `PUT` | `/api/providers/{id}` | Изменить одну модель группы |
-| `DELETE` | `/api/providers/{id}` | Удалить одну модель; последняя удаляет группу и ключ |
+| `GET` | `/api/providers` | Список подключений для проектов |
+| `GET` | `/api/settings/providers` | Каталог из восьми провайдеров и их сохранённые настройки |
+| `POST` | `/api/settings/providers/{provider_id}/models` | Список моделей с ключом из формы или Keyring |
+| `POST` | `/api/settings/providers/{provider_id}/test` | Проверить текущие данные формы запросом к модели |
+| `PUT` | `/api/settings/providers/{provider_id}` | Сохранить одну модель и режим поиска |
+| `DELETE` | `/api/settings/providers/{provider_id}` | Отключить провайдера и удалить его ключ |
 | `GET` | `/api/settings/search` | Доступность и источники учётных данных Яндекса, без API-ключа |
 | `PUT` | `/api/settings/search` | Частично изменить `enabled`, `api_key` и/или `folder_id` |
 | `DELETE` | `/api/settings/search/credentials` | Сбросить оба переопределения интерфейса; ответ `200` с публичными настройками |
@@ -288,16 +326,10 @@ API провайдера. Разные модели одной группы де
 `folder_id` (строки); `null` и неизвестные поля отклоняются. `DELETE` успешен даже при отсутствии
 сохранённых переопределений.
 
-Группа в ответе содержит `id`, `name`, `kind`, `endpoint`, `configured` и
-`models: [{id, model, name}]`. Поля с ключом в ответе нет никогда; пустой или отсутствующий
-`api_key` при записи означает «оставить сохранённый ключ».
-
-`GET /api/providers` остаётся плоским списком для главной страницы: одна строка на каждую
-модель, где `id` — ID модели, а человекочитаемое имя собирается как `«<провайдер> · <модель>»`.
-Замер принимает именно ID модели: сервер сам находит её группу, берёт из неё адрес и ключ и
-отправляет в API идентификатор `model` этой модели. Ни адрес, ни ключ из тела запроса не
-принимаются. От 1 до 5 разных ID: неизвестная или удалённая модель отклоняется до обращения
-к внешнему API, а ошибка одной модели не стирает результаты остальных.
+Список моделей возвращает `id`, `name`, `search_mode` и `search_reason`. Карточка настроек
+показывает выбранную модель и доступность подключения. Пустой `api_key` использует сохранённый
+ключ. Проект принимает до пяти разных ID подключения. Сервер берёт адрес из реестра и
+проверяет доступность подключения до запуска замера.
 
 Ошибки возвращаются как `{"detail": "<понятный текст>"}`: 400 — некорректный запрос или
 настройки, 503 — недоступное локальное хранилище, 404 — неизвестный проект или замер,
@@ -978,7 +1010,7 @@ PostgreSQL. Сценарий не проверяет аварийное откл
 1. Завершите или отмените активные замеры, остановите все старые экземпляры
    Backend и сделайте проверенную резервную копию БД и каталога
    конфигурации/секретов. Не удаляйте volumes. Обновите код и зависимости;
-   убедитесь, что Alembic head — `0008_project_budgets`.
+   убедитесь, что Alembic head — `0009_provider_costs`.
 2. Запустите обновлённое приложение с `AI_TRACKER_SCHEDULER_ENABLED=0`.
    Проверьте `/api/version`, полный Pytest на тестовой БД, Frontend и Docker.
 3. В «Настройках API» → «Тарифы» задайте актуальные цены всех используемых

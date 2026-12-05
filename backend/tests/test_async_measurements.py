@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.core import diagnostics
+from app.domain.models import Connection
 from app.service.async_database import run_db
 from app.service.measurement_worker import MeasurementWorker
 from app.service.measurements import MeasurementService
@@ -237,7 +238,7 @@ def test_cancelled_start_interrupts_committed_measurement_without_paid_calls():
             "yandex_enabled": False,
             "brand": "b",
         }
-        connection = SimpleNamespace(
+        connection = Connection(
             id="p", name="test", kind="openai", endpoint="https://example.com",
             model="test", answer_mode="text", thinking_disabled=False,
         )
@@ -248,7 +249,7 @@ def test_cancelled_start_interrupts_committed_measurement_without_paid_calls():
         service = MeasurementService(
             repository,
             SimpleNamespace(get=lambda id: project),
-            SimpleNamespace(require=lambda id: connection, api_key=lambda id: "fake"),
+            SimpleNamespace(resolve=lambda id: (connection, "fake")),
             SimpleNamespace(build_client=lambda: SimpleNamespace(endpoint="fake", model="fake")),
             None,
             provider_factory,

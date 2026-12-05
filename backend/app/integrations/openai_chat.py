@@ -67,7 +67,8 @@ class OpenAIChatClient:
     @staticmethod
     def _check_status(response: httpx.Response) -> None:
         if response.status_code in (401, 403):
-            raise ProviderError("Ошибка авторизации: проверьте ключ API", kind="authorization")
+            raise ProviderError("Ошибка авторизации: проверьте ключ API", kind="authorization",
+                                status_code=response.status_code)
         if response.status_code == 429:
             raise ProviderError("Превышен лимит запросов API. Повторите позже", kind="rate_limit",
                                 status_code=response.status_code,

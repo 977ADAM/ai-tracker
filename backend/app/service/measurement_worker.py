@@ -207,6 +207,8 @@ class MeasurementWorker:
                         return
                     try:
                         answer = task.result()
+                        if metadata.get("answer_mode") == "catalog_web" and answer.search_status != "completed":
+                            raise ProviderError("API не подтвердил выполнение интернет-поиска", kind="payload")
                     except Exception as exc:  # noqa: BLE001 - isolate external failure
                         self.limits.note_failure("model", exc, connection_id)
                         if not await run_db(

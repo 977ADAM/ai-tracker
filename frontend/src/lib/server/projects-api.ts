@@ -228,6 +228,8 @@ export function publicMeasurement(v: unknown): Measurement {
           model: str(c.model),
           answer_mode: str(c.answer_mode),
           thinking_disabled: bool(c.thinking_disabled),
+          ...(c.provider_id == null ? {} : { provider_id: str(c.provider_id) }),
+          ...(c.folder_id === undefined ? {} : { folder_id: nullable(c.folder_id) }),
         };
       }),
       classifier: {

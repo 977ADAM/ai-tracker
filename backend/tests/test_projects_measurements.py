@@ -409,9 +409,12 @@ def test_worker_checks_cartesian_pairs_and_preserves_sentiment_failures(database
     assert result["aggregates"]["sentiment"]["neutral"] == 0
 
 
-def test_project_api_keeps_history_and_refuses_unconfigured_start(client):
-    connections = client.get("/api/providers").json()
-    payload = project(connection_ids=[connections[0]["id"]])
+def test_project_api_keeps_history_and_refuses_unconfigured_start(client, settings, secrets):
+    from app.db.provider_catalog import CatalogEntry, CatalogRepository
+
+    catalog = CatalogRepository(settings.config_dir, secrets, service_name=settings.service_name)
+    catalog.save(CatalogEntry("mistral", "mistral-small-latest", "Mistral Small"), "fake-key")
+    payload = project(connection_ids=["catalog:mistral"])
     created = client.post("/api/projects", json=payload)
     assert created.status_code == 201
     id = created.json()["id"]

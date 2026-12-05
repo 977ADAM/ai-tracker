@@ -16,6 +16,7 @@ from app.core.errors import (
     ConfigurationError,
     PricingRevisionConflict,
     ProjectRevisionConflict,
+    ProviderError,
     RunConflict,
     RunNotFound,
     ScheduleRevisionConflict,
@@ -44,6 +45,13 @@ INVALID_FIELD_TEMPLATE = "Некорректное поле «{field}»"
 
 
 def status_for(error: AppError) -> int:
+    if isinstance(error, ProviderError):
+        if error.status_code in (401, 403, 429):
+            return error.status_code
+        return {
+            "authorization": 401, "forbidden": 403, "rate_limit": 429,
+            "timeout": 504, "unavailable": 502, "transport": 502, "payload": 502,
+        }.get(error.kind, 400)
     for error_type, status in STATUS_BY_ERROR:
         if isinstance(error, error_type):
             return status
@@ -54,6 +62,8 @@ def _field_path(error: RequestValidationError) -> str:
     """Name the offending body field without echoing the value the client sent."""
     errors = error.errors()
     if not errors:
+        return ""
+    if errors[0].get("type") == "extra_forbidden":
         return ""
     location = errors[0].get("loc") or ()
     return ".".join(str(part) for part in location if part not in ("body", "query", "path"))

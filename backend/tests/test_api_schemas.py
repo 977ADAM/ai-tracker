@@ -8,9 +8,8 @@ and break the browser BFF. These tests pin both directions.
 from __future__ import annotations
 
 from app.api.schemas import ProviderResponse
-from tests.fakes import ENDPOINT, ProviderFactorySpy
-
-CUSTOM_BODY = {"name": "Тест", "kind": "openai", "endpoint": ENDPOINT, "model": "m", "api_key": "k"}
+from app.db.provider_catalog import CatalogEntry, CatalogRepository
+from tests.fakes import ProviderFactorySpy
 
 # Fields the browser reads through the BFF projection in frontend/src/lib/server/python-api.ts.
 BROWSER_PROVIDER_FIELDS = {
@@ -25,27 +24,15 @@ INVALID_PROJECT_BODY = {
 }
 
 
-def test_provider_payload_carries_exactly_the_documented_fields(client):
-    created = client.post("/api/providers", json=CUSTOM_BODY).json()
-    listed = client.get("/api/providers").json()[0]
-
-    for payload in (created, listed):
-        assert BROWSER_PROVIDER_FIELDS <= set(payload)
-        assert set(payload) <= set(ProviderResponse.model_fields)
-
-
-def test_a_provider_payload_carries_every_declared_key(client):
-    """A typed response keeps every declared key, and never one that was dropped.
-
-    The BFF reads the payload field by field, so a key that left the schema must
-    leave the payload with it, and a declared one must always arrive.
-    """
+def test_a_provider_payload_carries_every_declared_key(client, settings, secrets):
+    catalog = CatalogRepository(settings.config_dir, secrets, service_name=settings.service_name)
+    catalog.save(CatalogEntry("mistral", "mistral-small-latest", "Mistral Small"), "key")
     providers = client.get("/api/providers").json()
 
+    assert len(providers) == 1
+    assert BROWSER_PROVIDER_FIELDS <= set(providers[0])
     assert set(providers[0]) == set(ProviderResponse.model_fields)
-    assert set(providers[1]) == set(ProviderResponse.model_fields)
-    assert "scope" not in providers[0]
-    assert providers[0]["endpoint"] == ENDPOINT
+    assert providers[0]["id"] == "catalog:mistral"
 
 
 def test_a_wrong_typed_body_is_rejected_as_400_not_422(client):
@@ -72,7 +59,6 @@ def test_a_missing_body_is_rejected_as_400(client):
 def test_a_rejected_schema_never_reaches_the_service(make_client):
     spy = ProviderFactorySpy()
     client = make_client(provider_factory=spy)
-    client.post("/api/providers", json=CUSTOM_BODY)
 
     client.post("/api/projects", json=INVALID_PROJECT_BODY)
 
@@ -92,8 +78,9 @@ def test_openapi_documents_every_operation(client):
         "/api/projects/{id}/analytics/competitors", "/api/projects/{id}/analytics/prompts",
         "/api/projects/{id}/analytics/sources", "/api/projects/{id}/analytics/search",
         "/api/projects/{id}/analytics/export", "/api/projects/{id}/analytics/dashboard",
-        "/api/providers", "/api/providers/{connection_id}",
-        "/api/settings/providers", "/api/settings/providers/{group_id}",
+        "/api/providers",
+        "/api/settings/providers", "/api/settings/providers/{provider_id}",
+        "/api/settings/providers/{provider_id}/models", "/api/settings/providers/{provider_id}/test",
         "/api/settings/search", "/api/settings/search/credentials",
         "/api/settings/seo", "/api/settings/seo/credentials", "/api/settings/seo/test",
     }
@@ -112,7 +99,7 @@ def test_openapi_documents_every_operation(client):
             # Schema violations answer 400, so an advertised 422 would be a lie.
             assert "422" not in operation["responses"], (method, path)
 
-    for name in ("ProviderWriteRequest", "ProviderResponse", "ErrorResponse",
+    for name in ("CatalogSelection", "CatalogProviderResponse", "ProviderResponse", "ErrorResponse",
                  "SearchSettingsWriteRequest", "SearchSettingsResponse", "YandexSettingsResponse",
                  "SeoSettingsWriteRequest", "SeoSettingsResponse", "SeoSettingsTestResponse"):
         assert name in spec["components"]["schemas"]

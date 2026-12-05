@@ -4,7 +4,7 @@ from app.core.errors import RunNotFound
 from app.db.budgets import lock_project
 from app.db.pricing import current_tariff
 from app.db.project_storage import ProjectStorage
-from app.domain.pricing import calculate_cost
+from app.domain.pricing import calculate_cost, calculate_search_cost
 
 
 class ApiUsageRepository(ProjectStorage):
@@ -36,10 +36,12 @@ class ApiUsageRepository(ProjectStorage):
                 return
             tariff = db.execute("SELECT * FROM model_pricing WHERE id=?", (row["pricing_id"],)).fetchone() if row["pricing_id"] else None
             cost = calculate_cost(row["operation"], stats, tariff)
+            search_cost = calculate_search_cost(stats, tariff)
             status = "calculated" if cost is not None else "unknown" if tariff else "unpriced"
             db.execute("""UPDATE api_usage SET outcome=?, finished_at=now(), duration_ms=?, usage_status=?,
                 input_tokens=?, output_tokens=?, total_tokens=?, cached_tokens=?, cache_creation_tokens=?,
-                reasoning_tokens=?, search_calls=?, cost_usd=?, cost_status=? WHERE id=? AND outcome='started'""",
+                reasoning_tokens=?, search_calls=?, cost_usd=?, search_cost_usd=?, cost_status=?
+                WHERE id=? AND outcome='started'""",
                 (outcome, duration_ms, stats.status(operation), stats.input_tokens, stats.output_tokens,
                  stats.total_tokens, stats.cached_tokens, stats.cache_creation_tokens,
-                 stats.reasoning_tokens, stats.search_calls, cost, status, id))
+                 stats.reasoning_tokens, stats.search_calls, cost, search_cost, status, id))

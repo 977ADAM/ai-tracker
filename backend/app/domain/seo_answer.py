@@ -17,8 +17,8 @@ from app.domain.site_fetch import (
     is_public_address,
 )
 
-AnswerMode = Literal["text", "deepseek_web", "openai_web_auto", "openai_web_required"]
-ANSWER_MODES = ("text", "deepseek_web", "openai_web_auto", "openai_web_required")
+AnswerMode = Literal["text", "deepseek_web", "openai_web_auto", "openai_web_required", "catalog_web"]
+ANSWER_MODES = ("text", "deepseek_web", "openai_web_auto", "openai_web_required", "catalog_web")
 OPENAI_WEB_MODES = ("openai_web_auto", "openai_web_required")
 SearchStatus = Literal["not_requested", "not_used", "completed", "error"]
 
@@ -59,6 +59,8 @@ class SeoConnectionSnapshot:
     model: str
     answer_mode: AnswerMode
     thinking_disabled: bool
+    provider_id: str | None = None
+    folder_id: str | None = None
 
 
 class SeoAnswerProvider(Protocol):

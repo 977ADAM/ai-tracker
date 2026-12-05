@@ -9,6 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from app.main import app
 from app.api.deps import build_container
 from app.core.config import Settings
+from app.db.provider_catalog import CatalogEntry, CatalogRepository
+from app.domain.seo_answer import SeoAnswer
+from app.service import provider_settings
 from tests.fakes import MemorySecrets
 
 
@@ -53,21 +56,42 @@ class SetupSearchClient:
                          (Citation("https://example.ru/about", "О компании", None, 0, 1),), "test", 1)
 
 
-container = build_container(
-    Settings(config_dir=Path(os.environ["AI_TRACKER_CONFIG_DIR"]), presets=(), database_url=os.environ["AI_TRACKER_DATABASE_URL"]),
-    secrets=MemorySecrets(),
-    provider_factory=lambda c, k: Provider(),
+async def list_models(provider_id, key, folder):
+    assert provider_id in ("openai", "google")
+    assert key in ("fake-key", "qa-secret-key")
+    assert folder is None
+    return [
+        {"id": "qa-first", "name": "Первая QA модель", "search_mode": "unsupported",
+         "search_reason": "Обязательный интернет-поиск недоступен"},
+        {"id": "qa-second", "name": "Вторая QA модель", "search_mode": "unsupported",
+         "search_reason": "Обязательный интернет-поиск недоступен"},
+    ]
+
+
+class ProbeProvider(Provider):
+    def answer(self, prompt):
+        return SeoAnswer(super().answer(prompt), "text", "not_requested", (), (), "qa-first", None)
+
+
+def fake_answer_provider(*_args):
+    return ProbeProvider()
+
+
+provider_settings.list_catalog_models = list_models
+provider_settings.build_catalog_answer_provider = fake_answer_provider
+
+settings = Settings(
+    config_dir=Path(os.environ["AI_TRACKER_CONFIG_DIR"]),
+    presets=(),
+    database_url=os.environ["AI_TRACKER_DATABASE_URL"],
 )
-container.connections.save(
-    {
-        "name": "QA модель",
-        "kind": "openai",
-        "endpoint": "https://api.example.com/chat/completions",
-        "model": "qa",
-        "api_key": "fake-key",
-    }
+secrets = MemorySecrets()
+catalog = CatalogRepository(settings.config_dir, secrets, service_name=settings.service_name)
+catalog.save(CatalogEntry("openai", "qa-first", "Первая QA модель", search_mode="unsupported"), "fake-key")
+container = build_container(
+    settings, secrets=secrets, catalog_repository=catalog,
+    provider_factory=lambda _connection, _key: Provider(),
 )
 container.measurements.seo_settings = ClassifierSettings()
-app.state.container = container
-
 container.project_generation.settings = ClassifierSettings()
+app.state.container = container

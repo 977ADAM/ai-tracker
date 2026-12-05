@@ -6,6 +6,7 @@ Adapters retain their existing answer contracts, even on invalid content.
 
 from contextvars import ContextVar
 from dataclasses import dataclass
+from decimal import Decimal
 from urllib.parse import urlsplit
 
 MAX_COUNTER = 10**12
@@ -20,6 +21,8 @@ class UsageStats:
     cache_creation_tokens: int | None = None
     reasoning_tokens: int | None = None
     search_calls: int | None = None
+    reported_cost_usd: Decimal | None = None
+    reported_search_cost_usd: Decimal | None = None
 
     def status(self, operation: str) -> str:
         if operation == "search_submit":
@@ -92,7 +95,13 @@ def capture_usage(payload: object, *, messages: bool = False) -> None:
         target.stats = parse_usage(payload, messages=messages)
 
 
-def capture_responses_usage(payload: object, search_calls: int | None) -> None:
+def capture_responses_usage(
+    payload: object,
+    search_calls: int | None,
+    *,
+    reported_cost_usd: Decimal | None = None,
+    reported_search_cost_usd: Decimal | None = None,
+) -> None:
     """Responses counters are not Anthropic Messages counters."""
     usage = _mapping(_mapping(payload).get("usage"))
     inputs = _count(usage.get("input_tokens"))
@@ -107,6 +116,8 @@ def capture_responses_usage(payload: object, search_calls: int | None) -> None:
             cached_tokens=_subset(_count(_mapping(usage.get("input_tokens_details")).get("cached_tokens")), inputs),
             reasoning_tokens=_subset(_count(_mapping(usage.get("output_tokens_details")).get("reasoning_tokens")), outputs),
             search_calls=_count(search_calls),
+            reported_cost_usd=reported_cost_usd,
+            reported_search_cost_usd=reported_search_cost_usd,
         )
 
 

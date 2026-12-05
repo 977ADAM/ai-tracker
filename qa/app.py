@@ -38,12 +38,6 @@ class Application:
         with urllib.request.urlopen(f"{self.api_url}/api/providers", timeout=REQUEST_TIMEOUT) as response:
             return json.loads(response.read().decode("utf-8"))
 
-    def forget(self, connection_id: str) -> None:
-        """Delete a connection through the API, which also drops its stored key."""
-        request = urllib.request.Request(f"{self.api_url}/api/providers/{connection_id}", method="DELETE")
-        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
-            response.read()
-
 
 def configured_application() -> Application:
     return Application(

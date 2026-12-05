@@ -202,6 +202,8 @@ class ConnectionSnapshot(TypedDict):
     model: str
     answer_mode: str
     thinking_disabled: bool
+    provider_id: NotRequired[str]
+    folder_id: NotRequired[str]
 
 
 class ClassifierSnapshot(TypedDict):

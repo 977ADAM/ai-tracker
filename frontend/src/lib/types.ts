@@ -10,35 +10,29 @@ export type ApiPath =
   | '/api/settings/seo'
   | '/api/settings/seo/credentials'
   | '/api/settings/seo/test'
-  | `/api/settings/providers/${string}`
-  | `/api/providers/${string}`;
+  | `/api/settings/providers/${string}`;
 
-export type SettingsModel = { id: string; model: string; name: string };
-export type SettingsProvider = {
+export type ProviderId =
+  'openai' | 'google' | 'deepseek' | 'anthropic' | 'xai' | 'perplexity' | 'yandex' | 'mistral';
+export type ProviderSearchMode = 'optional' | 'unsupported' | 'always';
+export type SettingsModel = {
   id: string;
   name: string;
-  kind: string;
-  endpoint: string;
-  configured: boolean;
-  models: SettingsModel[];
-  answer_mode?: string;
+  search_mode: ProviderSearchMode;
+  search_reason: string | null;
 };
-
-export type PublicProvider = {
-  answer_mode?: string;
-  id: string;
+export type SettingsProvider = {
+  id: ProviderId;
   name: string;
-  kind: string;
-  endpoint: string | null;
-  model: string;
   configured: boolean;
-  editable_fields: string[];
-  can_reset: boolean;
-  can_delete: boolean;
-  status_label: string;
-  delete_label: string;
-  delete_prompt: string;
-  delete_success: string;
+  connection_id: string | null;
+  model: string | null;
+  model_name: string | null;
+  folder_id: string | null;
+  web_search: boolean;
+  search_mode: ProviderSearchMode;
+  search_reason: string | null;
+  requires_folder_id: boolean;
 };
 
 export type YandexSearchSettings = {

@@ -1,0 +1,193 @@
+"""The public settings contract exposes only fixed providers and no secrets."""
+
+import json
+from decimal import Decimal
+from time import monotonic, sleep
+from unittest.mock import AsyncMock, Mock
+
+import httpx
+import pytest
+
+from app.core import database
+from app.core.errors import ProviderError
+from app.db.measurements import MeasurementRepository
+from app.db.pricing import PricingRepository
+from app.db.projects import ProjectRepository
+from app.db.provider_catalog import CatalogEntry, CatalogRepository
+from app.domain.projects import normalize_project
+from app.domain.seo_answer import SeoAnswer
+from app.integrations import seo_answer
+from app.service import provider_settings
+
+
+def test_catalog_is_fixed_and_rejects_custom_fields(client):
+    response = client.get('/api/settings/providers')
+    assert response.status_code == 200
+    assert [entry['id'] for entry in response.json()] == [
+        'openai', 'google', 'deepseek', 'anthropic', 'xai', 'perplexity', 'yandex', 'mistral',
+    ]
+    assert all(not entry['configured'] and 'api_key' not in entry for entry in response.json())
+    assert client.post('/api/providers', json={'endpoint': 'https://other.example'}).status_code == 405
+    assert client.put('/api/settings/providers/other', json={'model': 'text'}).status_code == 400
+    for fields in ({'endpoint': 'https://other.example'}, {'models': ['one', 'two']}):
+        assert client.put('/api/settings/providers/openai', json={'model': 'text', **fields}).status_code == 400
+
+
+def test_discovery_uses_form_or_saved_key_and_replacement_keeps_one_model(client, monkeypatch):
+    models = [{'id': name, 'name': name, 'search_mode': 'unsupported', 'search_reason': 'Нет поиска'}
+              for name in ('one', 'two')]
+    discover = AsyncMock(return_value=models)
+    monkeypatch.setattr(provider_settings, 'list_catalog_models', discover)
+    base = '/api/settings/providers/mistral'
+    key = 'fixture-catalog-key'
+
+    response = client.post(f'{base}/models', json={'api_key': key})
+    assert response.json() == models
+    discover.assert_awaited_with('mistral', key, None)
+    assert client.post(f'{base}/models', json={}).status_code == 400
+
+    for body, selected in (({'api_key': key, 'model': 'one'}, 'one'), ({'model': 'two'}, 'two')):
+        response = client.put(base, json=body)
+        assert response.status_code == 200
+        assert response.json()['model'] == selected
+        assert response.json()['connection_id'] == 'catalog:mistral'
+        assert key not in response.text
+    assert client.put(base, json={'model': 'one', 'web_search': True}).status_code == 400
+    assert client.put(base, json={'model': 'arbitrary'}).status_code == 400
+    assert client.post(f'{base}/models', json={}).json() == models
+    discover.assert_awaited_with('mistral', key, None)
+    connections = client.get('/api/providers').json()
+    assert [(entry['id'], entry['model']) for entry in connections] == [('catalog:mistral', 'two')]
+    assert key not in client.get('/api/config').text
+    assert client.delete(base).json() == {'deleted': True}
+    assert client.get('/api/providers').json() == []
+
+
+def test_legacy_references_block_new_measurements_and_history_is_unchanged(client, database_dsn):
+    projects = ProjectRepository(database_dsn)
+    measurements = MeasurementRepository(database_dsn)
+    settings = normalize_project({
+        'name': 'Пиццерия', 'brand': 'Пиццерия', 'site_url': 'https://pizza.example',
+        'queries': [{'text': 'Где заказать пиццу?'}], 'connection_ids': ['legacy-id'],
+    })
+    project = projects.create(settings)
+    snapshot = {
+        'project': settings,
+        'connections': [{
+            'connection_id': 'legacy-id', 'name': 'Старая модель', 'kind': 'openai',
+            'endpoint': 'https://legacy.example/v1/chat/completions', 'model': 'old-model',
+            'answer_mode': 'text', 'thinking_disabled': False,
+        }],
+        'classifier': {}, 'yandex': None, 'metric_version': 'project-metrics-v2',
+    }
+    measurement = measurements.create(project['id'], snapshot, {})
+    measurements.save_answer(measurement, (0, 'legacy-id'), SeoAnswer(
+        'Пиццерия', 'text', 'not_requested', (), (), 'old-model', None,
+    ))
+    measurements.finish(measurement, 'completed')
+
+    response = client.post(f"/api/projects/{project['id']}/measurements")
+    assert response.status_code == 400
+    assert 'Выберите нейросети заново' in response.json()['detail']
+    report = client.get(f'/api/measurements/{measurement}').json()
+    assert report['snapshot']['connections'][0]['model'] == 'old-model'
+    assert report['aggregates']['successful'] == 1
+
+
+@pytest.mark.parametrize(('kind', 'upstream_status', 'status'), [
+    ('authorization', 401, 401), ('forbidden', 403, 403), ('rate_limit', 429, 429),
+    ('unavailable', 503, 502), ('timeout', None, 504),
+])
+def test_discovery_errors_are_safe(client, monkeypatch, kind, upstream_status, status):
+    monkeypatch.setattr(provider_settings, 'list_catalog_models', AsyncMock(
+        side_effect=ProviderError('Безопасное сообщение', kind=kind, status_code=upstream_status),
+    ))
+    response = client.post('/api/settings/providers/google/models', json={'api_key': 'never-echo'})
+    assert response.status_code == status
+    assert response.json() == {'detail': 'Безопасное сообщение'}
+
+
+def test_connection_test_uses_unsaved_form_and_checks_search_evidence(client, monkeypatch):
+    model = 'gpt-5.4'
+    monkeypatch.setattr(provider_settings, 'catalog_model_search', lambda *_: ('optional', None))
+    monkeypatch.setattr(provider_settings, 'list_catalog_models', AsyncMock(return_value=[
+        {'id': model, 'name': model, 'search_mode': 'optional', 'search_reason': None},
+    ]))
+    answer_provider = Mock()
+    answer_provider.answer.return_value = SeoAnswer('Ответ', 'text', 'not_requested', (), (), model, None)
+    factory = Mock(return_value=answer_provider)
+    monkeypatch.setattr(provider_settings, 'build_catalog_answer_provider', factory)
+    path = '/api/settings/providers/openai/test'
+    credentials = {'model': model, 'api_key': 'unsaved-key'}
+    assert client.post(path, json={**credentials, 'web_search': True}).status_code == 502
+    factory.assert_called_with('openai', model, 'unsaved-key', None, True)
+    assert client.post(path, json=credentials).json() == {'ok': True}
+    factory.assert_called_with('openai', model, 'unsaved-key', None, False)
+    assert answer_provider.close.call_count == 2
+    assert client.get('/api/providers').json() == []
+
+
+def test_catalog_measurement_uses_frozen_settings_and_records_search_cost(
+    make_client, settings, secrets, database_dsn, monkeypatch,
+):
+    model = 'gpt-5.4'
+    catalog = CatalogRepository(settings.config_dir, secrets, service_name=settings.service_name)
+    catalog.save(CatalogEntry('openai', model, model, web_search=True), 'mock-key')
+    PricingRepository(database_dsn).save('api.openai.com', model, 0, {
+        'input_per_million': Decimal(2), 'output_per_million': Decimal(4),
+        'cached_per_million': None, 'creation_per_million': None, 'search_per_thousand': Decimal(10),
+    })
+
+    async def upstream(request):
+        assert request.url == 'https://api.openai.com/v1/responses'
+        assert request.headers['authorization'] == 'Bearer mock-key'
+        assert json.loads(request.content)['tool_choice'] == 'required'
+        return httpx.Response(200, json={
+            'model': model, 'status': 'completed',
+            'usage': {'input_tokens': 10, 'output_tokens': 5, 'total_tokens': 15},
+            'output': [
+                {'type': 'web_search_call', 'status': 'completed', 'action': {
+                    'type': 'search', 'query': 'пицца', 'sources': [{'url': 'https://pizza.example/menu'}],
+                }},
+                {'type': 'message', 'role': 'assistant', 'content': [{
+                    'type': 'output_text', 'text': 'Пиццерия', 'annotations': [{
+                        'type': 'url_citation', 'url': 'https://pizza.example/menu', 'start_index': 0, 'end_index': 8,
+                    }],
+                }]},
+            ],
+        })
+
+    build = seo_answer.build_catalog_answer_provider
+    monkeypatch.setattr(seo_answer, 'build_catalog_answer_provider',
+                        lambda *args: build(*args, transport=httpx.MockTransport(upstream)))
+    judge = Mock(endpoint='https://judge.example/v1/chat/completions', model='judge')
+    judge.complete = AsyncMock(return_value={'label': 'neutral', 'evidence': 'Пиццерия'})
+    with make_client(seo_settings_service=Mock(build_client=Mock(return_value=judge))) as running:
+        created = running.post('/api/projects', json={
+            'name': 'Пиццерия', 'brand': 'Пиццерия', 'site_url': 'https://pizza.example',
+            'queries': [{'text': 'Где заказать пиццу?'}], 'connection_ids': ['catalog:openai'],
+        })
+        assert created.status_code == 201
+        started = running.post(f"/api/projects/{created.json()['id']}/measurements")
+        assert started.status_code == 202
+        measurement = started.json()['id']
+        deadline = monotonic() + 5
+        while monotonic() < deadline:
+            report = running.get(f'/api/measurements/{measurement}').json()
+            if report['status'] == 'completed':
+                break
+            sleep(0.01)
+        assert report['status'] == 'completed'
+        assert report['aggregates']['successful'] == 1
+        saved = report['snapshot']['connections'][0]
+        assert (saved['provider_id'], saved['model'], saved['answer_mode']) == ('openai', model, 'catalog_web')
+        assert 'mock-key' not in json.dumps(report)
+        rows = running.get(f'/api/measurements/{measurement}/rows?kind=model').json()['items']
+        assert rows[0]['citations'][0]['url'] == 'https://pizza.example/menu'
+        assert rows[0]['evidence']['search_queries'] == ['пицца']
+
+        catalog.save(CatalogEntry('openai', 'gpt-5.4-mini', 'Mini'), None)
+        assert running.get(f'/api/measurements/{measurement}').json()['snapshot']['connections'][0] == saved
+    with database.connect(database_dsn) as db:
+        row = db.execute("SELECT * FROM api_usage WHERE operation='model' AND measurement_id=?", (measurement,)).fetchone()
+    assert (row['total_tokens'], row['search_calls'], row['cost_usd']) == (15, 1, Decimal('0.01004'))

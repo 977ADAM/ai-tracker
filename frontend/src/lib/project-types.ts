@@ -85,6 +85,8 @@ export type ConnectionSnapshot = {
   model: string;
   answer_mode: string;
   thinking_disabled: boolean;
+  provider_id?: string;
+  folder_id?: string | null;
 };
 export type Measurement = {
   id: string;

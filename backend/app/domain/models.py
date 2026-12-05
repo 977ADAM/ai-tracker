@@ -23,6 +23,8 @@ class Connection:
     thinking_disabled: bool = False
     preset: bool = False
     answer_mode: AnswerMode = "text"
+    provider_id: str | None = None
+    folder_id: str | None = None
 
     def metadata(self) -> dict[str, Any]:
         """The non-secret part that is persisted to disk."""

@@ -53,12 +53,14 @@ class ProjectService:
         expected_revision: int | None = None,
     ) -> ProjectRecord:
         p = normalize_project(payload)
+        previous = self.repository.get(id)
         for connection_id in p["connection_ids"]:
-            self.connections.require(connection_id)
-        if p["yandex_enabled"]:
-            previous = self.repository.get(id)
-            if not previous["yandex_enabled"] or previous.get("yandex_depth", 10) != p.get("yandex_depth", 10):
-                self._require_search()
+            if connection_id not in previous.get("connection_ids", []):
+                self.connections.require(connection_id)
+        if p["yandex_enabled"] and (
+            not previous["yandex_enabled"] or previous.get("yandex_depth", 10) != p.get("yandex_depth", 10)
+        ):
+            self._require_search()
         return self.repository.update(id, p, expected_revision=expected_revision)
 
     def get(self, id: str) -> ProjectRecord:

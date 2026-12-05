@@ -23,40 +23,6 @@ PROVIDER_EXAMPLE = {
 }
 
 
-class ProviderWriteRequest(BaseModel):
-    """Тело создания подключения и его изменения.
-
-    Новое подключение задаёт `name`, `endpoint`, `model` и `api_key`.
-    Встроенное подключение принимает только `api_key`; лишнее поле отклоняет
-    доменное правило, поэтому неизвестные поля не отбрасываются здесь.
-    """
-
-    model_config = ConfigDict(
-        extra="allow",
-        json_schema_extra={
-            "example": {
-                "name": "DeepSeek",
-                "kind": KIND_OPENAI,
-                "endpoint": "https://api.deepseek.com/chat/completions",
-                "model": "deepseek-chat",
-                "api_key": "sk-...",
-            }
-        },
-    )
-
-    name: str | None = Field(default=None, description="Название подключения, до 100 символов")
-    kind: str | None = Field(default=None, description=f"Тип адаптера: {KIND_OPENAI}")
-    endpoint: str | None = Field(
-        default=None,
-        description="Публичный HTTPS-адрес API: базовый или полный с /chat/completions",
-    )
-    model: str | None = Field(default=None, description="Идентификатор модели, до 100 символов")
-    api_key: str | None = Field(
-        default=None,
-        description="API-ключ. Пустая строка или отсутствие поля сохраняют прежний ключ",
-    )
-
-
 class ProviderResponse(BaseModel):
     """Одно подключение в том виде, в каком его видит браузер.
 

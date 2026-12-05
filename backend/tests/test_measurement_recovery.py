@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.domain.measurement_recovery import RecoveryPlan
+from app.domain.models import Connection
 from app.domain.sentiment import PROMPT_VERSION
 from app.service.measurement_worker import MeasurementWorker
 from app.service.measurements import MeasurementService
@@ -117,9 +118,9 @@ def test_startup_uses_saved_snapshot_and_rejects_changed_provider(changed):
         repo.requeue_running = lambda: None
         repo.recovery_ids = lambda: (repo.record("ids"), [] if any(e[0] == "finish" for e in repo.events) else ["m"])[1]
         repo.prepare_recovery = lambda id: (repo.record("prepare", id), plan)[1]
-        current = SimpleNamespace(**plan.snapshot["connections"][0])
-        if changed:
-            current.model = "changed"
+        current = Connection(
+            "p", "P", "openai", "changed" if changed else "model", endpoint="https://example.com",
+        )
         created = []
 
         class Provider:
@@ -138,7 +139,7 @@ def test_startup_uses_saved_snapshot_and_rejects_changed_provider(changed):
             raise ValueError("synthetic")
 
         service = MeasurementService(
-            repo, None, SimpleNamespace(require=lambda id: current, api_key=lambda id: "fake"),
+            repo, None, SimpleNamespace(resolve=lambda id: (current, "fake")),
             SimpleNamespace(build_client=lambda: SimpleNamespace(endpoint="https://example.com",
                                                                  model="judge", complete=complete)),
             None, factory,

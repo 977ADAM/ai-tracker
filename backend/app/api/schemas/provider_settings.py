@@ -1,30 +1,45 @@
-"""HTTP shapes for the provider settings resource."""
+"""HTTP shapes for the official provider catalog."""
 
-from __future__ import annotations
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.limits import MAX_API_KEY_LENGTH
 
-class SettingsWriteRequest(BaseModel):
-    model_config = ConfigDict(extra="allow")
-    name: str | None = None
-    endpoint: str | None = None
-    api_key: str | None = None
-    models: list[dict] | None = None
-    answer_mode: str | None = None
+SearchMode = Literal["optional", "unsupported", "always"]
 
 
-class SettingsModelResponse(BaseModel):
+class CatalogCredentials(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    api_key: str | None = Field(default=None, max_length=MAX_API_KEY_LENGTH, repr=False)
+    folder_id: str | None = Field(default=None, max_length=50)
+
+
+class CatalogSelection(CatalogCredentials):
+    model: str = Field(min_length=1, max_length=512)
+    web_search: bool = False
+
+
+class CatalogModelResponse(BaseModel):
     id: str
-    model: str
     name: str
+    search_mode: SearchMode
+    search_reason: str | None
 
 
-class SettingsProviderResponse(BaseModel):
+class CatalogProviderResponse(BaseModel):
     id: str
     name: str
-    kind: str
-    endpoint: str
     configured: bool
-    models: list[SettingsModelResponse]
-    answer_mode: str = "text"
+    connection_id: str | None
+    model: str | None
+    model_name: str | None
+    folder_id: str | None
+    web_search: bool
+    search_mode: SearchMode
+    search_reason: str | None
+    requires_folder_id: bool
+
+
+class ConnectionTestResponse(BaseModel):
+    ok: bool

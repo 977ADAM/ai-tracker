@@ -24,6 +24,7 @@ from app.db.connections import ConnectionRepository
 from app.db.measurements import MeasurementRepository
 from app.db.pricing import PricingRepository
 from app.db.projects import ProjectRepository
+from app.db.provider_catalog import CatalogRepository
 from app.db.schedules import ScheduleRepository
 from app.db.search_settings import SearchSettingsRepository
 from app.db.secrets import KeyringSecrets, SecretStore
@@ -31,12 +32,11 @@ from app.db.seo_settings import SeoSettingsRepository
 from app.db.usage_reports import UsageReportRepository
 from app.domain.providers import ProviderFactory
 from app.domain.search import SearchGateway
-from app.integrations.factory import build_provider
 from app.integrations.seo_answer import build_seo_answer_provider
 from app.service.analytics import AnalyticsService
 from app.service.api_usage import UsageTracker
 from app.service.config import ConfigService
-from app.service.connections import ConnectionService
+from app.service.connections import ConnectionService, catalog_connection
 from app.service.measurement_limits import MeasurementLimits
 from app.service.measurements import MeasurementService
 from app.service.project_generation import ProjectGenerationService
@@ -80,6 +80,7 @@ def build_container(
     settings: Settings,
     *,
     repository: ConnectionRepository | None = None,
+    catalog_repository: CatalogRepository | None = None,
     secrets: SecretStore | None = None,
     provider_factory: ProviderFactory | None = None,
     search_gateway: SearchGateway | None = None,
@@ -90,13 +91,16 @@ def build_container(
     """Assemble the services of one application; every collaborator is injectable."""
     usage = UsageTracker(ApiUsageRepository(settings.database_url))
     secret_store = secrets or KeyringSecrets()
+    catalog = catalog_repository or CatalogRepository(
+        Path(settings.config_dir), secret_store, service_name=settings.service_name,
+    )
     if repository is None:
         repository = ConnectionRepository(
             Path(settings.config_dir),
             secret_store,
-            presets=settings.presets,
-            env_api_key=settings.env_api_key,
             service_name=settings.service_name,
+            catalog=catalog,
+            catalog_connection=catalog_connection,
         )
     if search_settings_repository is None:
         search_settings_repository = SearchSettingsRepository(
@@ -110,7 +114,6 @@ def build_container(
         timeout=httpx.Timeout(connect=CONNECT_TIMEOUT, read=READ_TIMEOUT, write=CONNECT_TIMEOUT, pool=CONNECT_TIMEOUT),
     )
     connections = ConnectionService(repository, settings)
-    factory = provider_factory or (lambda connection, key: build_provider(connection, key, settings))
     # One PostgreSQL database holds every durable row. Its schema is created and
     # changed by the Alembic CLI (`uv run alembic upgrade head`), never here.
     search = SearchService(None)
@@ -137,7 +140,7 @@ def build_container(
     measurements = MeasurementService(
         measurement_repository, project_repository, connections, seo_settings_service,
         search_settings,
-        lambda snapshot, key: build_seo_answer_provider(snapshot, key, settings, text_factory=factory),
+        lambda snapshot, key: build_seo_answer_provider(snapshot, key, settings, text_factory=provider_factory),
         max_active=settings.measurement_max_active,
         usage=usage,
         parallel_models=settings.measurement_parallel_models,
@@ -158,7 +161,7 @@ def build_container(
         settings=settings,
         repository=repository,
         connections=connections,
-        provider_settings=ProviderSettingsService(repository),
+        provider_settings=ProviderSettingsService(catalog, usage),
         config=ConfigService(Path(settings.config_dir)),
         search=search,
         search_settings=search_settings,

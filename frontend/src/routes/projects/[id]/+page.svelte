@@ -1,5 +1,7 @@
 <script lang="ts">
   import { notify } from '$lib/notifications';
+  import { unavailableConnectionIds } from '$lib/project-providers';
+  import type { SettingsProvider } from '$lib/types';
   import { countLabel } from '$lib/count';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -27,7 +29,16 @@
   } from '$lib/project-client';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import MeasurementReport from '$lib/components/MeasurementReport.svelte';
-  let { data }: { data: { project: Project; history: Page<Measurement> } } = $props();
+  let {
+    data,
+  }: {
+    data: {
+      project: Project;
+      history: Page<Measurement>;
+      providers: SettingsProvider[];
+      providerLoadError: string;
+    };
+  } = $props();
   let project = $state(untrack(() => data.project));
   let history = $state<Measurement[]>(untrack(() => data.history.items));
   let historyCursor = $state<string | null>(untrack(() => data.history.cursor));
@@ -55,7 +66,13 @@
   let epoch = 0,
     disposed = false;
   let active = $derived(history.find((r) => isActiveMeasurement(r.status)));
-  let ready = $derived(project.queries.length > 0 && project.connection_ids.length > 0);
+  const unavailable = $derived(unavailableConnectionIds(project.connection_ids, data.providers));
+  const ready = $derived(
+    !data.providerLoadError &&
+      !unavailable.length &&
+      project.queries.length > 0 &&
+      project.connection_ids.length > 0,
+  );
   const rowKey = (r: ModelRow) => `${r.query_index}:${r.connection_id}`;
   async function rows(m: Measurement, more: 'model' | 'search' | null = null) {
     const ticket = epoch;
@@ -111,6 +128,7 @@
     if (history.length <= 20) historyCursor = page.cursor;
   }
   async function start() {
+    if (!ready || busy || active) return;
     mutation++;
     busy = true;
     error = '';
@@ -337,7 +355,22 @@
       >Мастер настройки</a
     >
   </div>
-  {#if !ready}<div class="mt-6 rounded-xl border border-line bg-panel p-6">
+  {#if data.providerLoadError}
+    <p role="status" class="mt-6 rounded-xl bg-warning-soft p-4 text-sm text-warning">
+      {data.providerLoadError}
+    </p>
+  {:else if unavailable.length}
+    <div class="mt-6 rounded-xl bg-warning-soft p-4 text-sm text-warning">
+      <p role="status">
+        Новые замеры приостановлены: в проекте есть недоступные подключения. Настройте нужные
+        нейросети в глобальных настройках и обновите выбор в проекте.
+      </p>
+      <a
+        href={resolve('/projects/[id]/settings', { id: project.id })}
+        class="mt-2 inline-flex font-medium underline">Обновить нейросети проекта</a
+      >
+    </div>
+  {:else if !ready}<div class="mt-6 rounded-xl border border-line bg-panel p-6">
       <h2 class="font-semibold">Проект создан</h2>
       <p class="mt-2 text-sm text-muted">
         Добавьте запросы и выберите модели внутри проекта, чтобы запустить первый замер.

@@ -150,14 +150,15 @@ class MeasurementService:
                         # No provider client is needed to classify stored evidence.
                         providers[connection_id] = None
                     continue
-                current = self.connections.require(connection_id)
-                key = self.connections.api_key(connection_id)
+                current, key = await run_db(self.connections.resolve, connection_id)
                 if not key or any((
                     current.kind != saved["kind"],
                     (current.endpoint or "") != saved["endpoint"],
                     current.model != saved["model"],
                     current.answer_mode != saved["answer_mode"],
                     current.thinking_disabled != saved["thinking_disabled"],
+                    current.provider_id != saved.get("provider_id"),
+                    current.folder_id != saved.get("folder_id"),
                 )):
                     raise ConfigurationError("Подключение модели изменилось")
                 providers[connection_id] = self.provider_factory(
@@ -167,7 +168,7 @@ class MeasurementService:
                 raise ConfigurationError("Не найдено подключение замера")
             classifier = None
             if pending_ids or sentiment_ids:
-                client = self.seo_settings.build_client()
+                client = await run_db(self.seo_settings.build_client)
                 saved = snapshot["classifier"]
                 if (client is None or client.endpoint != saved["endpoint"]
                         or client.model != saved["model"]
@@ -178,7 +179,7 @@ class MeasurementService:
                 )
             gateway = None
             if plan.pending_search:
-                self.search_settings.public()
+                await run_db(self.search_settings.public)
                 gateway = self.search_settings.gateway_snapshot()
                 if not self.search_settings.enabled() or gateway is None:
                     raise ConfigurationError("Поиск Яндекса недоступен")
@@ -207,8 +208,7 @@ class MeasurementService:
             raise ConfigurationError("Добавьте запросы и выберите модели в проекте")
         snapshots: list[SeoConnectionSnapshot] = []
         for id in p["connection_ids"]:
-            c = self.connections.require(id)
-            key = self.connections.api_key(id)
+            c, key = self.connections.resolve(id)
             if not key:
                 raise ConfigurationError(f"Добавьте API-ключ модели «{c.name}»")
             snapshots.append(
@@ -220,6 +220,8 @@ class MeasurementService:
                     c.model,
                     c.answer_mode,
                     c.thinking_disabled,
+                    c.provider_id,
+                    c.folder_id,
                 )
             )
         client = self.seo_settings.build_client()
@@ -235,7 +237,10 @@ class MeasurementService:
                 raise ConfigurationError("Настройте и включите поиск Яндекса")
         snapshot: MeasurementSnapshot = {
             "project": p,
-            "connections": [cast(ConnectionSnapshot, asdict(c)) for c in snapshots],
+            "connections": [
+                cast(ConnectionSnapshot, {k: v for k, v in asdict(c).items() if v is not None})
+                for c in snapshots
+            ],
             "classifier": {
                 "endpoint": client.endpoint,
                 "model": client.model,
@@ -263,7 +268,7 @@ class MeasurementService:
         if self._pause.is_set():
             raise ConfigurationError("Движок замеров останавливается")
         project = await run_db(self.projects.get, project_id)
-        snapshot, estimate = self.prepare_start(project)
+        snapshot, estimate = await run_db(self.prepare_start, project)
 
         async def interrupt_created(measurement_id: str) -> None:
             await run_db(self.repository.finish, measurement_id, "interrupted")

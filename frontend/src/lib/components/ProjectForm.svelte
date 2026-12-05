@@ -5,16 +5,20 @@
   import { resolve } from '$app/paths';
   import { goto } from '$app/navigation';
   import type { Project, ProjectInput } from '$lib/project-types';
-  import type { PublicProvider, YandexSearchSettings } from '$lib/types';
+  import type { SettingsProvider, YandexSearchSettings } from '$lib/types';
+  import { PROJECT_PROVIDER_LIMIT } from '$lib/project-providers';
+  import ProjectProviders from './ProjectProviders.svelte';
   import ProjectSearchSystems from './ProjectSearchSystems.svelte';
   import { projectRequest } from '$lib/project-client';
   let {
     initial = null,
     providers = [],
+    providerLoadError = '',
     searchSettings = null,
   }: {
     initial?: Project | null;
-    providers?: PublicProvider[];
+    providers?: SettingsProvider[];
+    providerLoadError?: string;
     searchSettings?: YandexSearchSettings | null;
   } = $props();
   const draftProject = untrack(() =>
@@ -194,36 +198,12 @@
     </section>
     <section class="min-w-0 rounded-lg border border-line bg-panel p-4 sm:p-5">
       <h2 class="text-lg font-semibold">
-        Модели <span class="text-sm font-normal text-muted">{ids.length} / 5</span>
+        Нейросети <span class="text-sm font-normal text-muted"
+          >{ids.length} / {PROJECT_PROVIDER_LIMIT}</span
+        >
       </h2>
-      <p class="mt-2 text-xs text-muted">
-        Каждый запрос отправляется каждой выбранной модели. Подключения — в «Настройках API».
-      </p>
-      {#if fieldErrors.models}<p role="alert" class="mt-2 text-sm text-danger">
-          {fieldErrors.models}
-        </p>{/if}
-      <div class="mt-4 grid gap-2 sm:grid-cols-2">
-        {#each providers as p (p)}<label
-            class="flex items-center gap-3 rounded-lg border border-line p-3 text-sm"
-            ><input
-              type="checkbox"
-              value={p.id}
-              bind:group={ids}
-              disabled={ids.length >= 5 && !ids.includes(p.id)}
-              class="accent-accent"
-            /><span
-              >{p.name}<span class="ml-2 text-xs text-muted"
-                >{p.answer_mode && p.answer_mode !== 'text' ? 'Веб-поиск' : 'Текст'}</span
-              ></span
-            ></label
-          >{/each}{#each ids.filter((id) => !providers.some((p) => p.id === id)) as id (id)}<label
-            class="rounded-lg border border-danger/30 p-3 text-sm text-danger"
-            ><input type="checkbox" value={id} bind:group={ids} /> Удалённая модель — снимите выбор</label
-          >{/each}
-      </div>
-      {#if !providers.length}<p class="mt-3 text-sm text-muted">
-          Сначала добавьте модели в настройках API.
-        </p>{/if}
+      <p class="mt-2 text-xs text-muted">Каждый запрос отправляется каждой выбранной нейросети.</p>
+      <ProjectProviders {providers} bind:ids disabled={saving} loadError={providerLoadError} />
     </section>
     <section class="min-w-0 rounded-lg border border-line bg-panel p-4 sm:p-5">
       <div class="flex items-center justify-between">

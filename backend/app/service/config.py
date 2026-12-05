@@ -14,11 +14,12 @@ from pathlib import Path
 from typing import Any
 
 from app.core.errors import ConfigurationError
+from app.db.provider_catalog import CATALOG_METADATA_FILE
 
 # The section name in the document and the file it comes from, in the order a
 # reader expects them: who answers, where the search runs, who leads the agents.
 CONFIG_SECTIONS: tuple[tuple[str, str], ...] = (
-    ("providers", "providers.json"),
+    ("providers", CATALOG_METADATA_FILE),
     ("search", "search-settings.json"),
     ("seo", "seo-settings.json"),
 )

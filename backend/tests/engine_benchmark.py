@@ -14,6 +14,7 @@ from dataclasses import asdict
 from time import perf_counter, sleep
 from types import SimpleNamespace
 
+from app.domain.models import Connection
 from app.domain.projects import normalize_project
 from app.domain.search import SearchDocument
 from app.domain.sentiment import PROMPT_VERSION, SentimentResult
@@ -133,9 +134,7 @@ class ObservedService(MeasurementService):
 def make_service(repo, projects, fixture, *, parallel, active, global_models, per_connection,
                  sentiment, search, usage=None):
     connections = SimpleNamespace(
-        require=lambda id: SimpleNamespace(id=id, name=id, kind="openai", endpoint=ENDPOINT,
-                                          model=id, answer_mode="text", thinking_disabled=False),
-        api_key=lambda _id: "synthetic-not-a-secret",
+        resolve=lambda id: (Connection(id, id, "openai", id, endpoint=ENDPOINT), "synthetic-not-a-secret"),
     )
     seo = SimpleNamespace(build_client=fixture.classifier_client)
     search_settings = SimpleNamespace(public=dict, gateway_snapshot=lambda: fixture,

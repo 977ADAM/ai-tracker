@@ -1,130 +1,14 @@
 """One isolated browser flow through real BFF and backend persistence."""
 
-import os
-import socket
-import subprocess
-import time
 from pathlib import Path
-from urllib.request import urlopen
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
-from uuid import uuid4
+from urllib.parse import urlsplit
 
 import pytest
 from playwright.sync_api import expect
 
 pytestmark = pytest.mark.isolated_projects
+
 ROOT = Path(__file__).resolve().parents[2]
-
-
-def port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
-@pytest.fixture(params=["", "/tracker"], ids=["root", "deploy-prefix"])
-def project_instance(tmp_path, request):
-    base_path = request.param
-    api_port, ui_port = port(), port()
-    env = {
-        **os.environ,
-        "AI_TRACKER_CONFIG_DIR": str(tmp_path / "data"),
-        "PYTHON_KEYRING_BACKEND": "keyring.backends.null.Keyring",
-        "AI_TRACKER_API_URL": f"http://127.0.0.1:{api_port}",
-        "AI_TRACKER_BASE_PATH": base_path,
-        "HOST": "127.0.0.1",
-        "PORT": str(ui_port),
-        "ORIGIN": f"http://127.0.0.1:{ui_port}",
-    }
-    # A throwaway PostgreSQL schema replaces the old temporary SQLite file.
-    schema = "qa_" + uuid4().hex[:12]
-    base_dsn = os.environ.get("AI_TRACKER_TEST_DATABASE_URL", "postgresql://adam977@localhost:5432/ai-tracker")
-    parsed = urlsplit(base_dsn)
-    options = dict(parse_qsl(parsed.query))
-    options["options"] = "-csearch_path=" + schema
-    env["AI_TRACKER_DATABASE_URL"] = urlunsplit(parsed._replace(query=urlencode(options)))
-    def schema_command(statement):
-        subprocess.run(
-            [str(ROOT / "backend/.venv/bin/python"), "-c",
-             "import sys, psycopg; c=psycopg.connect(sys.argv[1],autocommit=True); c.execute(sys.argv[2]); c.close()",
-             base_dsn, statement], check=True, capture_output=True,
-        )
-    schema_command("CREATE SCHEMA " + schema)
-    logs = []
-    processes = []
-    try:
-        subprocess.run(
-            [str(ROOT / "backend/.venv/bin/python"), "-m", "alembic", "upgrade", "head"],
-            cwd=ROOT / "backend", env=env, check=True, capture_output=True,
-        )
-        for name, args, cwd in [
-            (
-                "api",
-                [
-                    str(ROOT / "backend/.venv/bin/python"),
-                    "-m",
-                    "uvicorn",
-                    "project_test_server:app",
-                    "--host",
-                    "127.0.0.1",
-                    "--port",
-                    str(api_port),
-                ],
-                ROOT / "qa",
-            ),
-            (
-                "ui",
-                ["node", "build/index.js"]
-                if os.environ.get("QA_PROJECT_PRODUCTION") == "1"
-                else [
-                    str(ROOT / "frontend/node_modules/.bin/vite"),
-                    "dev",
-                    "--host",
-                    "127.0.0.1",
-                    "--port",
-                    str(ui_port),
-                    "--strictPort",
-                ],
-                ROOT / "frontend",
-            ),
-        ]:
-            log = open(tmp_path / f"{name}.log", "w")
-            logs.append(log)
-            processes.append(
-                subprocess.Popen(
-                    args, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT
-                )
-            )
-        for endpoint in [
-            f"http://127.0.0.1:{api_port}/api/projects",
-            f"http://127.0.0.1:{ui_port}{base_path}/",
-        ]:
-            deadline = time.monotonic() + 30
-            while True:
-                try:
-                    with urlopen(endpoint, timeout=1) as response:
-                        assert response.status == 200
-                    break
-                except Exception:
-                    if time.monotonic() > deadline:
-                        pytest.fail(
-                            "Isolated services failed: "
-                            + "".join(p.read_text() for p in tmp_path.glob("*.log"))
-                        )
-                    time.sleep(0.1)
-        yield f"http://127.0.0.1:{ui_port}{base_path}"
-    finally:
-        for process in processes:
-            process.terminate()
-        for process in processes:
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
-        for log in logs:
-            log.close()
-        schema_command("DROP SCHEMA " + schema + " CASCADE")
 
 
 def test_project_creation_configuration_two_measurements_and_delete(
@@ -217,6 +101,7 @@ def test_project_creation_configuration_two_measurements_and_delete(
     expect(page.get_by_label('Сайт конкурента 1',exact=True)).to_have_value('')
     page.get_by_label('Название проекта',exact=True).fill('Пицца — проверено')
     page.get_by_role('button',name='Сохранить проект').click()
+    expect(page.get_by_role('heading', name='Пицца — проверено', exact=True)).to_be_visible()
     page.get_by_role("link", name="Проекты",exact=True).click()
     expect(page.locator("[data-project-row]")).to_contain_text("100%")
     page.get_by_role("button", name="Карточки", exact=True).click()

@@ -7,6 +7,7 @@ from typing import Any
 from app.core.config import Settings
 from app.core.errors import ConfigurationError, StorageError, ValidationError
 from app.db.connections import ConnectionRepository
+from app.db.provider_catalog import CATALOG_CONNECTION_PREFIX, CatalogEntry
 from app.domain.connections import (
     api_key_from_payload,
     new_custom_connection,
@@ -15,6 +16,17 @@ from app.domain.connections import (
     updated_preset,
 )
 from app.domain.models import Connection
+from app.integrations.provider_catalog import PROVIDERS
+
+
+def catalog_connection(entry: CatalogEntry) -> Connection:
+    provider = PROVIDERS[entry.provider_id]
+    return Connection(
+        id=entry.connection_id, name=f"{provider.name} · {entry.model_name}", kind="catalog",
+        model=entry.model, endpoint=provider.endpoint,
+        answer_mode="catalog_web" if entry.web_search else "text",
+        provider_id=entry.provider_id, folder_id=entry.folder_id,
+    )
 
 
 class ConnectionService:
@@ -31,6 +43,11 @@ class ConnectionService:
         return self.repository.find(connection_id)
 
     def require(self, connection_id: str) -> Connection:
+        if connection_id.startswith(CATALOG_CONNECTION_PREFIX):
+            connection, key = self.resolve(connection_id)
+            if not key:
+                raise ConfigurationError("Подключите провайдера в глобальных настройках")
+            return connection
         connection = self.find(connection_id)
         if connection is None:
             raise ValidationError("Подключение не найдено")
@@ -38,6 +55,12 @@ class ConnectionService:
 
     def api_key(self, connection_id: str) -> str | None:
         return self.repository.key(connection_id)
+
+    def resolve(self, connection_id: str) -> tuple[Connection, str | None]:
+        connection, key = self.repository.connection_and_key(connection_id)
+        if connection is None:
+            raise ConfigurationError("Подключение недоступно. Выберите нейросети заново в настройках проекта")
+        return connection, key
 
     def is_configured(self, connection_id: str) -> bool:
         try:

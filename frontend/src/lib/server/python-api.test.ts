@@ -28,6 +28,30 @@ const publicSearchState = {
   },
 };
 
+const providerIds = [
+  'openai',
+  'google',
+  'deepseek',
+  'anthropic',
+  'xai',
+  'perplexity',
+  'yandex',
+  'mistral',
+];
+const catalog = providerIds.map((id) => ({
+  id,
+  name: id,
+  configured: false,
+  connection_id: null,
+  model: null,
+  model_name: null,
+  folder_id: null,
+  web_search: false,
+  search_mode: 'unsupported',
+  search_reason: null,
+  requires_folder_id: id === 'yandex',
+}));
+
 describe('the same-origin guard of a state-changing request', () => {
   it('accepts the address the browser opened, not only the configured one', () => {
     // The container is opened at 127.0.0.1:3000 while ORIGIN is localhost:3000:
@@ -257,9 +281,7 @@ describe('search settings BFF', () => {
         if (String(url).endsWith('/api/settings/search'))
           return Promise.resolve(new Response('nope', { status: 500 }));
         if (String(url).endsWith('/api/settings/providers'))
-          return Promise.resolve(
-            new Response('[]', { headers: { 'content-type': 'application/json' } }),
-          );
+          return Promise.resolve(Response.json(catalog));
         return Promise.resolve(
           new Response(
             JSON.stringify([
@@ -278,7 +300,7 @@ describe('search settings BFF', () => {
       }),
     );
     const data = await loadPageData();
-    expect(data.providers.map((provider) => provider.id)).toEqual(['p1']);
+    expect(data.settingsProviders.map((provider) => provider.id)).toEqual(providerIds);
     expect(data.loadError).toBe('');
     expect(data.searchSettings).toBeNull();
     expect(data.searchSettingsError).toBe('Настройки поисковых систем недоступны');
@@ -309,38 +331,23 @@ describe('search settings BFF', () => {
 });
 
 describe('provider settings BFF', () => {
-  it('removes secrets from provider groups and model rows', () => {
+  it('removes credentials and endpoints from catalog entries', () => {
     const projected = publicSettingsProvider({
-      id: 'group-1',
-      name: 'Demo',
-      endpoint: 'https://api.example.com/chat/completions',
-      kind: 'openai',
-      configured: true,
+      ...catalog[0],
       api_key: 'secret',
-      answer_mode: 'openai_web_required',
-      models: [{ id: 'model-1', model: 'api-model', name: 'Demo model', api_key: 'secret' }],
+      endpoint: 'https://example.test',
     });
-    expect(projected).not.toHaveProperty('api_key');
-    expect(projected.answer_mode).toBe('openai_web_required');
-    expect(projected.models).toEqual([{ id: 'model-1', model: 'api-model', name: 'Demo model' }]);
+    expect(projected).toEqual(catalog[0]);
   });
 
-  it('allows only stable provider IDs in settings item paths', () => {
-    expect(settingsProviderPath('group-1')).toBe('/api/settings/providers/group-1');
+  it('allows only catalog provider IDs in settings item paths', () => {
+    expect(settingsProviderPath('openai')).toBe('/api/settings/providers/openai');
+    expect(() => settingsProviderPath('custom')).toThrow();
     expect(() => settingsProviderPath('../check')).toThrow();
   });
 
-  it('rejects malformed settings data instead of exposing invented values', () => {
-    expect(() =>
-      publicSettingsProvider({
-        id: 'group-1',
-        name: 'Demo',
-        endpoint: 'https://api.example.com/chat/completions',
-        kind: 'openai',
-        configured: true,
-        models: [{ model: 'api-model', name: 'Demo model' }],
-      }),
-    ).toThrow();
+  it('rejects malformed search capabilities', () => {
+    expect(() => publicSettingsProvider({ ...catalog[0], search_mode: 'auto' })).toThrow();
   });
 
   it('returns the configuration document and drops anything else', () => {
@@ -417,64 +424,129 @@ describe('provider settings BFF', () => {
     expect(await response.json()).toEqual({ version: '0.2.0-alpha.2' });
   });
 
-  it('projects settings list responses from Python', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify([
-            {
-              id: 'group-1',
-              name: 'Demo',
-              kind: 'openai',
-              endpoint: 'https://api.example.com/chat/completions',
-              configured: true,
-              api_key: 'secret',
-              models: [{ id: 'model-1', model: 'api-a', name: 'A' }],
-            },
-          ]),
-          { headers: { 'content-type': 'application/json' } },
-        ),
-      ),
-    );
-    const response = await proxyJson(
-      new Request('http://127.0.0.1:5173/api/settings/providers'),
-      '/api/settings/providers',
-      'GET',
-    );
+  it('returns exactly the eight catalog entries without their credentials', async () => {
+    const fetch = vi
+      .fn()
+      .mockImplementationOnce(() =>
+        Promise.resolve(Response.json(catalog.map((p) => ({ ...p, api_key: 'secret' })))),
+      )
+      .mockImplementationOnce(() => Promise.resolve(Response.json(catalog.slice(1))));
+    vi.stubGlobal('fetch', fetch);
+    const path = '/api/settings/providers';
+    const response = await proxyJson(new Request('http://127.0.0.1:5173' + path), path, 'GET');
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual([
-      {
-        id: 'group-1',
-        name: 'Demo',
-        kind: 'openai',
-        endpoint: 'https://api.example.com/chat/completions',
-        configured: true,
-        models: [{ id: 'model-1', model: 'api-a', name: 'A' }],
-      },
-    ]);
+    expect(await response.json()).toEqual(catalog);
+    expect((await proxyJson(new Request('http://127.0.0.1:5173' + path), path, 'GET')).status).toBe(
+      502,
+    );
+  });
+
+  it('forwards only discovery credentials and projects model capabilities', async () => {
+    const model = { id: 'm', name: 'Model M', search_mode: 'optional', search_reason: null };
+    const fetch = vi.fn().mockResolvedValue(Response.json([{ ...model, api_key: 'secret' }]));
+    vi.stubGlobal('fetch', fetch);
+    const path = '/api/settings/providers/openai/models';
+    const request = new Request('http://127.0.0.1:5173' + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ api_key: 'draft' }),
+    });
+    const response = await proxyJson(request, path, 'POST');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([model]);
+    expect(fetch.mock.calls[0][1].body).toBe('{"api_key":"draft"}');
+  });
+
+  it.each([
+    ['external endpoint', { endpoint: 'https://other.example' }],
+    ['multiple models', { model: ['a', 'b'] }],
+    ['automatic search', { web_search: 'auto' }],
+    ['unexpected folder ID', { folder_id: 'only-for-yandex' }],
+    ['oversized key', { api_key: 'k'.repeat(10_001) }],
+  ])('rejects invalid provider settings at the BFF (%s)', async (_label, override) => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({}));
+    vi.stubGlobal('fetch', fetch);
+    const path = '/api/settings/providers/openai';
+    const response = await proxyJson(
+      new Request('http://127.0.0.1:5173' + path, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model: 'm', web_search: false, ...override }),
+      }),
+      path,
+      'PUT',
+    );
+    expect(response.status).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 403, 429, 502, 504])(
+    'preserves provider error status %s without forwarding the draft key',
+    async (status) => {
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValue(
+            Response.json({ detail: 'Backend detail echoed draft-key' }, { status }),
+          ),
+      );
+      const path = '/api/settings/providers/openai/models';
+      const response = await proxyJson(
+        new Request('http://127.0.0.1:5173' + path, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ api_key: 'draft-key' }),
+        }),
+        path,
+        'POST',
+      );
+      expect(response.status).toBe(status);
+      expect(await response.text()).not.toContain('draft-key');
+    },
+  );
+
+  it('rejects writes to the retired collection endpoints', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    for (const path of ['/api/settings/providers', '/api/providers'] as const) {
+      expect(
+        (
+          await proxyJson(
+            new Request('http://127.0.0.1:5173' + path, {
+              method: 'POST',
+            }),
+            path,
+            'POST',
+          )
+        ).status,
+      ).toBe(405);
+    }
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('blocks cross-origin settings writes before reaching Python', async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
-    const request = new Request('http://127.0.0.1:5173/api/settings/providers', {
+    const request = new Request('http://127.0.0.1:5173/api/settings/providers/openai/models', {
       method: 'POST',
       headers: { origin: 'https://other.example', 'content-type': 'application/json' },
       body: '{}',
     });
-    const response = await proxyJson(request, '/api/settings/providers', 'POST');
+    const response = await proxyJson(request, '/api/settings/providers/openai/models', 'POST');
     expect(response.status).toBe(403);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('rejects oversized writes and non-JSON upstream responses', async () => {
-    const largeRequest = new Request('http://127.0.0.1:5173/api/settings/providers', {
+    const largeRequest = new Request('http://127.0.0.1:5173/api/settings/providers/openai/models', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ data: 'x'.repeat(65_536) }),
     });
-    expect((await proxyJson(largeRequest, '/api/settings/providers', 'POST')).status).toBe(413);
+    expect(
+      (await proxyJson(largeRequest, '/api/settings/providers/openai/models', 'POST')).status,
+    ).toBe(413);
     vi.stubGlobal(
       'fetch',
       vi
@@ -741,9 +813,7 @@ describe('SEO BFF', () => {
             ),
           );
         if (String(url).endsWith('/api/settings/providers'))
-          return Promise.resolve(
-            new Response('[]', { headers: { 'content-type': 'application/json' } }),
-          );
+          return Promise.resolve(Response.json(catalog));
         return Promise.resolve(
           new Response(
             JSON.stringify([
@@ -765,7 +835,7 @@ describe('SEO BFF', () => {
     expect(data.seoSettings).toBeNull();
     expect(data.seoSettingsError).toBe('Настройки служебной LLM недоступны');
     expect(data.loadError).toBe('');
-    expect(data.providers.map((provider) => provider.id)).toEqual(['p1']);
+    expect(data.settingsProviders.map((provider) => provider.id)).toEqual(providerIds);
     expect(data.searchSettings).toEqual(publicSearchState.yandex);
   });
 });
@@ -778,9 +848,8 @@ describe('the layout data the pages consume', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
-        if (String(url).endsWith('/api/providers')) return Promise.resolve(jsonResponse([]));
         if (String(url).endsWith('/api/settings/providers'))
-          return Promise.resolve(jsonResponse([]));
+          return Promise.resolve(jsonResponse(catalog));
         if (String(url).endsWith('/api/settings/search'))
           return Promise.resolve(jsonResponse(publicSearchState));
         if (String(url).endsWith('/api/settings/seo'))
@@ -802,7 +871,6 @@ describe('the layout data the pages consume', () => {
     const data = await loadPageData();
     expect(Object.keys(data).sort()).toEqual([
       'loadError',
-      'providers',
       'searchSettings',
       'searchSettingsError',
       'seoSettings',
@@ -811,7 +879,7 @@ describe('the layout data the pages consume', () => {
       'version',
     ]);
     expect(data.version).toBe('0.2.0-alpha.2');
-    expect(data.providers).toEqual([]);
+    expect(data.settingsProviders).toEqual(catalog);
     expect(data.loadError).toBe('');
   });
 });

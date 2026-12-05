@@ -3,8 +3,24 @@ import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ProjectWizard from './ProjectWizard.svelte';
 
+import type { SettingsProvider } from '$lib/types';
+
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }));
+const connected: SettingsProvider = {
+  id: 'openai',
+  name: 'OpenAI / ChatGPT',
+  configured: true,
+  connection_id: 'm1',
+  model: 'm',
+  model_name: 'Model M',
+  folder_id: null,
+  web_search: true,
+  search_mode: 'optional',
+  search_reason: null,
+  requires_folder_id: false,
+};
+
 const project = {
   id: 'p1',
   name: 'Додо',
@@ -45,7 +61,7 @@ it('generates on opening an unfinished step and displays the search sources', as
       ),
     );
   vi.stubGlobal('fetch', fetch);
-  render(ProjectWizard, { initial: project, providers: [] });
+  render(ProjectWizard, { initial: project, providers: [connected] });
   await waitFor(() =>
     expect(screen.getByRole('link', { name: 'О компании' }).getAttribute('href')).toBe(
       'https://example.ru/about',
@@ -58,7 +74,7 @@ it('generates on opening an unfinished step and displays the search sources', as
 it('uses save labels when configuring an existing project', () => {
   render(ProjectWizard, {
     initial: { ...project, queries: [{ text: 'Пицца?', category: null }], connection_ids: ['m1'] },
-    providers: [],
+    providers: [connected],
   });
   expect(screen.getByRole('button', { name: 'Сохранить проект ›' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '↻ Сохранить и запустить проверку' })).toBeTruthy();
@@ -82,7 +98,7 @@ it('prevents manual competitor edits while generation can replace the list', asy
     });
   });
   const { fireEvent } = await import('@testing-library/svelte');
-  render(ProjectWizard, { initial: project, providers: [] });
+  render(ProjectWizard, { initial: project, providers: [connected] });
   await waitFor(() =>
     expect(screen.getByLabelText('Промпт 1').getAttribute('aria-label')).toBe('Промпт 1'),
   );
@@ -122,7 +138,7 @@ it('prevents deleting competitors while regeneration can restore them', async ()
       connection_ids: ['m1'],
       competitors: [{ brand: 'Pizza Hut', site_url: '' }],
     },
-    providers: [],
+    providers: [connected],
   });
   await fireEvent.click(screen.getByRole('button', { name: /Конкуренты/ }));
   await fireEvent.click(screen.getByRole('button', { name: '✧ Сгенерировать' }));
@@ -157,7 +173,7 @@ it('uses the last saved revision and does not start a measurement on conflict', 
     );
   vi.stubGlobal('fetch', fetcher);
   const { fireEvent } = await import('@testing-library/svelte');
-  render(ProjectWizard, { initial: current, providers: [] });
+  render(ProjectWizard, { initial: current, providers: [connected] });
   await fireEvent.click(screen.getByRole('button', { name: /Бренд и сайт/ }));
   await fireEvent.click(screen.getByRole('button', { name: '✓ Далее' }));
   await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
@@ -175,7 +191,7 @@ it('uses the last saved revision and does not start a measurement on conflict', 
 });
 
 it('identifies the current step and prevents jumping ahead in a new project', () => {
-  render(ProjectWizard, { providers: [] });
+  render(ProjectWizard, { providers: [connected] });
   expect(screen.getByText('Шаг 1 из 7')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Бренд и сайт' }).getAttribute('aria-current')).toBe(
     'step',
@@ -195,7 +211,7 @@ it('shows the request estimate on the final step without starting a measurement'
       ],
       connection_ids: ['m1'],
     },
-    providers: [],
+    providers: [connected],
   });
   expect(screen.getByText('Шаг 7 из 7')).toBeTruthy();
   expect(screen.getByText('Запросы к моделям за замер')).toBeTruthy();
@@ -207,7 +223,7 @@ it('offers a separate optional search step and disables unconfigured systems', a
   const { fireEvent } = await import('@testing-library/svelte');
   render(ProjectWizard, {
     initial: { ...project, queries: [{ text: 'Pizza?', category: null }], connection_ids: ['m1'] },
-    providers: [],
+    providers: [connected],
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Поисковые системы' }));
   expect(screen.getByText('Шаг 6 из 7')).toBeTruthy();
@@ -231,7 +247,7 @@ it('persists the selected Yandex depth and can skip the search step', async () =
   vi.stubGlobal('fetch', fetcher);
   render(ProjectWizard, {
     initial: current,
-    providers: [],
+    providers: [connected],
     searchSettings: {
       enabled: true,
       has_api_key: true,
@@ -255,4 +271,63 @@ it('persists the selected Yandex depth and can skip the search step', async () =
   expect(JSON.parse(String(fetcher.mock.calls[1][1].body))).toMatchObject({
     yandex_enabled: false,
   });
+});
+
+it('shows the catalog and leaves an old connection selected until removed explicitly', async () => {
+  const { fireEvent } = await import('@testing-library/svelte');
+  const current = {
+    ...project,
+    queries: [{ text: 'Pizza?', category: null }],
+    connection_ids: ['old-id'],
+  };
+  const fetcher = vi.fn(async (_path: string, init: RequestInit) =>
+    Response.json({ ...current, ...JSON.parse(String(init.body)), revision: 2 }),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  render(ProjectWizard, {
+    initial: current,
+    providers: [
+      {
+        id: 'openai',
+        name: 'OpenAI / ChatGPT',
+        configured: true,
+        connection_id: 'catalog:openai',
+        model: 'm',
+        model_name: 'Model M',
+        folder_id: null,
+        web_search: true,
+        search_mode: 'optional',
+        search_reason: null,
+        requires_folder_id: false,
+      },
+      {
+        id: 'google',
+        name: 'Google Gemini',
+        configured: false,
+        connection_id: null,
+        model: null,
+        model_name: null,
+        folder_id: null,
+        web_search: false,
+        search_mode: 'unsupported',
+        search_reason: null,
+        requires_folder_id: false,
+      },
+    ],
+  });
+  expect(screen.getByText('Шаг 5 из 7')).toBeTruthy();
+  expect(
+    (screen.getByRole('checkbox', { name: 'Google Gemini' }) as HTMLInputElement).disabled,
+  ).toBe(true);
+  expect(screen.getByText('Model M')).toBeTruthy();
+  expect(screen.getByText('Интернет-поиск включён')).toBeTruthy();
+  await fireEvent.click(screen.getByRole('checkbox', { name: 'OpenAI / ChatGPT' }));
+  await fireEvent.click(screen.getByRole('button', { name: '✓ Далее' }));
+  expect(fetcher).not.toHaveBeenCalled();
+  await fireEvent.click(screen.getByRole('checkbox', { name: /Недоступное подключение/ }));
+  await fireEvent.click(screen.getByRole('button', { name: '✓ Далее' }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(String(fetcher.mock.calls[0][1].body)).connection_ids).toEqual([
+    'catalog:openai',
+  ]);
 });

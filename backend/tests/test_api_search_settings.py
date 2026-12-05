@@ -74,13 +74,9 @@ def test_delete_noop_reports_no_environment_sources(make_client):
 def _assert_model_configuration_and_project_storage_work(client, database_dsn):
     """Broken search metadata must not block the rest of the application."""
     from app.db.projects import ProjectRepository
-    from tests.fakes import ENDPOINT
-
-    created = client.post("/api/providers", json={
-        "name": "Рабочая модель", "kind": "openai", "endpoint": ENDPOINT,
-        "model": "m", "api_key": "model-key",
-    })
-    assert created.status_code == 200
+    catalog = client.get("/api/settings/providers")
+    assert catalog.status_code == 200
+    assert len(catalog.json()) == 8
     assert client.get("/api/providers").status_code == 200
     project = ProjectRepository(database_dsn).create(
         {"site_url": "https://example.ru", "brand": "Ромашка"}

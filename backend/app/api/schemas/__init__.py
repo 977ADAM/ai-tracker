@@ -6,11 +6,10 @@ pydantic stays a dependency of `api` alone.
 """
 
 from .common import ErrorResponse
-from .providers import DeletedResponse, ProviderResponse, ProviderWriteRequest
+from .providers import DeletedResponse, ProviderResponse
 
 __all__ = [
     "DeletedResponse",
     "ErrorResponse",
     "ProviderResponse",
-    "ProviderWriteRequest",
 ]

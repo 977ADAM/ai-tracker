@@ -86,21 +86,21 @@ def test_a_loopback_host_is_allowed(client):
 
 
 def test_an_application_error_is_reported_as_one_string(client):
-    response = client.post("/api/settings/providers", json={})
+    response = client.put("/api/settings/providers/openai", json={"model": "m"})
 
     assert response.status_code == 400
-    assert response.json() == {"detail": "Укажите название до 100 символов"}
+    assert response.json() == {"detail": "Введите API-ключ провайдера"}
 
 
 def test_an_unexpected_error_stays_json_shaped_and_silent(make_client):
     class Broken:
-        def save(self, _payload: object) -> dict:
+        async def save(self, _provider_id: str, _payload: object) -> dict:
             raise RuntimeError("private traceback")
 
     client = make_client(client_options={"raise_server_exceptions": False})
     app.dependency_overrides[get_provider_settings_service] = lambda: Broken()
 
-    response = client.post("/api/settings/providers", json={})
+    response = client.put("/api/settings/providers/openai", json={"model": "m"})
 
     assert response.status_code == 500
     assert response.json() == {"detail": "Внутренняя ошибка сервиса"}

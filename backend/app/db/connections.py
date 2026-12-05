@@ -1,4 +1,4 @@
-"""Metadata persistence in `providers.json` plus key access through the credential store."""
+"""Resolve catalog connections for runtime and read legacy settings for compatibility."""
 
 from __future__ import annotations
 
@@ -12,6 +12,11 @@ from typing import Any
 
 from app.core.config import ConnectionPreset
 from app.core.errors import ConfigurationError, StorageError
+from app.db.provider_catalog import (
+    CATALOG_CONNECTION_PREFIX,
+    CatalogEntry,
+    CatalogRepository,
+)
 from app.db.secrets import SecretStore
 from app.domain.connections import connection_from_preset
 from app.domain.models import Connection
@@ -39,6 +44,8 @@ class ConnectionRepository:
         presets: Iterable[ConnectionPreset] = (),
         env_api_key: Callable[[str], str | None] | None = None,
         service_name: str = "ai-tracker",
+        catalog: CatalogRepository | None = None,
+        catalog_connection: Callable[[CatalogEntry], Connection] | None = None,
     ) -> None:
         self.config_dir = Path(config_dir)
         self.path = self.config_dir / METADATA_FILE
@@ -46,10 +53,16 @@ class ConnectionRepository:
         self.presets = tuple(presets)
         self.service_name = service_name
         self._env_api_key = env_api_key or (lambda _connection_id: None)
+        self.catalog = catalog
+        if catalog is not None and catalog_connection is None:
+            raise ValueError("Catalog connection mapper is required")
+        self._catalog_mapper = catalog_connection
 
     # -- metadata ---------------------------------------------------------
 
     def all(self) -> list[Connection]:
+        if self.catalog is not None:
+            return [self._catalog_connection(entry) for entry in self.catalog.all()]
         data = self._read()
         connections = [self._preset_connection(preset) for preset in self.presets]
         if data.get("version") == CURRENT_VERSION:
@@ -64,6 +77,8 @@ class ConnectionRepository:
         return [connection for connection in connections if connection is not None]
 
     def groups(self) -> list[ProviderGroup]:
+        if self.catalog is not None:
+            return []
         data = self._read()
         if data.get("version") == CURRENT_VERSION:
             return [self._group_from_metadata(item) for item in data[GROUPS_KEY]]
@@ -86,6 +101,7 @@ class ConnectionRepository:
         return self.key(group_id)
 
     def save_group(self, group: ProviderGroup, api_key: str | None = None) -> None:
+        self._require_legacy_mode()
         data = self._read()
         previous_key = self._saved_key(group.id)
         if api_key is not None:
@@ -99,6 +115,7 @@ class ConnectionRepository:
             raise
 
     def delete_group(self, group_id: str) -> None:
+        self._require_legacy_mode()
         data = self._read()
         previous_key = self._saved_key(group_id)
         if previous_key:
@@ -113,10 +130,25 @@ class ConnectionRepository:
             raise
 
     def find(self, connection_id: str) -> Connection | None:
+        if self.catalog is not None:
+            if not connection_id.startswith(CATALOG_CONNECTION_PREFIX):
+                return None
+            entry = self.catalog.get(connection_id.removeprefix(CATALOG_CONNECTION_PREFIX))
+            return self._catalog_connection(entry) if entry else None
         return next((item for item in self.all() if item.id == connection_id), None)
+
+    def connection_and_key(self, connection_id: str) -> tuple[Connection | None, str | None]:
+        if self.catalog is not None:
+            if not connection_id.startswith(CATALOG_CONNECTION_PREFIX):
+                return None, None
+            entry, key = self.catalog.get_with_key(connection_id.removeprefix(CATALOG_CONNECTION_PREFIX))
+            return (self._catalog_connection(entry), key) if entry else (None, None)
+        connection = self.find(connection_id)
+        return (connection, self.key(connection_id)) if connection else (None, None)
 
     def save(self, connection: Connection, api_key: str | None = None) -> None:
         """Persist metadata and, when a new key is given, the key itself."""
+        self._require_legacy_mode()
         data = self._read()
         if data.get("version") == CURRENT_VERSION and not connection.preset:
             group = next((item for item in self.groups() if any(model.id == connection.id for model in item.models)), None)
@@ -149,6 +181,7 @@ class ConnectionRepository:
 
     def delete(self, connection_id: str) -> None:
         """Remove a connection and its saved key."""
+        self._require_legacy_mode()
         data = self._read()
         if data.get("version") == CURRENT_VERSION:
             group = next((item for item in self.groups() if any(model.id == connection_id for model in item.models)), None)
@@ -174,7 +207,11 @@ class ConnectionRepository:
     # -- keys -------------------------------------------------------------
 
     def key(self, connection_id: str) -> str | None:
-        """A saved key wins; otherwise the environment fallback applies."""
+        """Resolve the configured catalog credential or the legacy fallback."""
+        if self.catalog is not None:
+            if not connection_id.startswith(CATALOG_CONNECTION_PREFIX):
+                return None
+            return self.catalog.key(connection_id.removeprefix(CATALOG_CONNECTION_PREFIX))
         data = self._read()
         if data.get("version") == CURRENT_VERSION:
             group = next((item for item in self.groups() if any(model.id == connection_id for model in item.models)), None)
@@ -190,7 +227,13 @@ class ConnectionRepository:
         return saved or self._env_api_key(connection_id)
 
     def saved_key(self, connection_id: str) -> str | None:
+        if self.catalog is not None:
+            return self.key(connection_id)
         return self._saved_key(connection_id)
+
+    def _require_legacy_mode(self) -> None:
+        if self.catalog is not None:
+            raise ConfigurationError("Подключения настраиваются в каталоге нейросетей")
 
     def _saved_key(self, connection_id: str) -> str | None:
         try:
@@ -283,6 +326,10 @@ class ConnectionRepository:
                 os.unlink(temporary)
 
     # -- metadata mapping -------------------------------------------------
+
+    def _catalog_connection(self, entry: CatalogEntry) -> Connection:
+        assert self._catalog_mapper is not None
+        return self._catalog_mapper(entry)
 
     def _preset_connection(self, preset: ConnectionPreset) -> Connection:
         return connection_from_preset(preset)

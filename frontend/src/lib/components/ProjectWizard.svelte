@@ -9,16 +9,20 @@
   import { resolve } from '$app/paths';
   import { goto } from '$app/navigation';
   import type { Project, ProjectInput, ProjectQuery, Competitor } from '$lib/project-types';
-  import type { PublicProvider, YandexSearchSettings } from '$lib/types';
+  import type { SettingsProvider, YandexSearchSettings } from '$lib/types';
+  import { PROJECT_PROVIDER_LIMIT, unavailableConnectionIds } from '$lib/project-providers';
+  import ProjectProviders from './ProjectProviders.svelte';
   import ProjectSearchSystems from './ProjectSearchSystems.svelte';
   import { projectRequest } from '$lib/project-client';
   let {
     initial = null,
     providers = [],
+    providerLoadError = '',
     searchSettings = null,
   }: {
     initial?: Project | null;
-    providers?: PublicProvider[];
+    providers?: SettingsProvider[];
+    providerLoadError?: string;
     searchSettings?: YandexSearchSettings | null;
   } = $props();
   let id = $state<string | null>(untrack(() => initial?.id ?? null));
@@ -50,7 +54,8 @@
           ? 2
           : !initial.queries.length
             ? 3
-            : !initial.connection_ids.length
+            : !initial.connection_ids.length ||
+                unavailableConnectionIds(initial.connection_ids, providers).length
               ? 5
               : 7,
     ),
@@ -74,9 +79,8 @@
   let locked = $derived(busy || generating || importing);
   const input =
     'mt-2 w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent';
-  let estimate = $derived(queries.length * ids.length);
-  let selectable = $derived(providers.slice(0, 5).map((p) => p.id));
-  let allSelected = $derived(selectable.length > 0 && selectable.every((id) => ids.includes(id)));
+  const unavailable = $derived(unavailableConnectionIds(ids, providers));
+  const estimate = $derived(queries.length * (ids.length - unavailable.length));
   onMount(() => {
     dialog.showModal();
     if (step === 2 && !description) void generate('description');
@@ -140,7 +144,12 @@
     if (step === 2 && !description.trim()) throw new Error('Добавьте описание бренда');
     if (step === 3 && (!queries.length || queries.some((q) => !q.text.trim())))
       throw new Error('Добавьте хотя бы один заполненный промпт');
-    if (step === 5 && !ids.length) throw new Error('Выберите хотя бы одну нейросеть');
+    if (step === 5) validateProviders();
+  }
+  function validateProviders() {
+    if (providerLoadError) throw new Error(providerLoadError);
+    if (unavailable.length) throw new Error('Снимите выбор с недоступных подключений');
+    if (!ids.length) throw new Error('Выберите хотя бы одну нейросеть');
   }
   async function generate(kind: 'description' | 'queries' | 'competitors', count = 10) {
     if (!id || generating || importing) return;
@@ -199,7 +208,7 @@
     }
   }
   async function start() {
-    if (!id || busy || generating || importing) return;
+    if (!id || locked || providerLoadError || unavailable.length || !ids.length) return;
     error = '';
     busy = true;
     try {
@@ -234,9 +243,6 @@
     } catch (e) {
       error = e instanceof Error ? e.message : 'Некорректный конкурент';
     }
-  }
-  function selectAll() {
-    ids = allSelected ? [] : selectable.slice();
   }
   function savedHost() {
     try {
@@ -492,75 +498,19 @@
           >✧ Сгенерировать</button
         >
       </div>
-    {:else if step === 5}<p class="text-sm text-muted">
-        Выберите нейросети, в которых хотите проверить упоминания и цитируемость по промптам. До
-        пяти моделей.
+    {:else if step === 5}
+      <p class="text-sm text-muted">
+        Выберите до {PROJECT_PROVIDER_LIMIT} нейросетей для проверки промптов.
       </p>
-      <div class="mt-4 overflow-x-auto rounded-lg border border-line bg-panel px-3">
-        <table class="w-full text-sm tabular-nums">
-          <thead
-            ><tr class="border-b border-line"
-              ><th class="py-3 text-left"
-                ><label class="inline-flex items-center gap-4"
-                  ><input
-                    type="checkbox"
-                    aria-label="Выбрать все нейросети"
-                    checked={allSelected}
-                    onchange={selectAll}
-                    disabled={!providers.length}
-                    class="model-toggle"
-                  />{providers.length > 5 ? 'Все (до 5)' : 'Все'}</label
-                ></th
-              ><th class="px-3 py-3 text-center text-xs font-normal text-muted"
-                >Вызовы API:<br /><strong class="mt-1 block">1 промпт</strong></th
-              ><th class="px-3 py-3 text-center text-xs font-normal text-muted"
-                >Все промпты<br /><strong class="mt-1 block">({queries.length})</strong></th
-              ></tr
-            ></thead
-          ><tbody
-            >{#each providers as p (p.id)}<tr class="border-b border-line"
-                ><td class="py-3"
-                  ><label class="flex items-center gap-3"
-                    ><input
-                      type="checkbox"
-                      aria-label={p.name}
-                      value={p.id}
-                      bind:group={ids}
-                      disabled={ids.length >= 5 && !ids.includes(p.id)}
-                      class="model-toggle"
-                    /><span
-                      class="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent"
-                      aria-hidden="true">{p.name.slice(0, 1)}</span
-                    ><span
-                      >{p.name}{#if p.answer_mode && p.answer_mode !== 'text'}<span
-                          class="ml-1 text-muted"
-                          title="Веб-поиск и источники">◎</span
-                        >{/if}{#if !p.configured}<span class="mt-1 block text-xs text-warning"
-                          >Ключ не задан</span
-                        >{/if}</span
-                    ></label
-                  ></td
-                ><td class="px-3 py-3 text-center text-muted">1</td><td
-                  class="px-3 py-3 text-center font-semibold text-muted">{queries.length}</td
-                ></tr
-              >{/each}</tbody
-          >
-        </table>
-      </div>
+      <ProjectProviders {providers} bind:ids disabled={locked} loadError={providerLoadError} bulk />
       <p class="mt-4 rounded-lg border border-line bg-panel p-3 text-xs text-muted">
-        Выбрано нейросетей: {ids.length} из {providers.length} · В проекте {countLabel(
+        Выбрано нейросетей: {ids.length - unavailable.length} · В проекте {countLabel(
           queries.length,
           'промпт',
           'промпта',
           'промптов',
         )} · За проверку: {countLabel(estimate, 'вызов', 'вызова', 'вызовов')}
       </p>
-      {#if !providers.length}<p class="mt-4 text-sm text-muted">
-          Добавьте подключения в общих настройках API. Черновик сохранён.
-        </p>{/if}{#each ids.filter((id) => !providers.some((p) => p.id === id)) as missing (missing)}<label
-          class="mt-3 block text-sm text-danger"
-          ><input type="checkbox" value={missing} bind:group={ids} /> Удалённая модель — снимите выбор</label
-        >{/each}
     {:else if step === 6}
       <ProjectSearchSystems settings={searchSettings} bind:yandex bind:depth disabled={locked} />
       <p class="mt-3 text-xs text-muted">
@@ -570,6 +520,11 @@
     {:else}<p class="mt-4 text-sm text-muted">
         Проверьте настройки проекта и запустите первую проверку.
       </p>
+      {#if providerLoadError || unavailable.length || !ids.length}
+        <p role="status" class="mt-3 rounded-lg bg-warning-soft p-3 text-sm text-warning">
+          {providerLoadError || 'Проверьте подключения на шаге «Нейросети», чтобы запустить замер.'}
+        </p>
+      {/if}
       <div class="mt-5 rounded-lg border border-line bg-panel p-4">
         <h3 class="text-sm font-semibold">Параметры проекта</h3>
         <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
@@ -626,7 +581,10 @@
         <Button disabled={locked} onclick={pause}
           >{initial ? 'Сохранить проект' : 'Создать проект'} ›</Button
         >
-        <Button variant="primary" disabled={locked} onclick={start}
+        <Button
+          variant="primary"
+          disabled={locked || !!providerLoadError || unavailable.length > 0 || !ids.length}
+          onclick={start}
           >↻ {initial ? 'Сохранить и запустить проверку' : 'Создать и запустить проверку'}</Button
         >
       {/if}
@@ -646,43 +604,5 @@
     height: min(820px, 95dvh);
     max-height: 95dvh;
     overflow: hidden;
-  }
-  .model-toggle {
-    appearance: none;
-    width: 32px;
-    height: 18px;
-    position: relative;
-    border-radius: 999px;
-    background: var(--ui-subtle);
-    border: 1px solid var(--ui-muted);
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .model-toggle::before {
-    content: '';
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    left: 1px;
-    top: 1px;
-    border-radius: 50%;
-    background: var(--ui-ink);
-    transition: transform 0.15s;
-  }
-  .model-toggle:checked {
-    background: var(--ui-accent);
-    border-color: var(--ui-accent);
-  }
-  .model-toggle:checked::before {
-    transform: translateX(14px);
-    background: var(--ui-on-accent);
-  }
-  .model-toggle:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 3px;
-  }
-  .model-toggle:disabled {
-    opacity: 0.4;
-    cursor: default;
   }
 </style>

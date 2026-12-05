@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import json
 
-SETTINGS_BODY = {
-    "name": "DeepSeek", "endpoint": "https://api.deepseek.com/chat/completions",
-    "api_key": "shared-secret",
-    "models": [{"model": "deepseek-chat", "name": "DeepSeek Chat"}],
-}
+from app.db.provider_catalog import CatalogEntry, CatalogRepository
+
+
+def configure_model(settings, secrets):
+    catalog = CatalogRepository(settings.config_dir, secrets, service_name=settings.service_name)
+    catalog.save(CatalogEntry("deepseek", "deepseek-chat", "DeepSeek Chat"), "shared-secret")
+
 
 SEO_BODY = {
     "endpoint": "https://llm.example.com/v1/chat/completions",
@@ -41,8 +43,8 @@ def test_an_empty_directory_reports_nothing_stored(client, config_dir):
     assert body == {"directory": str(config_dir), "exists": False, "content": None}
 
 
-def test_the_document_carries_every_section(client, config_dir):
-    assert client.post("/api/settings/providers", json=SETTINGS_BODY).status_code == 200
+def test_the_document_carries_every_section(client, config_dir, settings, secrets):
+    configure_model(settings, secrets)
     assert client.put("/api/settings/seo", json=SEO_BODY).status_code == 200
     assert client.put("/api/settings/search", json={"enabled": True, "folder_id": "folder-1"}).status_code == 200
 
@@ -52,7 +54,7 @@ def test_the_document_carries_every_section(client, config_dir):
 
     # All three settings resources are in one document, in reading order.
     assert list(document) == ["providers", "search", "seo"]
-    assert document["providers"]["groups"][0]["name"] == "DeepSeek"
+    assert "DeepSeek Chat" in json.dumps(document["providers"], ensure_ascii=False)
     assert document["search"]["folder_id"] == "folder-1"
     assert document["seo"]["model"] == "seo-model"
     # The document is a stored-settings view: no key is in any of the files.
@@ -60,8 +62,8 @@ def test_the_document_carries_every_section(client, config_dir):
     assert "seo-secret" not in body["content"]
 
 
-def test_a_section_that_was_never_saved_is_null(client, config_dir):
-    assert client.post("/api/settings/providers", json=SETTINGS_BODY).status_code == 200
+def test_a_section_that_was_never_saved_is_null(client, settings, secrets):
+    configure_model(settings, secrets)
 
     document = sections(client)
 
@@ -72,7 +74,7 @@ def test_a_section_that_was_never_saved_is_null(client, config_dir):
 
 def test_a_broken_file_stays_readable_and_hides_no_other_section(client, config_dir):
     config_dir.mkdir(parents=True, exist_ok=True)
-    (config_dir / "providers.json").write_text("{", encoding="utf-8")
+    (config_dir / "provider-catalog.json").write_text("{", encoding="utf-8")
     assert client.put("/api/settings/seo", json=SEO_BODY).status_code == 200
 
     document = sections(client)
@@ -84,7 +86,7 @@ def test_a_broken_file_stays_readable_and_hides_no_other_section(client, config_
 
 def test_an_oversized_file_is_refused_with_a_safe_error(client, config_dir):
     config_dir.mkdir(parents=True, exist_ok=True)
-    (config_dir / "providers.json").write_text("x" * (300 * 1024), encoding="utf-8")
+    (config_dir / "provider-catalog.json").write_text("x" * (300 * 1024), encoding="utf-8")
 
     response = client.get("/api/config")
 

@@ -116,10 +116,11 @@ class DepthContractTests(unittest.TestCase):
 
     def test_prepare_start_captures_depth_and_blocks_disabled_search(self):
         connections, classifier, settings = Mock(), Mock(), Mock()
-        connections.require.return_value = Mock(id='m1', name='Model', kind='openai',
+        connection = Mock(id='m1', name='Model', kind='openai',
                                                 endpoint='https://api.example.com/v1', model='example',
                                                 answer_mode='text', thinking_disabled=False)
-        connections.api_key.return_value = 'fake'
+        connection.provider_id = connection.folder_id = None
+        connections.resolve.return_value = (connection, 'fake')
         classifier.build_client.return_value = Mock(endpoint='https://api.example.com/v1', model='classifier')
         service = MeasurementService(Mock(), Mock(), connections, classifier, settings, Mock())
         settings.enabled.return_value = True

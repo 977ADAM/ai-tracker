@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.config import Settings
+from app.domain.models import Connection
 from app.service.measurements import MeasurementService
 
 
@@ -142,9 +143,8 @@ def test_start_persists_snapshot_without_constructing_provider_while_queue_full(
         project = {"name": "Project", "brand": "Brand", "site_url": "https://example.com",
                    "queries": [{"text": "q"}], "connection_ids": ["p"], "yandex_enabled": False}
         service.projects = SimpleNamespace(get=lambda id: project)
-        service.connections = SimpleNamespace(require=lambda id: SimpleNamespace(
-            id="p", name="P", kind="openai", endpoint="https://example.com", model="test",
-            answer_mode="text", thinking_disabled=False), api_key=lambda id: "fake-secret")
+        connection = Connection("p", "P", "openai", "test", endpoint="https://example.com")
+        service.connections = SimpleNamespace(resolve=lambda id: (connection, "fake-secret"))
         service.seo_settings = SimpleNamespace(build_client=lambda: SimpleNamespace(
             endpoint="https://example.com", model="judge"))
         service.provider_factory = lambda *args: pytest.fail("Provider created while queued")
