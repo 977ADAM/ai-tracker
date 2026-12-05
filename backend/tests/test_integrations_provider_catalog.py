@@ -221,6 +221,24 @@ def test_perplexity_keeps_search_queries_source_numbers_and_usage():
     assert answer.search_calls == usage.search_calls == 2
 
 
+def test_deepseek_keeps_opened_page_urls_as_sources():
+    page_url = "https://example.com/article"
+    payload = responses_body(
+        {"type": "web_search_call", "status": "completed", "action": {"type": "search"}},
+        {"type": "web_search_call", "status": "completed", "action": {"type": "open_page", "url": VISIBLE}},
+        {"type": "web_search_call", "status": "completed", "action": {"type": "open_page", "url": page_url},
+         "page": {"url": page_url, "title": "Opened article"}},
+        {"type": "web_search_call", "status": "failed", "action": {"type": "open_page", "url": "https://example.com/failed"}},
+        server_tool_use={"tool_search": 1},
+    )
+    answer, _ = execute("deepseek", "deepseek-v4-pro", lambda request: httpx.Response(200, json=payload), search=True)
+
+    assert [(source.url, source.title) for source in answer.search_results] == [
+        (VISIBLE, None), (page_url, "Opened article"),
+    ]
+    assert answer.citations == ()
+
+
 @pytest.mark.parametrize(("provider", "model", "payload", "expected_calls"), [
     ("deepseek", "deepseek-v4-pro", responses_body(
         {"type": "web_search_call", "status": "completed", "action": {"type": "search", "query": "q"}},
