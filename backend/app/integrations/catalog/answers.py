@@ -179,6 +179,8 @@ def responses_answer(
             if isinstance(candidate_queries, list):
                 queries.extend(query for value in candidate_queries if (query := string(value)))
             results.extend(_search_results(objects(action.get("sources") or [])))
+            if provider == "deepseek":
+                results.extend(_search_results([mapping(item.get("page")), action]))
         if search and provider == "perplexity" and kind == "search_results":
             raw_queries = item.get("queries")
             if isinstance(raw_queries, list):
