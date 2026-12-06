@@ -437,6 +437,7 @@ class MeasurementRepository(ProjectStorage):
         return {
             "id": row["id"],
             "project_id": row["project_id"],
+            "series_key": row["comparison_key"],
             "snapshot": snapshot,
             "status": row["status"],
             "created_at": row["created_at"],
