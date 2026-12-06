@@ -61,10 +61,7 @@ it('renders loading, real metrics, period, and base-aware navigation', async () 
   expect(screen.getByRole('status').textContent).toContain('Загрузка аналитики');
   expect(refresh().disabled).toBe(true);
   expect(screen.getByRole('link', { name: 'Замеры' }).getAttribute('href')).toBe(
-    '/clustering/tracker/projects/p1',
-  );
-  expect(screen.getByRole('link', { name: 'Настройки' }).getAttribute('href')).toBe(
-    '/clustering/tracker/projects/p1/settings',
+    '/clustering/tracker/projects/p1/measurements',
   );
   await waitFor(() => expect(finish).toBeDefined());
   finish(json(overviewFixture()));
@@ -199,11 +196,12 @@ it('keeps overview KPIs visible if timeline loading fails', async () => {
 it('applies URL filters and ignores a late response from an aborted request', async () => {
   let finish!: (response: Response) => void;
   let firstSignal: AbortSignal | undefined;
+  let overviewCalls = 0;
   const fetcher = vi.fn((url: string, init: RequestInit) => {
     const options = optionsResponse(url);
     if (options) return Promise.resolve(options);
     if (isTimeline(url)) return Promise.resolve(json(timelineFixture()));
-    if (!url.includes('complete_only=false')) {
+    if (++overviewCalls === 1) {
       firstSignal = init.signal ?? undefined;
       return new Promise<Response>((resolve) => (finish = resolve));
     }
@@ -215,7 +213,7 @@ it('applies URL filters and ignores a late response from an aborted request', as
   vi.stubGlobal('fetch', fetcher);
   render(AnalyticsDashboard, { project });
   await waitFor(() => expect(finish).toBeDefined());
-  await fireEvent.click(screen.getByRole('checkbox', { name: 'Только полные замеры' }));
+  await fireEvent.click(screen.getByRole('button', { name: '7 дней' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
   const cards = await screen.findByRole('region', { name: 'Ключевые показатели' });
   expect(firstSignal?.aborted).toBe(true);
@@ -242,7 +240,7 @@ it('restores a shared URL and handles navigation back to unfiltered analytics', 
   expect(onSearch).toHaveBeenCalledWith('');
   await result.rerender({ project, search: '', onSearch });
   await waitFor(() =>
-    expect(fetcher.mock.calls.some(([url]) => url.endsWith('/overview'))).toBe(true),
+    expect(fetcher.mock.calls.some(([url]) => url.includes('/overview'))).toBe(true),
   );
 });
 
@@ -285,8 +283,9 @@ it('loads every dashboard section with one GET and refreshes the entire snapshot
 it('cancels the previous bundled request and never renders its late response', async () => {
   let finish!: (response: Response) => void;
   let firstSignal: AbortSignal | undefined;
+  let calls = 0;
   const fetcher = vi.fn((url: string, init: RequestInit) => {
-    if (!url.includes('complete_only=false')) {
+    if (++calls === 1) {
       firstSignal = init.signal ?? undefined;
       return new Promise<Response>((resolve) => (finish = resolve));
     }
@@ -298,7 +297,7 @@ it('cancels the previous bundled request and never renders its late response', a
   vi.stubGlobal('fetch', fetcher);
   render(AnalyticsDashboard, { project });
   await waitFor(() => expect(finish).toBeDefined());
-  await fireEvent.click(screen.getByRole('checkbox', { name: 'Только полные замеры' }));
+  await fireEvent.click(screen.getByRole('button', { name: '7 дней' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
   const cards = await screen.findByRole('region', { name: 'Ключевые показатели' });
   expect(firstSignal?.aborted).toBe(true);
