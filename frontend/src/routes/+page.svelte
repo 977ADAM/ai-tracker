@@ -183,7 +183,6 @@
   <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
     <div>
       <h1 class="text-2xl font-semibold tracking-tight">Проекты</h1>
-      <p class="mt-1 text-sm text-muted">Мониторинг видимости клиентских брендов в нейросетях.</p>
     </div>
     {#if projects.length || error}
       <a
@@ -200,10 +199,6 @@
   {#if projects.length}
     <div class="mb-4 space-y-3 rounded-lg border border-line bg-panel p-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="text-sm font-medium tabular-nums">
-          Загружено: {projects.length}
-          <span class="ml-2 font-normal text-muted">Активных замеров: {activeCount}</span>
-        </p>
         <div class="flex gap-1" role="group" aria-label="Вид проектов">
           <Button
             size="sm"
@@ -228,32 +223,7 @@
             placeholder="Название, бренд или сайт"
           />
         </div>
-        <label class="flex flex-wrap items-center gap-2 text-xs text-muted">
-          Сортировка
-          <select
-            bind:value={sort}
-            class="min-h-9 rounded-md border border-line bg-panel px-2 text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            {#each projectSortOptions as option (option.value)}
-              <option value={option.value}>{option.label}</option>
-            {/each}
-          </select>
-        </label>
-        {#if term || sort !== 'server'}
-          <Button
-            size="sm"
-            variant="ghost"
-            onclick={() => {
-              term = '';
-              sort = 'server';
-            }}>Сбросить</Button
-          >
-        {/if}
       </div>
-      <p class="text-xs text-muted" aria-live="polite">
-        Показано: {visibleProjects.length} из {projects.length} загруженных.
-        {#if cursor}Поиск и сортировка применяются только к загруженным проектам.{/if}
-      </p>
     </div>
     {#if visibleProjects.length === 0}
       <div class="rounded-lg border border-dashed border-line bg-panel px-4 py-10 text-center">
