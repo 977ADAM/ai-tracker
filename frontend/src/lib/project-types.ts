@@ -91,6 +91,7 @@ export type ConnectionSnapshot = {
 export type Measurement = {
   id: string;
   project_id: string;
+  series_key: string;
   status: string;
   incomplete: boolean;
   created_at: string;
