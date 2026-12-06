@@ -248,6 +248,7 @@ class ComparableMeasurement(TypedDict):
 class MeasurementData(ComparableMeasurement):
     id: str
     project_id: str
+    series_key: str
     created_at: str
     finished_at: str | None
     estimate: Estimate
