@@ -1,7 +1,7 @@
 <script lang="ts">
   import { base } from '$app/paths';
   import ProjectNavigation from '$lib/layout/ProjectNavigation.svelte';
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Button from '$lib/ui/Button.svelte';
   import {
     getAnalyticsDashboard,
@@ -58,6 +58,8 @@
     }
   });
   let cards = $derived(report ? analyticsKpis(report) : []);
+  // Completeness filtering is gone from the UI: analytics always counts every measurement.
+  let requestQuery = $derived({ ...parsed.query, complete_only: false });
 
   function load() {
     revision += 1;
@@ -168,17 +170,22 @@
     if (!signal.aborted) optionsLoading = false;
   }
 
-  $effect(() => {
-    const id = project.id;
-    const { query, error: invalid } = parsed;
-    // Refresh and URL navigation both invalidate the previous request generation.
-    void revision;
-    const controller = new AbortController();
-    untrack(() => {
-      void loadReport(id, query, invalid, controller.signal);
-    });
-    return () => controller.abort();
-  });
+  onMount(() =>
+    $effect.root(() => {
+      $effect(() => {
+        const id = project.id;
+        const { error: invalid } = parsed;
+        const query = requestQuery;
+        // Refresh and URL navigation both invalidate the previous request generation.
+        void revision;
+        const controller = new AbortController();
+        untrack(() => {
+          void loadReport(id, query, invalid, controller.signal);
+        });
+        return () => controller.abort();
+      });
+    }),
+  );
 </script>
 
 <main class="mx-auto max-w-[1920px] space-y-4 px-4 py-5 sm:px-6">
@@ -203,7 +210,7 @@
 
   {#key `${currentSearch}:${formRevision}`}
     <AnalyticsFilters
-      applied={parsed.query}
+      applied={{ ...parsed.query, complete_only: false }}
       {series}
       {models}
       {prompts}
@@ -278,7 +285,7 @@
             истории замеров.
           </p>
           <a
-            href={`${base}/projects/${project.id}`}
+            href={`${base}/projects/${project.id}/measurements`}
             class="mt-3 inline-block text-sm font-medium text-accent underline">К замерам</a
           >
         </div>
