@@ -1,13 +1,12 @@
 <script lang="ts">
   import { base } from '$app/paths';
 
-  type Section = 'measurements' | 'analytics' | 'settings';
-  let { projectId, current }: { projectId: string; current: Section } = $props();
+  type Section = 'measurements' | 'analytics';
+  let { projectId, current }: { projectId: string; current?: Section } = $props();
   let root = $derived(`${base}/projects/${encodeURIComponent(projectId)}`);
   let items = $derived([
-    { id: 'measurements', label: 'Замеры', href: root },
+    { id: 'measurements', label: 'Замеры', href: `${root}/measurements` },
     { id: 'analytics', label: 'Аналитика', href: `${root}/analytics` },
-    { id: 'settings', label: 'Настройки', href: `${root}/settings` },
   ]);
 </script>
 
