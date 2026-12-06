@@ -290,19 +290,6 @@
               onclick={() => (activeTab = 'search')}
               class={`inline-flex min-h-9 items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium transition hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-full ${activeTab === 'search' ? 'bg-accent-soft text-accent' : 'text-ink'}`}
             >
-              <svg
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                class="size-4 shrink-0"
-                aria-hidden="true"
-              >
-                <circle cx="8.5" cy="8.5" r="5" /><path
-                  d="m12.2 12.2 4.2 4.2"
-                  stroke-linecap="round"
-                />
-              </svg>
               Поисковые системы
             </button>
             <button
