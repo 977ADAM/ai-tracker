@@ -1,5 +1,6 @@
 <script lang="ts">
   import { base } from '$app/paths';
+  import { onMount } from 'svelte';
   const FOCUSABLE = 'button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
   type Config = { directory: string; exists: boolean; content: string | null };
@@ -61,14 +62,18 @@
     }
   }
 
-  $effect(() => {
-    if (!open) return;
-    let current = true;
-    void load(() => current);
-    return () => {
-      current = false;
-    };
-  });
+  onMount(() =>
+    $effect.root(() => {
+      $effect(() => {
+        if (!open) return;
+        let current = true;
+        void load(() => current);
+        return () => {
+          current = false;
+        };
+      });
+    }),
+  );
 
   $effect(() => {
     if (!open || !panel) return;
