@@ -125,12 +125,14 @@ it('aborts stale analytical prompt requests when dashboard filters change', asyn
   const project = { id: 'p1', name: 'Проект', brand: 'Бренд' };
   const onSearch = vi.fn();
   const pending: { signal: AbortSignal; finish: (value: Response) => void }[] = [];
+  let overviewCalls = 0;
   const fetcher = vi.fn((url: string, init: RequestInit) => {
     if (url.includes('/analytics/dashboard'))
       return Promise.resolve(json({ detail: 'Not Found' }, 404));
     const overview: AnalyticsOverview = overviewFixture();
-    const filtered = url.includes('complete_only=false');
-    overview.filters.complete_only = !filtered;
+    overview.filters.complete_only = false;
+    if (url.includes('/analytics/overview')) overviewCalls += 1;
+    const filtered = overviewCalls > 1;
     if (url.includes('/analytics/series'))
       return Promise.resolve(json({ project_id: 'p1', items: [] }));
     if (url.includes('/analytics/models'))
@@ -153,7 +155,7 @@ it('aborts stale analytical prompt requests when dashboard filters change', asyn
   vi.stubGlobal('fetch', fetcher);
   const view = render(AnalyticsDashboard, { project, search: '', onSearch });
   await waitFor(() => expect(pending).toHaveLength(2));
-  await view.rerender({ project, search: '?complete_only=false', onSearch });
+  await view.rerender({ project, search: '?group=A', onSearch });
   expect(await screen.findByRole('rowheader', { name: /Новый запрос/ })).toBeTruthy();
   expect(pending.every(({ signal }) => signal.aborted)).toBe(true);
   for (const item of pending) item.finish(json(report()));
