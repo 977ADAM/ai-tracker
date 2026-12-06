@@ -218,7 +218,7 @@
         'POST',
       );
       notify(result.status === 'queued' ? 'Замер добавлен в очередь' : 'Замер запущен');
-      await goto(resolve('/projects/[id]', { id }));
+      await goto(resolve('/projects/[id]/measurements', { id }));
     } catch (e) {
       error = e instanceof Error ? e.message : 'Не удалось запустить замер';
     } finally {
