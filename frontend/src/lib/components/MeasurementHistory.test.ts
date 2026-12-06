@@ -18,6 +18,7 @@ function measurement(id: string, status: string, visibility: number | null): Mea
   return {
     id,
     project_id: 'p1',
+    series_key: 's1',
     status,
     incomplete: status !== 'completed',
     created_at: '2026-10-10T12:00:00Z',
