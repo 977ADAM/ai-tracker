@@ -117,12 +117,14 @@ it('pins competitors to the applied Dashboard filters and discards a late previo
   const { report } = setup();
   let finish!: (value: Response) => void;
   let oldSignal: AbortSignal | undefined;
+  let overviewCalls = 0;
   const fetcher = vi.fn((url: string, init: RequestInit) => {
     if (url.includes('/analytics/dashboard'))
       return Promise.resolve(json({ detail: 'Not Found' }, 404));
     const overview = overviewFixture();
-    const filtered = url.includes('complete_only=false');
-    overview.filters.complete_only = !filtered;
+    overview.filters.complete_only = false;
+    if (url.includes('/analytics/overview')) overviewCalls += 1;
+    const filtered = overviewCalls > 1;
     if (url.includes('/analytics/series')) {
       return Promise.resolve(json({ project_id: 'p1', items: [] }));
     }
@@ -154,7 +156,7 @@ it('pins competitors to the applied Dashboard filters and discards a late previo
   const onSearch = vi.fn();
   const view = render(AnalyticsDashboard, { project, search: '', onSearch });
   await waitFor(() => expect(finish).toBeDefined());
-  await view.rerender({ project, search: '?complete_only=false', onSearch });
+  await view.rerender({ project, search: '?group=A', onSearch });
   const table = await screen.findByRole('table', { name: 'Сравнение брендов' });
   expect(oldSignal?.aborted).toBe(true);
   finish(json(report));
