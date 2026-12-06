@@ -96,6 +96,11 @@
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-2">
+      <a
+        href={`${base}/projects/${encodeURIComponent(project.id)}/setup`}
+        class="inline-flex min-h-9 items-center justify-center rounded-md border border-line bg-panel px-3 py-1.5 text-[13px] font-medium text-ink transition hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >Мастер настройки</a
+      >
       <Button
         variant="primary"
         aria-label="Запустить замер"
