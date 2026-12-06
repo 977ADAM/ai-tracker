@@ -51,9 +51,10 @@ const json = (value: unknown) => new Response(JSON.stringify(value));
 it('keeps every section on the latest bundled snapshot after a filter change', async () => {
   let finish!: (value: Response) => void;
   let firstSignal: AbortSignal | undefined;
+  let calls = 0;
   const fetcher = vi.fn((url: string, init: RequestInit) => {
     expect(url).toContain('/analytics/dashboard');
-    if (!url.includes('complete_only=false')) {
+    if (++calls === 1) {
       firstSignal = init.signal ?? undefined;
       return new Promise<Response>((resolve) => (finish = resolve));
     }
@@ -64,7 +65,7 @@ it('keeps every section on the latest bundled snapshot after a filter change', a
   const onSearch = vi.fn();
   const view = render(AnalyticsDashboard, { project, search: '', onSearch });
   await waitFor(() => expect(finish).toBeDefined());
-  await view.rerender({ project, search: '?complete_only=false', onSearch });
+  await view.rerender({ project, search: '?group=A', onSearch });
 
   const competitors = await screen.findByRole('table', { name: 'Сравнение брендов' });
   const sources = await screen.findByRole('table', { name: 'Рейтинг источников' });
