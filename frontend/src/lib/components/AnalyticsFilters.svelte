@@ -241,15 +241,6 @@
       </select>
     </label>
   </div>
-  <label class="flex items-center gap-2 text-sm text-ink">
-    <input
-      type="checkbox"
-      checked={draft.complete_only ?? true}
-      onchange={(event) => changeScope({ complete_only: event.currentTarget.checked })}
-      class="accent-accent"
-    />
-    Только полные замеры
-  </label>
   {#if scopeChanged}<p class="text-xs text-muted">
       Примените новый период, серию или полноту замеров, чтобы получить актуальные модели, группы и
       категории. Детальные фильтры сброшены в черновике.
