@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ConfigPanel from './ConfigPanel.svelte';
 
@@ -63,5 +63,25 @@ describe('ConfigPanel', () => {
 
     expect(fetch).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('reloads the document on reopening and ignores the earlier response', async () => {
+    const staleJson = vi.fn(async () => ({ directory: '/old', exists: true, content: '{}' }));
+    let resolveFirst!: (response: { ok: boolean; json: typeof staleJson }) => void;
+    const fetch = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)))
+      .mockResolvedValueOnce(Response.json({ directory: '/new', exists: true, content: '{}' }));
+    vi.stubGlobal('fetch', fetch);
+    const { rerender } = render(ConfigPanel, { props: { open: true, onclose: () => {} } });
+
+    await rerender({ open: false });
+    await rerender({ open: true });
+    expect(await screen.findByText('/new')).toBeTruthy();
+    resolveFirst({ ok: true, json: staleJson });
+    await waitFor(() => expect(staleJson).toHaveBeenCalledOnce());
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('/old')).toBeNull();
   });
 });
