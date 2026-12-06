@@ -164,7 +164,7 @@
           href={resolve('/')}
           class="inline-flex items-center gap-2 rounded-lg font-bold tracking-tight text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
         >
-          <img src={`${base}/logo.svg`} width="30" height="30" class="size-[30px]" alt="" />
+          <img src={`${base}/logo.svg`} width="30" height="30" class="size-7.5" alt="" />
           <span class="text-base">ИИ-трекинг</span>
         </a>
         {#if data.version}
