@@ -207,6 +207,7 @@ export function publicMeasurement(v: unknown): Measurement {
   return {
     id: str(r.id),
     project_id: str(r.project_id),
+    series_key: str(r.series_key),
     status: str(r.status),
     incomplete: bool(r.incomplete),
     created_at: str(r.created_at),
@@ -645,4 +646,24 @@ export async function loadProjectData(id: string) {
     page(v, publicMeasurement),
   );
   return { project, history };
+}
+
+const MEASUREMENTS_PAGE_SIZE = 100;
+const MEASUREMENTS_PAGES_LIMIT = 200;
+
+/** Loads every measurement page so aggregates can span the whole project history. */
+export async function loadAllMeasurements(id: string): Promise<Measurement[]> {
+  const items: Measurement[] = [];
+  let cursor: string | null = null;
+  for (let index = 0; index < MEASUREMENTS_PAGES_LIMIT; index++) {
+    let path: string = projectPath(id) + '/measurements?limit=' + MEASUREMENTS_PAGE_SIZE;
+    if (cursor !== null) path += '&cursor=' + encodeURIComponent(cursor);
+    const historyPage: Page<Measurement> = await getProjectsResource(path, (v) =>
+      page(v, publicMeasurement),
+    );
+    items.push(...historyPage.items);
+    if (historyPage.cursor === null) return items;
+    cursor = historyPage.cursor;
+  }
+  throw new Error('Слишком длинная история замеров');
 }
