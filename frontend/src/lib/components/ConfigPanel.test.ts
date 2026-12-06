@@ -37,7 +37,7 @@ describe('ConfigPanel', () => {
     render(ConfigPanel, { props: { open: true, onclose: () => {} } });
 
     expect(await screen.findByText(/"providers"/)).toBeTruthy();
-    expect(fetch).toHaveBeenCalledWith('/api/config');
+    expect(fetch).toHaveBeenCalledWith('/api/v1/config');
   });
 
   it('says so while nothing is stored yet', async () => {

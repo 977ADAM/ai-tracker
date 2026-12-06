@@ -29,7 +29,7 @@ from app.version import application_version
 
 TITLE = "ИИ-трекинг API"
 VERSION = application_version()
-API_PREFIX = "/api"
+API_PREFIX = "/api/v1"
 
 # No-op when the host application (or pytest) already configured logging.
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")

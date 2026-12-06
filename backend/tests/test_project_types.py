@@ -68,12 +68,13 @@ def test_aggregates_keep_wire_shape_and_values():
 def test_dashboard_projection_preserves_repository_record():
     project = {**project_settings(), "id": "p1", "revision": 1, "created_at": "t", "updated_at": "t"}
     repository = SimpleNamespace(list_page=lambda cursor, limit: {"items": [project], "cursor": "next"})
-    measurements = SimpleNamespace(dashboard_measurements=lambda ids: {})
+    measurements = SimpleNamespace(active_project_progress=lambda ids: {})
     connections = SimpleNamespace(all=list)
     result = ProjectService(repository, measurements, connections).list_page()
     assert result["cursor"] == "next"
     assert result["items"][0] == {
-        **project, "latest_measurement": None, "active_measurement": None,
+        **{key: project[key] for key in ("id", "name", "brand", "site_url")},
+        "active_measurement": None,
         "connections": [{"connection_id": "m1", "name": "Удалённая модель"}],
     }
     assert ProjectSummary.__required_keys__ <= result["items"][0].keys()

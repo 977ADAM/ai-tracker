@@ -14,7 +14,7 @@ def test_get_returns_exact_safe_fields_for_mixed_sources(make_client, settings, 
     )
     repository.update({"api_key": "ui-secret"})
     with make_client(search_settings_repository=repository) as client:
-        response = client.get("/api/settings/search")
+        response = client.get("/api/v1/settings/search")
     assert response.status_code == 200
     assert response.json() == {"yandex": {
         "enabled": True, "folder_id": "env-folder", "has_api_key": True,
@@ -25,22 +25,22 @@ def test_get_returns_exact_safe_fields_for_mixed_sources(make_client, settings, 
 
 def test_partial_put_and_empty_credentials_preserve_saved_values(make_client):
     with make_client() as client:
-        assert client.put("/api/settings/search", json={"api_key": "hidden-key", "folder_id": "saved-folder"}).status_code == 200
-        response = client.put("/api/settings/search", json={"enabled": False, "api_key": "", "folder_id": ""})
+        assert client.put("/api/v1/settings/search", json={"api_key": "hidden-key", "folder_id": "saved-folder"}).status_code == 200
+        response = client.put("/api/v1/settings/search", json={"enabled": False, "api_key": "", "folder_id": ""})
         assert response.status_code == 200
         assert response.json() == {"yandex": {
             "enabled": False, "folder_id": "saved-folder", "has_api_key": True,
             "api_key_source": "ui", "folder_id_source": "ui",
         }}
         assert "hidden-key" not in response.text
-        assert client.get("/api/settings/search").json() == response.json()
+        assert client.get("/api/v1/settings/search").json() == response.json()
 
 
 def test_put_rejects_null_wrong_type_and_unknown_fields(make_client):
     with make_client() as client:
         for payload in ({"api_key": None}, {"folder_id": None}, {"enabled": None},
                         {"enabled": "false"}, {"other": "value"}):
-            response = client.put("/api/settings/search", json=payload)
+            response = client.put("/api/v1/settings/search", json=payload)
             assert response.status_code == 400, payload
             assert isinstance(response.json()["detail"], str)
 
@@ -51,8 +51,8 @@ def test_delete_resets_both_overrides_and_preserves_enabled(make_client, setting
         env_folder_id="env-folder", service_name=settings.service_name,
     )
     with make_client(search_settings_repository=repository) as client:
-        client.put("/api/settings/search", json={"enabled": False, "api_key": "ui-secret", "folder_id": "ui-folder"})
-        response = client.delete("/api/settings/search/credentials")
+        client.put("/api/v1/settings/search", json={"enabled": False, "api_key": "ui-secret", "folder_id": "ui-folder"})
+        response = client.delete("/api/v1/settings/search/credentials")
         assert response.status_code == 200
         assert response.json() == {"yandex": {
             "enabled": False, "folder_id": "env-folder", "has_api_key": True,
@@ -63,7 +63,7 @@ def test_delete_resets_both_overrides_and_preserves_enabled(make_client, setting
 
 def test_delete_noop_reports_no_environment_sources(make_client):
     with make_client() as client:
-        response = client.delete("/api/settings/search/credentials")
+        response = client.delete("/api/v1/settings/search/credentials")
         assert response.status_code == 200
         assert response.json() == {"yandex": {
             "enabled": True, "folder_id": None, "has_api_key": False,
@@ -74,14 +74,14 @@ def test_delete_noop_reports_no_environment_sources(make_client):
 def _assert_model_configuration_and_project_storage_work(client, database_dsn):
     """Broken search metadata must not block the rest of the application."""
     from app.db.projects import ProjectRepository
-    catalog = client.get("/api/settings/providers")
+    catalog = client.get("/api/v1/settings/providers")
     assert catalog.status_code == 200
     assert len(catalog.json()) == 8
-    assert client.get("/api/providers").status_code == 200
+    assert client.get("/api/v1/providers").status_code == 200
     project = ProjectRepository(database_dsn).create(
         {"site_url": "https://example.ru", "brand": "Ромашка"}
     )
-    history = client.get(f"/api/projects/{project['id']}/measurements")
+    history = client.get(f"/api/v1/projects/{project['id']}/measurements")
     assert history.status_code == 200
     assert history.json()["items"] == []
 
@@ -107,7 +107,7 @@ def test_bad_search_metadata_does_not_block_model_configuration_or_runs(
     ) as client:
         container = client.app.dependency_overrides[get_container]()
         assert container.search.gateway is None
-        failure = client.get("/api/settings/search")
+        failure = client.get("/api/v1/settings/search")
         assert failure.status_code == 503
         assert failure.json() == {"detail": "Не удалось прочитать настройки поиска"}
         assert str(config_dir) not in failure.text
@@ -115,7 +115,7 @@ def test_bad_search_metadata_does_not_block_model_configuration_or_runs(
         if path.is_dir():
             path.rmdir()
         path.write_text('{"enabled": true}', encoding="utf-8")
-        assert client.get("/api/settings/search").status_code == 200
+        assert client.get("/api/v1/settings/search").status_code == 200
         assert container.search.gateway is not None
 
 
@@ -142,13 +142,13 @@ def test_search_keyring_read_failure_does_not_block_models_and_recovers(
     ) as client:
         container = client.app.dependency_overrides[get_container]()
         assert container.search.gateway is None
-        failure = client.get("/api/settings/search")
+        failure = client.get("/api/v1/settings/search")
         assert failure.status_code == 400
         assert failure.json() == {"detail": "Системное хранилище ключей недоступно"}
         assert "private keyring path" not in failure.text
         _assert_model_configuration_and_project_storage_work(client, database_dsn)
         secrets.get_password = original_get
-        restored = client.put("/api/settings/search", json={
+        restored = client.put("/api/v1/settings/search", json={
             "api_key": "search-key", "folder_id": "search-folder",
         })
         assert restored.status_code == 200
@@ -217,9 +217,9 @@ def test_concurrent_partial_puts_serialize_metadata_and_runtime(
         container.search_settings.update = record_update
         first_write, second_read, release = _hold_first_metadata_write(repository)
         with ThreadPoolExecutor(max_workers=2) as pool:
-            first = pool.submit(client.put, "/api/settings/search", json={"folder_id": "saved-folder"})
+            first = pool.submit(client.put, "/api/v1/settings/search", json={"folder_id": "saved-folder"})
             assert first_write.wait(2)
-            second = pool.submit(client.put, "/api/settings/search", json={"enabled": False})
+            second = pool.submit(client.put, "/api/v1/settings/search", json={"enabled": False})
             try:
                 assert second_handler.wait(2)
                 assert not second_read.wait(0.3), "second PUT read stale metadata before the first write finished"
@@ -229,7 +229,7 @@ def test_concurrent_partial_puts_serialize_metadata_and_runtime(
             assert second.result(timeout=2).status_code == 200
         assert container.search.enabled is False
         assert container.search.gateway is None
-        assert client.get("/api/settings/search").json() == {"yandex": {
+        assert client.get("/api/v1/settings/search").json() == {"yandex": {
             "enabled": False, "folder_id": "saved-folder", "has_api_key": False,
             "api_key_source": "none", "folder_id_source": "ui",
         }}
@@ -250,7 +250,7 @@ def test_concurrent_put_then_delete_resets_both_overrides_after_put(
         from app.api.deps import get_container
 
         container = client.app.dependency_overrides[get_container]()
-        assert client.put("/api/settings/search", json={
+        assert client.put("/api/v1/settings/search", json={
             "enabled": False, "api_key": "old-key", "folder_id": "old-folder",
         }).status_code == 200
         second_handler = Event()
@@ -263,11 +263,11 @@ def test_concurrent_put_then_delete_resets_both_overrides_after_put(
         container.search_settings.reset_credentials = record_reset
         first_write, second_read, release = _hold_first_metadata_write(repository)
         with ThreadPoolExecutor(max_workers=2) as pool:
-            first = pool.submit(client.put, "/api/settings/search", json={
+            first = pool.submit(client.put, "/api/v1/settings/search", json={
                 "enabled": True, "folder_id": "new-folder",
             })
             assert first_write.wait(2)
-            second = pool.submit(client.delete, "/api/settings/search/credentials")
+            second = pool.submit(client.delete, "/api/v1/settings/search/credentials")
             try:
                 assert second_handler.wait(2)
                 assert not second_read.wait(0.3), "DELETE read stale metadata before PUT finished"
@@ -277,7 +277,7 @@ def test_concurrent_put_then_delete_resets_both_overrides_after_put(
             assert second.result(timeout=2).status_code == 200
         assert container.search.enabled is True
         assert container.search.gateway is None
-        assert client.get("/api/settings/search").json() == {"yandex": {
+        assert client.get("/api/v1/settings/search").json() == {"yandex": {
             "enabled": True, "folder_id": None, "has_api_key": False,
             "api_key_source": "none", "folder_id_source": "none",
         }}

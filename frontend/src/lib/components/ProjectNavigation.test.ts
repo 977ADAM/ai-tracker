@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import Page from '../../routes/+page.svelte';
 import ProjectHeader from './ProjectHeader.svelte';
 import ProjectCard from './ProjectCard.svelte';
-import type { ProjectSummary } from '$lib/project-types';
+import type { Project, ProjectSummary } from '$lib/project-types';
 
 vi.mock('$app/paths', () => ({ base: '/clustering/tracker' }));
 afterEach(cleanup);
@@ -13,16 +13,7 @@ const project: ProjectSummary = {
   name: 'Pizza',
   brand: 'Pizza',
   site_url: 'https://example.com',
-  queries: [],
-  competitors: [],
-  connection_ids: [],
   connections: [],
-  yandex_enabled: false,
-  yandex_region: 213,
-  revision: 1,
-  created_at: '',
-  updated_at: '',
-  latest_measurement: null,
   active_measurement: null,
 };
 it.each([false, true])(
@@ -43,7 +34,16 @@ it('keeps project card navigation beneath the base path', () => {
   );
 });
 it('keeps breadcrumbs, project setup and analytics beneath the base path', () => {
-  render(ProjectHeader, { project, onStart: () => {}, onRename: async () => {} });
+  const detail: Project = {
+    ...project,
+    queries: [],
+    competitors: [],
+    search_engines: [],
+    revision: 1,
+    created_at: '',
+    updated_at: '',
+  };
+  render(ProjectHeader, { project: detail, onStart: () => {}, onRename: async () => {} });
   expect(screen.getByRole('link', { name: 'Главная' }).getAttribute('href')).toBe(
     '/clustering/tracker/',
   );

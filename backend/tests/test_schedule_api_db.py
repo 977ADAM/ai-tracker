@@ -22,7 +22,7 @@ def create(dsn):
 
 
 def path(p):
-    return f"/api/projects/{p['id']}/schedule"
+    return f"/api/v1/projects/{p['id']}/schedule"
 
 
 def test_http_create_update_conflict_disable(client, database_dsn):
@@ -61,7 +61,7 @@ def test_preview_and_validation_no_writes(client, database_dsn):
 @pytest.mark.parametrize("method,suffix,body", [("GET", "", None), ("PUT", "", {"expected_revision": 0, "schedule": RULE}),
                                                   ("POST", "/preview", {"schedule": RULE}), ("GET", "/runs", None)])
 def test_missing_project(client, method, suffix, body):
-    response = client.request(method, "/api/projects/missing/schedule" + suffix, json=body)
+    response = client.request(method, "/api/v1/projects/missing/schedule" + suffix, json=body)
     assert response.status_code == 404
 
 

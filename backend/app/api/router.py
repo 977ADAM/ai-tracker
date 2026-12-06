@@ -1,4 +1,4 @@
-"""Aggregates the resource routers; the `/api` prefix is added in main.py."""
+"""Aggregates the resource routers; the `/api/v1` prefix is added in main.py."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from app.api.routers import (
     analytics,
     budgets,
     config,
+    health,
     measurements,
     pricing,
     projects,
@@ -33,4 +34,5 @@ api_router.include_router(budgets.router)
 api_router.include_router(schedules.router)
 api_router.include_router(measurements.router)
 api_router.include_router(analytics.router)
+api_router.include_router(health.router)
 api_router.include_router(version.router)

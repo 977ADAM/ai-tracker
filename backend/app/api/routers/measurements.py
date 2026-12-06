@@ -5,13 +5,15 @@ from typing import Literal
 from fastapi import APIRouter, Query, Response
 
 from app.api.deps.dependencies import ContainerDep
+from app.api.project_views import public_measurement
+from app.api.schemas.projects import MeasurementReportResponse
 
 router = APIRouter(prefix="/measurements", tags=["measurements"])
 
 
-@router.get("/{id}")
+@router.get("/{id}", responses={200: {"model": MeasurementReportResponse}})
 def get_measurement(id: str, container: ContainerDep) -> dict:
-    return container.measurements.get(id)
+    return public_measurement(container.measurements.get(id))
 
 
 @router.get("/{id}/progress")
@@ -30,9 +32,9 @@ def measurement_rows(
     return container.measurements.rows_page(id, kind, cursor, limit)
 
 
-@router.post("/{id}/cancel")
+@router.post("/{id}/cancel", responses={200: {"model": MeasurementReportResponse}})
 async def cancel_measurement(id: str, container: ContainerDep) -> dict:
-    return await container.measurements.cancel(id)
+    return public_measurement(await container.measurements.cancel(id))
 
 
 @router.delete("/{id}", status_code=204)

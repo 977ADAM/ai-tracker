@@ -40,15 +40,19 @@ def xml_documents(count=105):
 class DepthContractTests(unittest.TestCase):
     def test_allowed_depths_and_legacy_default(self):
         self.assertEqual(normalize_project(project())["yandex_depth"], 10)
+        payload = project()
+        payload.pop("yandex_enabled")
+        payload.pop("connection_ids")
         for depth in (10, 20, 50, 100):
             with self.subTest(depth=depth):
                 self.assertEqual(normalize_project(project(yandex_depth=depth))["yandex_depth"], depth)
-                self.assertEqual(ProjectRequest(**project(yandex_depth=depth)).yandex_depth, depth)
+                request = ProjectRequest(**payload, search_engines=[{"provider": "yandex", "depth": depth}])
+                self.assertEqual(request.to_settings()["yandex_depth"], depth)
         for depth in (0, 5, 11, 101, True, 20.0, "20", None):
             with self.subTest(depth=depth), self.assertRaises(ValidationError):
                 normalize_project(project(yandex_depth=depth))
         with self.assertRaises(SchemaError):
-            ProjectRequest(**project(yandex_depth="20"))
+            ProjectRequest(**payload, search_engines=[{"provider": "yandex", "depth": "20"}])
 
     def test_legacy_comparison_key_and_separation(self):
         old = snapshot()

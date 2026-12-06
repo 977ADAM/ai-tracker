@@ -18,11 +18,12 @@ from app.api.schemas.analytics import AnalyticsQuery
 from app.core.errors import AppError, RunNotFound, StorageError, ValidationError
 from app.db.analytics import AnalyticsFilter
 from app.domain.analytics import SampleFilter, connection_key
+from app.main import API_PREFIX
 from app.service.analytics import AnalyticsService
 from tests.test_analytics_domain import draft, ledger, row, snapshot
 from tests.test_analytics_service import FakeRepository
 
-PATH = "/api/projects/p/analytics"
+PATH = "/api/v1/projects/p/analytics"
 PERIOD = "?start_date=2026-11-01&end_date=2026-11-30"
 
 
@@ -40,7 +41,7 @@ def api():
     app = FastAPI()
     app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(RequestValidationError, request_validation_handler)
-    app.include_router(api_router, prefix='/api')
+    app.include_router(api_router, prefix=API_PREFIX)
     app.dependency_overrides[get_container] = lambda: SimpleNamespace(analytics=spy)
     install_openapi(app, title='Test', version='1')
     with TestClient(app) as client:
@@ -154,7 +155,7 @@ def test_default_period_and_openapi(api):
     response = client.get(PATH + '/overview')
     assert response.status_code == 200, response.text
     schema = client.get('/openapi.json').json()
-    operation = schema['paths']['/api/projects/{id}/analytics/overview']['get']
+    operation = schema['paths']['/api/v1/projects/{id}/analytics/overview']['get']
     assert {p['name'] for p in operation['parameters']} == {
         'id', 'start_date', 'end_date', 'series_key', 'complete_only', 'connection_id', 'model_key', 'group', 'category'}
     assert '422' not in operation['responses'] and '400' in operation['responses']
@@ -195,7 +196,7 @@ def test_export_rejects_bad_query_before_service(api, query):
 
 def test_export_openapi_binary_contract(api):
     client, _, _ = api
-    operation = client.get('/openapi.json').json()['paths']['/api/projects/{id}/analytics/export']['get']
+    operation = client.get('/openapi.json').json()['paths']['/api/v1/projects/{id}/analytics/export']['get']
     assert 'format' in {p['name'] for p in operation['parameters']}
     assert set(operation['responses']['200']['content']) == {
         'text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}

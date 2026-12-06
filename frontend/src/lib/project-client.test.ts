@@ -6,11 +6,11 @@ afterEach(() => vi.unstubAllGlobals());
 
 it('requests the project API beneath the deployed base path', async () => {
   vi.stubGlobal('fetch', async (path: string) => {
-    return path === '/clustering/tracker/api/projects/p1?cursor=next'
+    return path === '/clustering/tracker/api/v1/projects/p1?cursor=next'
       ? new Response(JSON.stringify({ id: 'p1' }))
       : new Response(JSON.stringify({ detail: 'Route not found' }), { status: 404 });
   });
-  expect(await projectRequest('/api/projects/p1?cursor=next')).toEqual({ id: 'p1' });
+  expect(await projectRequest('/api/v1/projects/p1?cursor=next')).toEqual({ id: 'p1' });
 });
 
 it('detects changes to every progress counter', () => {
@@ -33,7 +33,7 @@ it('exposes HTTP status for schedule conflicts while preserving the error messag
     'fetch',
     async () => new Response(JSON.stringify({ detail: 'Расписание изменено' }), { status: 409 }),
   );
-  await expect(projectRequest('/api/projects/p1/schedule', 'PUT', {})).rejects.toMatchObject({
+  await expect(projectRequest('/api/v1/projects/p1/schedule', 'PUT', {})).rejects.toMatchObject({
     name: 'ProjectRequestError',
     status: 409,
     message: 'Расписание изменено',

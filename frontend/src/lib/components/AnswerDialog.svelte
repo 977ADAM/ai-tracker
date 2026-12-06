@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { ModelRow, ProjectInput } from '$lib/project-types';
-  import { highlightedAnswer, safeCitationUrl } from '$lib/answer-preview';
+  import type { ModelRow } from '$lib/project-types';
+  import { highlightedAnswer, safeCitationUrl, type BrandContext } from '$lib/answer-preview';
   import { sentimentLabels } from '$lib/project-client';
   import Badge from '$lib/ui/Badge.svelte';
   import Button from '$lib/ui/Button.svelte';
 
-  let { row, project, onClose }: { row: ModelRow; project: ProjectInput; onClose: () => void } =
+  let { row, project, onClose }: { row: ModelRow; project: BrandContext; onClose: () => void } =
     $props();
   let dialog: HTMLDialogElement;
   let mounted = $state(false);

@@ -10,9 +10,8 @@ describe('project public boundary', () => {
       site_url: 'https://example.ru',
       competitors: [],
       queries: [{ text: 'Pizza?', category: null }],
-      connection_ids: ['m1'],
-      yandex_enabled: false,
-      yandex_region: 213,
+      connections: [{ connection_id: 'm1', name: 'Model' }],
+      search_engines: [],
       revision: 1,
       created_at: 'now',
       updated_at: 'now',
@@ -62,8 +61,8 @@ it('preserves prompt groups in the public answer details', async () => {
   );
   try {
     const response = await proxyProjects(
-      new Request('http://localhost/api/measurements/m1/rows?kind=model'),
-      '/api/measurements/m1/rows?kind=model',
+      new Request('http://localhost/api/v1/measurements/m1/rows?kind=model'),
+      '/api/v1/measurements/m1/rows?kind=model',
       'GET',
     );
     expect(response.status).toBe(200);
@@ -76,7 +75,7 @@ it('preserves prompt groups in the public answer details', async () => {
 it('projects only progress fields and rejects other methods and query parameters', async () => {
   const { proxyProjects } = await import('./projects-api');
   const { vi } = await import('vitest');
-  const path = '/api/measurements/m1/progress';
+  const path = '/api/v1/measurements/m1/progress';
   const progress = {
     model_done: 1,
     model_total: 3,
@@ -110,7 +109,7 @@ it('projects only progress fields and rejects other methods and query parameters
   }
 });
 
-it('validates search depth and defaults old project responses to TOP-10', () => {
+it('projects search engines and validates the provider and depth', () => {
   const raw = {
     id: 'p1',
     name: 'Pizza',
@@ -118,18 +117,22 @@ it('validates search depth and defaults old project responses to TOP-10', () => 
     site_url: 'https://example.ru',
     competitors: [],
     queries: [],
-    connection_ids: [],
-    yandex_enabled: true,
-    yandex_region: 213,
+    connections: [],
+    search_engines: [],
     revision: 1,
     created_at: 'now',
     updated_at: 'now',
   };
-  expect(publicProject(raw).yandex_depth).toBe(10);
+  expect(publicProject(raw).search_engines).toEqual([]);
+  const engine = { provider: 'yandex', region: 213 };
   for (const depth of [10, 20, 50, 100]) {
-    expect(publicProject({ ...raw, yandex_depth: depth }).yandex_depth).toBe(depth);
+    const search_engines = [{ ...engine, depth }];
+    expect(publicProject({ ...raw, search_engines }).search_engines).toEqual(search_engines);
   }
   for (const depth of [0, 11, 101, '20', null]) {
-    expect(() => publicProject({ ...raw, yandex_depth: depth })).toThrow();
+    expect(() => publicProject({ ...raw, search_engines: [{ ...engine, depth }] })).toThrow();
   }
+  expect(() =>
+    publicProject({ ...raw, search_engines: [{ ...engine, provider: 'unknown', depth: 20 }] }),
+  ).toThrow();
 });

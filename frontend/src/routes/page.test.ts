@@ -25,16 +25,7 @@ const project: ProjectSummary = {
   name: 'Клиника',
   brand: 'Медцентр',
   site_url: 'https://clinic.ru',
-  competitors: [],
-  queries: [],
-  connection_ids: [],
   connections: [],
-  yandex_enabled: false,
-  yandex_region: 213,
-  revision: 1,
-  created_at: '',
-  updated_at: '',
-  latest_measurement: null,
   active_measurement: null,
 };
 const items = [

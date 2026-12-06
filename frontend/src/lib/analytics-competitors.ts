@@ -23,7 +23,7 @@ export async function getAnalyticsCompetitors(
     if (value !== undefined) params.set(key, String(value));
   }
   const result = await projectRequest<AnalyticsCompetitors>(
-    `/api/projects/${id}/analytics/competitors?${params}`,
+    `/api/v1/projects/${id}/analytics/competitors?${params}`,
     'GET',
     undefined,
     signal,

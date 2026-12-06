@@ -19,7 +19,7 @@ NEXT = datetime(2026, 12, 1, 9, tzinfo=UTC)
 
 
 def project(db, id="p"):
-    db.execute("INSERT INTO projects VALUES(?,?,?,?,?)", (id, "{}", 1, "now", "now"))
+    db.execute("INSERT INTO projects(id,created_at,updated_at) VALUES(?,?,?)", (id, "now", "now"))
 
 
 def measurement(db, id="m", project_id="p"):

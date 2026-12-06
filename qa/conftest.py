@@ -160,7 +160,7 @@ def project_instance(tmp_path, request):
                 )
             )
         for endpoint in [
-            f"http://127.0.0.1:{api_port}/api/projects",
+            f"http://127.0.0.1:{api_port}/api/v1/projects",
             f"http://127.0.0.1:{ui_port}{base_path}/",
         ]:
             deadline = time.monotonic() + 30

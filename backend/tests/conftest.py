@@ -61,6 +61,7 @@ APPLICATION_TABLES = (
     "project_search_rows",
     "project_model_rows",
     "project_measurements",
+    "project_prompts",
     "projects",
 )
 

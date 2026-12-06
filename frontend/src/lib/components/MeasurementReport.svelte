@@ -25,6 +25,9 @@
     onMore?: (kind: 'model' | 'search') => void;
   } = $props();
   let a = $derived(snapshot.aggregates);
+  let yandex = $derived(
+    snapshot.snapshot.project.search_engines.find((engine) => engine.provider === 'yandex'),
+  );
   let open = $state<ModelRow | null>(null);
   let visibleRows = $derived(
     view === 'sources' ? modelRows.filter((r) => r.answer_mode !== 'text') : modelRows,
@@ -247,19 +250,18 @@
         onclick={() => onMore('model')}>Показать ещё ответы</button
       >{/if}
   </section>
-  {#if view === 'mentions' && snapshot.snapshot.project.yandex_enabled}<section
+  {#if view === 'mentions' && yandex}<section
       class="overflow-x-auto rounded-lg border border-line bg-panel"
     >
       <h2 class="px-4 py-3 text-sm font-semibold text-ink">
-        Яндекс · ТОП-{snapshot.snapshot.project.yandex_depth ?? 10} · регион {snapshot.snapshot
-          .project.yandex_region}
+        Яндекс · ТОП-{yandex.depth} · регион {yandex.region}
       </h2>
       <table class="w-full min-w-[400px]">
         <thead
           ><tr
-            ><th class={th}>Сайт</th><th class={th}
-              >В ТОП-{snapshot.snapshot.project.yandex_depth ?? 10}</th
-            ><th class={th}>Средняя позиция</th></tr
+            ><th class={th}>Сайт</th><th class={th}>В ТОП-{yandex.depth}</th><th class={th}
+              >Средняя позиция</th
+            ></tr
           ></thead
         ><tbody
           >{#each a.search as site (site)}<tr

@@ -1,10 +1,9 @@
 """Project CRUD; snapshots belong to measurements, not mutable projects."""
 
-import json
 from typing import cast
 from uuid import uuid4
 
-from app.core.database import Row
+from app.core.database import Connection
 from app.core.errors import (
     ProjectRevisionConflict,
     RunConflict,
@@ -18,40 +17,91 @@ from app.db.project_storage import (
     encode,
     stamp,
 )
-from app.domain.project_types import Page, ProjectRecord, ProjectSettings
+from app.domain.project_types import (
+    Page,
+    ProjectListRecord,
+    ProjectQuery,
+    ProjectRecord,
+    ProjectSettings,
+)
+from app.domain.search import TOP_RESULTS
+
+
+def _settings_values(settings: ProjectSettings) -> tuple:
+    return (
+        settings.get("name", settings.get("brand", "")),
+        settings.get("brand", ""),
+        settings.get("site_url", ""),
+        settings.get("include_subdomains", True),
+        settings.get("brand_description", ""),
+        settings.get("brand_aliases", []),
+        settings.get("connection_ids", []),
+        encode(settings.get("competitors", [])),
+        encode({"yandex": {
+            "enabled": settings.get("yandex_enabled", False),
+            "region": settings.get("yandex_region", 213),
+            "depth": settings.get("yandex_depth", TOP_RESULTS),
+        }}),
+    )
 
 
 class ProjectRepository(ProjectStorage):
     @staticmethod
-    def public(row: Row) -> ProjectRecord:
-        # JSON is a storage boundary; keep legacy defaults and existing fields.
+    def public(row: dict) -> ProjectRecord:
+        record = dict(row)
+        search = record.pop("search_settings").get("yandex", {})
         return cast(
             ProjectRecord,
             {
-                "include_subdomains": True,
-                "brand_description": "",
-                "brand_aliases": [],
-                "yandex_depth": 10,
-                **json.loads(row["input_json"]),
-                "id": row["id"],
-                "revision": row["revision"],
-                "created_at": row["created_at"],
-                "updated_at": row["updated_at"],
+                **record,
+                "yandex_enabled": search.get("enabled", False),
+                "yandex_region": search.get("region", 213),
+                "yandex_depth": search.get("depth", TOP_RESULTS),
             },
         )
 
+    @staticmethod
+    def _insert_prompts(db: Connection, project_id: str, prompts: list[ProjectQuery]) -> None:
+        if prompts:
+            db.execute(
+                """INSERT INTO project_prompts (project_id, position, text, category, group_name)
+                   SELECT ?, prompt.ordinality - 1, prompt.value->>'text',
+                          prompt.value->>'category', prompt.value->>'group'
+                   FROM jsonb_array_elements(CAST(? AS JSONB)) WITH ORDINALITY AS prompt(value, ordinality)""",
+                (project_id, encode(prompts)),
+            )
+
     def create(self, input: ProjectSettings) -> ProjectRecord:
         id, now = str(uuid4()), stamp()
+        prompts = input.get("queries", [])
         with self.connection(True) as db:
-            db.execute(
-                "INSERT INTO projects(id,input_json,created_at,updated_at) VALUES(?,?,?,?)",
-                (id, encode(input), now, now),
-            )
-        return self.get(id)
+            row = db.execute(
+                """INSERT INTO projects (
+                    id, created_at, updated_at, name, brand, site_url,
+                    include_subdomains, brand_description, brand_aliases, connection_ids,
+                    competitors, search_settings
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ? <> 0, ?, ?, ?,
+                        CAST(? AS JSONB), CAST(? AS JSONB))
+                RETURNING *""",
+                (id, now, now, *_settings_values(input)),
+            ).fetchone()
+            self._insert_prompts(db, id, prompts)
+            return self.public({**row, "queries": prompts})
 
     def get(self, id: str) -> ProjectRecord:
         with self.connection() as db:
-            row = db.execute("SELECT * FROM projects WHERE id=?", (id,)).fetchone()
+            row = db.execute(
+                """SELECT p.*, COALESCE((
+                       SELECT jsonb_agg(
+                           jsonb_build_object('text', prompt.text, 'category', prompt.category, 'group', prompt.group_name)
+                           ORDER BY prompt.position
+                       )
+                       FROM project_prompts prompt WHERE prompt.project_id = p.id
+                   ), '[]'::jsonb) AS queries
+                   FROM projects p WHERE p.id=?""",
+                (id,),
+            ).fetchone()
             if row is None:
                 raise RunNotFound("Проект не найден")
             return self.public(row)
@@ -65,8 +115,11 @@ class ProjectRepository(ProjectStorage):
         # Compare and update in one statement: PostgreSQL rechecks the revision
         # after waiting for a concurrent writer. RETURNING also avoids a race
         # with a subsequent update between committing and reading our response.
-        sql = "UPDATE projects SET input_json=?,revision=revision+1,updated_at=? WHERE id=?"
-        args: tuple[str | int, ...] = (encode(input), stamp(), id)
+        sql = """UPDATE projects SET name=?, brand=?, site_url=?, include_subdomains=(? <> 0),
+                 brand_description=?, brand_aliases=?, connection_ids=?,
+                 competitors=CAST(? AS JSONB), search_settings=CAST(? AS JSONB),
+                 revision=revision+1, updated_at=? WHERE id=?"""
+        args = (*_settings_values(input), stamp(), id)
         if expected_revision is not None:
             sql += " AND revision=?"
             args += (expected_revision,)
@@ -80,9 +133,12 @@ class ProjectRepository(ProjectStorage):
                         "Проект уже изменён. Сохраните свои правки отдельно и обновите страницу"
                     )
                 raise RunNotFound("Проект не найден")
-            return self.public(row)
+            prompts = input.get("queries", [])
+            db.execute("DELETE FROM project_prompts WHERE project_id=?", (id,))
+            self._insert_prompts(db, id, prompts)
+            return self.public({**row, "queries": prompts})
 
-    def list_page(self, cursor: str | None = None, limit: int = 20) -> Page[ProjectRecord]:
+    def list_page(self, cursor: str | None = None, limit: int = 20) -> Page[ProjectListRecord]:
         if not 1 <= limit <= 100:
             raise ValidationError("Некорректный размер страницы")
         args = []
@@ -99,10 +155,11 @@ class ProjectRepository(ProjectStorage):
             args.extend(value)
         with self.connection() as db:
             rows = db.execute(
-                f"SELECT * FROM projects {where} ORDER BY created_at DESC,id DESC LIMIT ?",
+                f"""SELECT id, name, brand, site_url, connection_ids, created_at
+                    FROM projects {where} ORDER BY created_at DESC,id DESC LIMIT ?""",
                 (*args, limit + 1),
             ).fetchall()
-        items = [self.public(r) for r in rows[:limit]]
+        items = [cast(ProjectListRecord, row) for row in rows[:limit]]
         return {
             "items": items,
             "cursor": cursor_encode([items[-1]["created_at"], items[-1]["id"]])

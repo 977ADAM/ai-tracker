@@ -83,7 +83,7 @@ describe('SeoSettingsPanel', () => {
     });
     await fireEvent.click(screen.getByRole('button', { name: 'Сохранить настройки' }));
     await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-    expect(fetch.mock.calls[0][0]).toBe('/api/settings/seo');
+    expect(fetch.mock.calls[0][0]).toBe('/api/v1/settings/seo');
     expect(fetch.mock.calls[0][1].method).toBe('PUT');
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
       endpoint: 'https://llm.example.com/v2/chat/completions',
@@ -113,7 +113,7 @@ describe('SeoSettingsPanel', () => {
     show();
     await fireEvent.click(screen.getByRole('button', { name: 'Проверить подключение' }));
     await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-    expect(fetch.mock.calls[0][0]).toBe('/api/settings/seo/test');
+    expect(fetch.mock.calls[0][0]).toBe('/api/v1/settings/seo/test');
     expect(fetch.mock.calls[0][1]).toEqual({ method: 'POST' });
     const status = await screen.findByRole('status');
     expect(status.textContent).toContain('Подключение работает');
@@ -146,7 +146,7 @@ describe('SeoSettingsPanel', () => {
     show();
     await fireEvent.click(screen.getByRole('button', { name: 'Сбросить учётные данные' }));
     await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-    expect(fetch.mock.calls[0][0]).toBe('/api/settings/seo/credentials');
+    expect(fetch.mock.calls[0][0]).toBe('/api/v1/settings/seo/credentials');
     expect(fetch.mock.calls[0][1]).toEqual({ method: 'DELETE' });
     expect((screen.getByLabelText('Новый API-ключ') as HTMLInputElement).value).toBe('');
     await waitFor(() => expect(invalidateAll).toHaveBeenCalledOnce());

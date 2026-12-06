@@ -43,7 +43,7 @@
     error = '';
     try {
       const result = await projectRequest<{ queries: ProjectQuery[] }>(
-        '/api/projects/import-prompts',
+        '/api/v1/projects/import-prompts',
         'POST',
         { filename: file.name, content: await readFileBase64(file) },
       );

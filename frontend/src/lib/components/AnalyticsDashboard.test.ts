@@ -150,7 +150,7 @@ it('refreshes without creating a measurement or keeping stale KPIs', async () =>
   expect(fetcher.mock.calls.filter(([url]) => isTimeline(url))).toHaveLength(2);
   for (const [url, options] of fetcher.mock.calls.filter(([url]) => isReport(url))) {
     expect(url).toMatch(
-      /^\/clustering\/tracker\/api\/projects\/p1\/analytics\/(overview|timeline\?)/,
+      /^\/clustering\/tracker\/api\/v1\/projects\/p1\/analytics\/(overview|timeline\?)/,
     );
     expect(options.method).toBe('GET');
   }

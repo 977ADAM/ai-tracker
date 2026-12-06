@@ -41,7 +41,7 @@ it('loads the pinned timeline and switches metrics and selected measurements wit
   expect(screen.queryByRole('img')).toBeNull();
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(fetcher).toHaveBeenCalledWith(
-    '/clustering/tracker/api/projects/p1/analytics/timeline?start_date=2026-11-01&end_date=2026-11-30&series_key=series&complete_only=true',
+    '/clustering/tracker/api/v1/projects/p1/analytics/timeline?start_date=2026-11-01&end_date=2026-11-30&series_key=series&complete_only=true',
     expect.objectContaining({ method: 'GET' }),
   );
 });

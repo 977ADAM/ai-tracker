@@ -244,7 +244,7 @@ def test_history_batches_cache_misses_and_incompatible_measurements(database_dsn
     assert "previous_id" not in runs.get(last)["comparison"]
 
 
-def test_dashboard_batches_reports_and_preserves_comparison(database_dsn, monkeypatch):
+def test_project_list_batches_active_progress_without_reading_reports(database_dsn, monkeypatch):
     projects = ProjectRepository(database_dsn)
     runs = MeasurementRepository(database_dsn)
     settings = project(yandex_enabled=True)
@@ -266,13 +266,15 @@ def test_dashboard_batches_reports_and_preserves_comparison(database_dsn, monkey
         runs.finish(run, "completed")
         return run
 
-    previous = completed(p["id"], snapshot(settings), "Другой бренд")
-    latest = completed(p["id"], snapshot(settings), "Додопицца")
+    completed(p["id"], snapshot(settings), "Другой бренд")
+    completed(p["id"], snapshot(settings), "Додопицца")
     active = runs.create(p["id"], snapshot(settings), {})
     ignored = runs.create(other["id"], snapshot(), {})
     runs.cancel(ignored)
-    other_latest = completed(other["id"], snapshot(), "Додопицца")
-    expected = {id: runs.get(id) for id in (latest, active, other_latest)}
+    completed(other["id"], snapshot(), "Додопицца")
+    queued = runs.create(other["id"], snapshot(), {}, status="queued")
+    expected_active = runs.progress(active)
+    expected_queued = runs.progress(queued)
 
     class Connections:
         calls = 0
@@ -287,24 +289,23 @@ def test_dashboard_batches_reports_and_preserves_comparison(database_dsn, monkey
     execute = database.Connection.execute
 
     def counted(self, sql, params=()):
-        statements.append(sql)
+        statements.append((sql, params))
         return execute(self, sql, params)
 
     monkeypatch.setattr(database.Connection, "execute", counted)
     page = service.list_page(limit=100)
-    assert len(statements) == 5
+    assert len(statements) == 2
+    progress_query, params = statements[1]
+    assert "evidence_json" not in progress_query and "snapshot_json" not in progress_query
+    assert set(params[0]) == {p["id"], other["id"], empty["id"]}
     assert connections.calls == 1
     by_id = {item["id"]: item for item in page["items"]}
-    assert by_id[p["id"]]["latest_measurement"] == expected[latest]
-    assert by_id[p["id"]]["active_measurement"] == expected[active]
-    assert by_id[p["id"]]["latest_measurement"]["comparison"]["previous_id"] == previous
-    assert by_id[p["id"]]["latest_measurement"]["comparison"]["visibility_delta"] == 100
+    assert set(by_id[p["id"]]) == {"id", "name", "brand", "site_url", "connections", "active_measurement"}
+    assert by_id[p["id"]]["active_measurement"] == expected_active
     assert by_id[p["id"]]["connections"] == [
         {"connection_id": "m1", "name": "Текущая модель"}
     ]
-    assert by_id[other["id"]]["latest_measurement"] == expected[other_latest]
-    assert by_id[other["id"]]["active_measurement"] is None
-    assert by_id[empty["id"]]["latest_measurement"] is None
+    assert by_id[other["id"]]["active_measurement"] == expected_queued
     assert by_id[empty["id"]]["active_measurement"] is None
 
     # The next page contains only the requested projects, and an empty page
@@ -314,11 +315,11 @@ def test_dashboard_batches_reports_and_preserves_comparison(database_dsn, monkey
     assert first["items"] + second["items"] == page["items"]
     assert second["cursor"] is None
     statements.clear()
-    assert runs.dashboard_measurements([]) == {}
+    assert runs.active_project_progress([]) == {}
     assert statements == []
 
 
-def test_dashboard_skips_incompatible_history(database_dsn):
+def test_history_skips_incompatible_comparisons(database_dsn):
     projects = ProjectRepository(database_dsn)
     runs = MeasurementRepository(database_dsn)
     p = projects.create(normalize_project(project()))
@@ -331,14 +332,12 @@ def test_dashboard_skips_incompatible_history(database_dsn):
     last = runs.create(p["id"], snapshot(), {})
     runs.finish(last, "completed")
     assert (
-        runs.dashboard_measurements([p["id"]])[p["id"]]["completed"]
-        == runs.get(last)
+        runs.list_page(p["id"])["items"][0] == runs.get(last)
     )
     assert runs.get(last)["comparison"]["previous_id"] == first
     runs.delete(first)
     assert (
-        runs.dashboard_measurements([p["id"]])[p["id"]]["completed"]
-        == runs.get(last)
+        runs.list_page(p["id"])["items"][0] == runs.get(last)
     )
     assert "previous_id" not in runs.get(last)["comparison"]
 
@@ -414,26 +413,40 @@ def test_project_api_keeps_history_and_refuses_unconfigured_start(client, settin
 
     catalog = CatalogRepository(settings.config_dir, secrets, service_name=settings.service_name)
     catalog.save(CatalogEntry("mistral", "mistral-small-latest", "Mistral Small"), "fake-key")
-    payload = project(connection_ids=["catalog:mistral"])
-    created = client.post("/api/projects", json=payload)
+    payload = project()
+    payload.pop("yandex_enabled")
+    payload.pop("connection_ids")
+    payload["connections"] = [{"connection_id": "catalog:mistral", "name": "Имя от клиента"}]
+    created = client.post("/api/v1/projects", json=payload)
     assert created.status_code == 201
     id = created.json()["id"]
-    assert client.get("/api/projects").json()["items"][0]["id"] == id
-    assert client.get(f"/api/projects/{id}/measurements").json()["items"] == []
-    assert client.post(f"/api/projects/{id}/measurements").status_code == 400
-    assert client.get(f"/api/projects/{id}/measurements").json()["items"] == []
-    assert client.delete(f"/api/projects/{id}").status_code == 204
+    expected_connections = [{"connection_id": "catalog:mistral", "name": "Mistral AI · Mistral Small"}]
+    assert created.json()["connections"] == expected_connections
+    listed = client.get("/api/v1/projects").json()["items"][0]
+    assert listed["id"] == id and listed["connections"] == expected_connections
+    details = client.get(f"/api/v1/projects/{id}").json()
+    assert details["connections"] == expected_connections
+    assert "connection_ids" not in created.json() and "connection_ids" not in listed and "connection_ids" not in details
+    updated = client.put(f"/api/v1/projects/{id}", json={**payload, "connections": details["connections"]})
+    assert updated.status_code == 200 and updated.json()["connections"] == expected_connections
+    legacy = client.put(f"/api/v1/projects/{id}", json={**payload, "connection_ids": ["catalog:mistral"]})
+    assert legacy.status_code == 400
+    assert client.get(f"/api/v1/projects/{id}/measurements").json()["items"] == []
+    assert client.post(f"/api/v1/projects/{id}/measurements").status_code == 400
+    assert client.get(f"/api/v1/projects/{id}/measurements").json()["items"] == []
+    assert client.delete(f"/api/v1/projects/{id}").status_code == 204
 
 
 def test_create_brand_and_site_only(client):
     response = client.post(
-        "/api/projects", json={"brand": "Додопицца", "site_url": "https://example.ru"}
+        "/api/v1/projects", json={"brand": "Додопицца", "site_url": "https://example.ru"}
     )
     assert response.status_code == 201
     p = response.json()
     assert p["name"] == "Додопицца"
-    assert p["queries"] == [] and p["connection_ids"] == []
-    assert client.post(f"/api/projects/{p['id']}/measurements").status_code == 400
+    assert p["queries"] == [] and p["connections"] == []
+    assert "connection_ids" not in p
+    assert client.post(f"/api/v1/projects/{p['id']}/measurements").status_code == 400
 
 
 def test_cancelled_deleted_measurement_closes_unstarted_clients(database_dsn):
@@ -527,7 +540,6 @@ def test_completed_summary_matches_raw_report_and_skips_recalculation(database_d
     monkeypatch.setattr(measurement_report, "build_measurement_report", unexpected)
     assert runs.get(id)["aggregates"] == raw["aggregates"]
     assert runs.list_page(p["id"])["items"][0] == runs.get(id)
-    assert runs.dashboard_measurements([p["id"]])[p["id"]]["completed"] == runs.get(id)
     runs.delete(id)
     with runs.connection() as db:
         assert db.execute("SELECT 1 FROM measurement_summaries WHERE measurement_id=?", (id,)).fetchone() is None
@@ -564,7 +576,7 @@ def test_progress_matches_full_report_without_loading_evidence(client, database_
     ))
     pid = ProjectRepository(database_dsn).create(p)["id"]
     mid = runs.create(pid, snapshot(p), {})
-    path = f"/api/measurements/{mid}/progress"
+    path = f"/api/v1/measurements/{mid}/progress"
 
     def check():
         full = runs.get(mid)
@@ -597,8 +609,10 @@ def test_progress_matches_full_report_without_loading_evidence(client, database_
 
 def test_project_update_revision_contract(client):
     payload = project(connection_ids=[])
-    created = client.post("/api/projects", json=payload).json()
-    path = f"/api/projects/{created['id']}"
+    payload.pop("yandex_enabled")
+    payload.pop("connection_ids")
+    created = client.post("/api/v1/projects", json=payload).json()
+    path = f"/api/v1/projects/{created['id']}"
     revision = created["revision"]
     first = client.put(path, json={**payload, "name": "Первый", "expected_revision": revision})
     assert first.status_code == 200
@@ -611,9 +625,67 @@ def test_project_update_revision_contract(client):
     for invalid in (0, -1, True, "1", 1.5):
         assert client.put(path, json={**payload, "expected_revision": invalid}).status_code == 400
     # The creation contract is unchanged; old PUT clients still work.
-    assert client.post("/api/projects", json={**payload, "expected_revision": 1}).status_code == 400
+    assert client.post("/api/v1/projects", json={**payload, "expected_revision": 1}).status_code == 400
     legacy = client.put(path, json=payload)
     assert legacy.status_code == 200
     assert legacy.json()["revision"] == revision + 2
     assert client.delete(path).status_code == 204
     assert client.put(path, json={**payload, "expected_revision": revision}).status_code == 404
+
+
+def test_search_engines_round_trip_through_project_and_measurement_routes(client, database_dsn):
+    collection = "/api/v1/projects"
+    payload = {"brand": "Ромашка", "site_url": "https://example.com"}
+    legacy_fields = {"yandex_enabled", "yandex_region", "yandex_depth"}
+    engine = {"provider": "yandex", "region": 225, "depth": 50}
+    assert client.put(
+        "/api/v1/settings/search", json={"api_key": "test-key", "folder_id": "test-folder"},
+    ).status_code == 200
+    created = client.post(collection, json={**payload, "search_engines": [engine]})
+    assert created.status_code == 201
+    record = created.json()
+    assert record["search_engines"] == [engine]
+    assert not legacy_fields & record.keys()
+    path = f"{collection}/{record['id']}"
+    assert client.get(path).json() == record
+    listed = client.get(collection).json()["items"][0]
+    assert set(listed) == {"id", "name", "brand", "site_url", "connections", "active_measurement"}
+
+    updated = client.put(path, json={**payload, "search_engines": []})
+    assert updated.status_code == 200
+    assert updated.json()["search_engines"] == []
+
+    # Historical settings and snapshots predate the HTTP schema and stay readable.
+    old_settings = normalize_project(project(yandex_enabled=True, yandex_region=225))
+    old_settings.pop("yandex_depth")
+    old_record = ProjectRepository(database_dsn).create(old_settings)
+    old_snapshot = snapshot(old_settings)
+    old_snapshot["yandex"] = {"region": 225, "mode": "async"}
+    run_id = MeasurementRepository(database_dsn).create(old_record["id"], old_snapshot, {})
+    historical_engine = {**engine, "depth": 10}
+    assert client.get(f"{collection}/{old_record['id']}").json()["search_engines"] == [historical_engine]
+    active = next(item for item in client.get(collection).json()["items"] if item["id"] == old_record["id"])
+    run_path = f"/api/v1/measurements/{run_id}"
+    assert active["active_measurement"] == client.get(run_path + "/progress").json()
+    for report in (
+        client.get(f"{collection}/{old_record['id']}/measurements").json()["items"][0],
+        client.get(run_path).json(),
+        client.post(run_path + "/cancel").json(),
+    ):
+        saved = report["snapshot"]
+        assert saved["search_engines"] == [{**historical_engine, "mode": "async"}]
+        assert saved["project"]["search_engines"] == [historical_engine]
+        assert "yandex" not in saved and not legacy_fields & saved["project"].keys()
+        assert "connection_ids" not in saved["project"]
+        assert saved["connections"][0]["connection_id"] == "m1"
+
+    for invalid in (
+        {"yandex_enabled": True},
+        {"search_engines": [{**engine, "provider": "unsupported"}]},
+        {"search_engines": [engine, engine]},
+        {"search_engines": [{**engine, "depth": "50"}]},
+        {"search_engines": [{**engine, "depth": 11}]},
+        {"search_engines": [{**engine, "region": 999999}]},
+    ):
+        assert client.post(collection, json={**payload, **invalid}).status_code == 400
+        assert client.put(path, json={**payload, **invalid}).status_code == 400

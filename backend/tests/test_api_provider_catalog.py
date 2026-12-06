@@ -21,16 +21,16 @@ from app.service import provider_settings
 
 
 def test_catalog_is_fixed_and_rejects_custom_fields(client):
-    response = client.get('/api/settings/providers')
+    response = client.get('/api/v1/settings/providers')
     assert response.status_code == 200
     assert [entry['id'] for entry in response.json()] == [
         'openai', 'google', 'deepseek', 'anthropic', 'xai', 'perplexity', 'yandex', 'mistral',
     ]
     assert all(not entry['configured'] and 'api_key' not in entry for entry in response.json())
-    assert client.post('/api/providers', json={'endpoint': 'https://other.example'}).status_code == 405
-    assert client.put('/api/settings/providers/other', json={'model': 'text'}).status_code == 400
+    assert client.post('/api/v1/providers', json={'endpoint': 'https://other.example'}).status_code == 405
+    assert client.put('/api/v1/settings/providers/other', json={'model': 'text'}).status_code == 400
     for fields in ({'endpoint': 'https://other.example'}, {'models': ['one', 'two']}):
-        assert client.put('/api/settings/providers/openai', json={'model': 'text', **fields}).status_code == 400
+        assert client.put('/api/v1/settings/providers/openai', json={'model': 'text', **fields}).status_code == 400
 
 
 def test_discovery_uses_form_or_saved_key_and_replacement_keeps_one_model(client, monkeypatch):
@@ -38,7 +38,7 @@ def test_discovery_uses_form_or_saved_key_and_replacement_keeps_one_model(client
               for name in ('one', 'two')]
     discover = AsyncMock(return_value=models)
     monkeypatch.setattr(provider_settings, 'list_catalog_models', discover)
-    base = '/api/settings/providers/mistral'
+    base = '/api/v1/settings/providers/mistral'
     key = 'fixture-catalog-key'
 
     response = client.post(f'{base}/models', json={'api_key': key})
@@ -56,11 +56,11 @@ def test_discovery_uses_form_or_saved_key_and_replacement_keeps_one_model(client
     assert client.put(base, json={'model': 'arbitrary'}).status_code == 400
     assert client.post(f'{base}/models', json={}).json() == models
     discover.assert_awaited_with('mistral', key, None)
-    connections = client.get('/api/providers').json()
+    connections = client.get('/api/v1/providers').json()
     assert [(entry['id'], entry['model']) for entry in connections] == [('catalog:mistral', 'two')]
-    assert key not in client.get('/api/config').text
+    assert key not in client.get('/api/v1/config').text
     assert client.delete(base).json() == {'deleted': True}
-    assert client.get('/api/providers').json() == []
+    assert client.get('/api/v1/providers').json() == []
 
 
 def test_legacy_references_block_new_measurements_and_history_is_unchanged(client, database_dsn):
@@ -86,10 +86,10 @@ def test_legacy_references_block_new_measurements_and_history_is_unchanged(clien
     ))
     measurements.finish(measurement, 'completed')
 
-    response = client.post(f"/api/projects/{project['id']}/measurements")
+    response = client.post(f"/api/v1/projects/{project['id']}/measurements")
     assert response.status_code == 400
     assert 'Выберите нейросети заново' in response.json()['detail']
-    report = client.get(f'/api/measurements/{measurement}').json()
+    report = client.get(f'/api/v1/measurements/{measurement}').json()
     assert report['snapshot']['connections'][0]['model'] == 'old-model'
     assert report['aggregates']['successful'] == 1
 
@@ -102,7 +102,7 @@ def test_discovery_errors_are_safe(client, monkeypatch, kind, upstream_status, s
     monkeypatch.setattr(provider_settings, 'list_catalog_models', AsyncMock(
         side_effect=ProviderError('Безопасное сообщение', kind=kind, status_code=upstream_status),
     ))
-    response = client.post('/api/settings/providers/google/models', json={'api_key': 'never-echo'})
+    response = client.post('/api/v1/settings/providers/google/models', json={'api_key': 'never-echo'})
     assert response.status_code == status
     assert response.json() == {'detail': 'Безопасное сообщение'}
 
@@ -117,14 +117,14 @@ def test_connection_test_uses_unsaved_form_and_checks_search_evidence(client, mo
     answer_provider.answer.return_value = SeoAnswer('Ответ', 'text', 'not_requested', (), (), model, None)
     factory = Mock(return_value=answer_provider)
     monkeypatch.setattr(provider_settings, 'build_catalog_answer_provider', factory)
-    path = '/api/settings/providers/openai/test'
+    path = '/api/v1/settings/providers/openai/test'
     credentials = {'model': model, 'api_key': 'unsaved-key'}
     assert client.post(path, json={**credentials, 'web_search': True}).status_code == 502
     factory.assert_called_with('openai', model, 'unsaved-key', None, True)
     assert client.post(path, json=credentials).json() == {'ok': True}
     factory.assert_called_with('openai', model, 'unsaved-key', None, False)
     assert answer_provider.close.call_count == 2
-    assert client.get('/api/providers').json() == []
+    assert client.get('/api/v1/providers').json() == []
 
 
 def test_catalog_measurement_uses_frozen_settings_and_records_search_cost(
@@ -163,17 +163,17 @@ def test_catalog_measurement_uses_frozen_settings_and_records_search_cost(
     judge = Mock(endpoint='https://judge.example/v1/chat/completions', model='judge')
     judge.complete = AsyncMock(return_value={'label': 'neutral', 'evidence': 'Пиццерия'})
     with make_client(seo_settings_service=Mock(build_client=Mock(return_value=judge))) as running:
-        created = running.post('/api/projects', json={
+        created = running.post('/api/v1/projects', json={
             'name': 'Пиццерия', 'brand': 'Пиццерия', 'site_url': 'https://pizza.example',
-            'queries': [{'text': 'Где заказать пиццу?'}], 'connection_ids': ['catalog:openai'],
+            'queries': [{'text': 'Где заказать пиццу?'}], 'connections': [{'connection_id': 'catalog:openai'}],
         })
         assert created.status_code == 201
-        started = running.post(f"/api/projects/{created.json()['id']}/measurements")
+        started = running.post(f"/api/v1/projects/{created.json()['id']}/measurements")
         assert started.status_code == 202
         measurement = started.json()['id']
         deadline = monotonic() + 5
         while monotonic() < deadline:
-            report = running.get(f'/api/measurements/{measurement}').json()
+            report = running.get(f'/api/v1/measurements/{measurement}').json()
             if report['status'] == 'completed':
                 break
             sleep(0.01)
@@ -182,12 +182,12 @@ def test_catalog_measurement_uses_frozen_settings_and_records_search_cost(
         saved = report['snapshot']['connections'][0]
         assert (saved['provider_id'], saved['model'], saved['answer_mode']) == ('openai', model, 'catalog_web')
         assert 'mock-key' not in json.dumps(report)
-        rows = running.get(f'/api/measurements/{measurement}/rows?kind=model').json()['items']
+        rows = running.get(f'/api/v1/measurements/{measurement}/rows?kind=model').json()['items']
         assert rows[0]['citations'][0]['url'] == 'https://pizza.example/menu'
         assert rows[0]['evidence']['search_queries'] == ['пицца']
 
         catalog.save(CatalogEntry('openai', 'gpt-5.4-mini', 'Mini'), None)
-        assert running.get(f'/api/measurements/{measurement}').json()['snapshot']['connections'][0] == saved
+        assert running.get(f'/api/v1/measurements/{measurement}').json()['snapshot']['connections'][0] == saved
     with database.connect(database_dsn) as db:
         row = db.execute("SELECT * FROM api_usage WHERE operation='model' AND measurement_id=?", (measurement,)).fetchone()
     assert (row['total_tokens'], row['search_calls'], row['cost_usd']) == (15, 1, Decimal('0.01004'))

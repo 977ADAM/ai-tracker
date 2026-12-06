@@ -1,11 +1,16 @@
-"""Project settings and dashboard summaries from saved measurements."""
+"""Project settings and active measurements."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
 from app.core.errors import ConfigurationError
-from app.domain.project_types import Page, ProjectRecord, ProjectSummary
+from app.domain.project_types import (
+    ConnectionLabel,
+    Page,
+    ProjectRecord,
+    ProjectSummary,
+)
 from app.domain.projects import normalize_project
 
 if TYPE_CHECKING:
@@ -66,26 +71,37 @@ class ProjectService:
     def get(self, id: str) -> ProjectRecord:
         return self.repository.get(id)
 
+    def _connection_names(self) -> dict[str, str]:
+        names: dict[str, str] = {}
+        for connection in self.connections.all():
+            names.setdefault(connection.id, connection.name)
+        return names
+
+    def connection_labels(self, ids: list[str], names: dict[str, str] | None = None) -> list[ConnectionLabel]:
+        if not ids:
+            return []
+        if names is None:
+            names = self._connection_names()
+        return [
+            {"connection_id": id, "name": names.get(id, "Удалённая модель")}
+            for id in ids
+        ]
+
     def list_page(self, cursor: str | None = None, limit: int = 20) -> Page[ProjectSummary]:
         result = self.repository.list_page(cursor, limit)
         items = result["items"]
-        measurements = self.measurements.dashboard_measurements([p["id"] for p in items])
-        names: dict[str, str] = {}
-        if any(p["connection_ids"] for p in items):
-            for connection in self.connections.all():
-                names.setdefault(connection.id, connection.name)
+        measurements = self.measurements.active_project_progress([p["id"] for p in items])
+        names = self._connection_names() if any(p["connection_ids"] for p in items) else {}
         summaries: list[ProjectSummary] = []
         for p in items:
-            reports = measurements.get(p["id"], {})
             summaries.append(
                 {
-                    **p,
-                    "latest_measurement": reports.get("completed"),
-                    "active_measurement": reports.get("running") or reports.get("queued"),
-                    "connections": [
-                        {"connection_id": id, "name": names.get(id, "Удалённая модель")}
-                        for id in p["connection_ids"]
-                    ],
+                    "id": p["id"],
+                    "name": p["name"],
+                    "brand": p["brand"],
+                    "site_url": p["site_url"],
+                    "active_measurement": measurements.get(p["id"]),
+                    "connections": self.connection_labels(p["connection_ids"], names),
                 }
             )
         return {"items": summaries, "cursor": result["cursor"]}

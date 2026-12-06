@@ -3,7 +3,7 @@
 from app.core import database
 from tests.test_pricing import BASE
 
-PATH = '/api/usage/report'
+PATH = '/api/v1/usage/report'
 PERIOD = {"start_date": "2026-11-30", "end_date": "2026-12-01"}
 
 
@@ -23,9 +23,9 @@ def test_empty_and_invalid_reports(client):
 
 
 def test_report_utc_boundaries_historical_cost_and_unassigned(client, database_dsn):
-    tariff = client.put('/api/pricing', json=BASE).json()['id']
+    tariff = client.put('/api/v1/pricing', json=BASE).json()['id']
     with database.connect(database_dsn) as db:
-        db.execute("INSERT INTO projects VALUES(?,?,?,?,?)", ('p', '{"brand":"Brand"}', 1, 'now', 'now'))
+        db.execute("INSERT INTO projects(id,brand,created_at,updated_at) VALUES(?,?,?,?)", ('p', 'Brand', 'now', 'now'))
         # A calculated model, a partial generation, an unpriced global probe,
         # a started search for a deleted project and a calculated free call.
         rows = [
@@ -67,7 +67,7 @@ def test_report_utc_boundaries_historical_cost_and_unassigned(client, database_d
     assert result['models']['total_groups'] == 2
     assert sum(r['attempts'] for r in result['operations']['items']) == 5
     # Updating a tariff does not rewrite the report.
-    assert client.put('/api/pricing', json=BASE | {'expected_revision': 1, 'input_per_million': '3'}).status_code == 200
+    assert client.put('/api/v1/pricing', json=BASE | {'expected_revision': 1, 'input_per_million': '3'}).status_code == 200
     assert report(client)['totals'] == total
 
 

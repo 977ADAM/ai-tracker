@@ -26,7 +26,7 @@ SEO_BODY = {
 
 
 def read_config(client) -> dict:
-    response = client.get("/api/config")
+    response = client.get("/api/v1/config")
     assert response.status_code == 200
     return response.json()
 
@@ -45,8 +45,8 @@ def test_an_empty_directory_reports_nothing_stored(client, config_dir):
 
 def test_the_document_carries_every_section(client, config_dir, settings, secrets):
     configure_model(settings, secrets)
-    assert client.put("/api/settings/seo", json=SEO_BODY).status_code == 200
-    assert client.put("/api/settings/search", json={"enabled": True, "folder_id": "folder-1"}).status_code == 200
+    assert client.put("/api/v1/settings/seo", json=SEO_BODY).status_code == 200
+    assert client.put("/api/v1/settings/search", json={"enabled": True, "folder_id": "folder-1"}).status_code == 200
 
     body = read_config(client)
     assert body["directory"] == str(config_dir)
@@ -75,7 +75,7 @@ def test_a_section_that_was_never_saved_is_null(client, settings, secrets):
 def test_a_broken_file_stays_readable_and_hides_no_other_section(client, config_dir):
     config_dir.mkdir(parents=True, exist_ok=True)
     (config_dir / "provider-catalog.json").write_text("{", encoding="utf-8")
-    assert client.put("/api/settings/seo", json=SEO_BODY).status_code == 200
+    assert client.put("/api/v1/settings/seo", json=SEO_BODY).status_code == 200
 
     document = sections(client)
 
@@ -88,7 +88,7 @@ def test_an_oversized_file_is_refused_with_a_safe_error(client, config_dir):
     config_dir.mkdir(parents=True, exist_ok=True)
     (config_dir / "provider-catalog.json").write_text("x" * (300 * 1024), encoding="utf-8")
 
-    response = client.get("/api/config")
+    response = client.get("/api/v1/config")
 
     assert response.status_code == 400
     assert response.json()["detail"] == "Файл конфигурации слишком большой"

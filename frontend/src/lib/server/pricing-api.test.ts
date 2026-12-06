@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { proxyJson } from './python-api';
 
-const path = '/api/pricing';
+const path = '/api/v1/pricing';
 const item = {
   id: 'one',
   provider: 'api.example.com',

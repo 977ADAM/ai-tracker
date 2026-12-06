@@ -15,7 +15,7 @@ def test_queued_is_active_and_can_be_cancelled_before_any_send(database_dsn):
     p = projects.create(normalize_project(project()))
     id = repo.create(p["id"], snapshot(), {}, "queued")
     assert repo.progress(id)["status"] == "queued"
-    assert repo.dashboard_measurements([p["id"]])[p["id"]]["queued"]["id"] == id
+    assert repo.active_project_progress([p["id"]])[p["id"]] == repo.progress(id)
     assert not repo.mark_sent(id, "model", (0, "m1"))
     with pytest.raises(RunConflict):
         repo.create(p["id"], snapshot(), {})

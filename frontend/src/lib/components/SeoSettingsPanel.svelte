@@ -57,7 +57,7 @@
     busy = true;
     feedback = null;
     try {
-      const response = await fetch(`${base}/api/settings/seo`, {
+      const response = await fetch(`${base}/api/v1/settings/seo`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
@@ -82,7 +82,7 @@
     busy = true;
     feedback = null;
     try {
-      const response = await fetch(`${base}/api/settings/seo/test`, { method: 'POST' });
+      const response = await fetch(`${base}/api/v1/settings/seo/test`, { method: 'POST' });
       if (!response.ok) throw new Error('request failed');
       const value = (await response.json()) as {
         ok?: unknown;
@@ -114,7 +114,7 @@
     feedback = null;
     apiKey = '';
     try {
-      const response = await fetch(`${base}/api/settings/seo/credentials`, { method: 'DELETE' });
+      const response = await fetch(`${base}/api/v1/settings/seo/credentials`, { method: 'DELETE' });
       apply(await publicState(response));
       await invalidateAll();
       feedback = {

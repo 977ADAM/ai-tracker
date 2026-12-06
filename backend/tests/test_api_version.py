@@ -16,14 +16,14 @@ from app.version import application_version
 BACKEND = Path(__file__).resolve().parents[1]
 PROJECT = BACKEND / "pyproject.toml"
 RELEASE = "0.2.0-alpha.5"
-SCHEMA_HEAD = "0009_provider_costs"
+SCHEMA_HEAD = "0011_project_prompts"
 
 
 def test_the_version_endpoint_reads_pyproject(client):
     with PROJECT.open("rb") as handle:
         expected = tomllib.load(handle)["project"]["version"]
 
-    response = client.get("/api/version")
+    response = client.get("/api/v1/version")
 
     assert response.status_code == 200
     assert response.json() == {"version": expected}

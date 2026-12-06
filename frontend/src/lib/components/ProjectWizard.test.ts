@@ -31,9 +31,8 @@ const project = {
   brand_aliases: [],
   queries: [],
   competitors: [],
-  connection_ids: [],
-  yandex_enabled: false,
-  yandex_region: 213,
+  connections: [],
+  search_engines: [],
   revision: 1,
   created_at: 'now',
   updated_at: 'now',
@@ -67,13 +66,17 @@ it('generates on opening an unfinished step and displays the search sources', as
       'https://example.ru/about',
     ),
   );
-  expect(fetch.mock.calls[0][0]).toBe('/api/projects/p1');
+  expect(fetch.mock.calls[0][0]).toBe('/api/v1/projects/p1');
   expect(JSON.parse(fetch.mock.calls[0][1].body).expected_revision).toBe(1);
-  expect(fetch.mock.calls[1][0]).toBe('/api/projects/p1/generate');
+  expect(fetch.mock.calls[1][0]).toBe('/api/v1/projects/p1/generate');
 });
 it('uses save labels when configuring an existing project', () => {
   render(ProjectWizard, {
-    initial: { ...project, queries: [{ text: 'Пицца?', category: null }], connection_ids: ['m1'] },
+    initial: {
+      ...project,
+      queries: [{ text: 'Пицца?', category: null }],
+      connections: [{ connection_id: 'm1', name: 'Model' }],
+    },
     providers: [connected],
   });
   expect(screen.getByRole('button', { name: 'Сохранить проект ›' })).toBeTruthy();
@@ -135,7 +138,7 @@ it('prevents deleting competitors while regeneration can restore them', async ()
     initial: {
       ...project,
       queries: [{ text: 'Pizza?', category: null }],
-      connection_ids: ['m1'],
+      connections: [{ connection_id: 'm1', name: 'Model' }],
       competitors: [{ brand: 'Pizza Hut', site_url: '' }],
     },
     providers: [connected],
@@ -163,7 +166,7 @@ it('uses the last saved revision and does not start a measurement on conflict', 
   const current = {
     ...project,
     queries: [{ text: 'Pizza?', category: null }],
-    connection_ids: ['m1'],
+    connections: [{ connection_id: 'm1', name: 'Model' }],
   };
   const fetcher = vi
     .fn()
@@ -209,7 +212,7 @@ it('shows the request estimate on the final step without starting a measurement'
         { text: 'Pizza?', category: null },
         { text: 'Delivery?', category: null },
       ],
-      connection_ids: ['m1'],
+      connections: [{ connection_id: 'm1', name: 'Model' }],
     },
     providers: [connected],
   });
@@ -222,7 +225,11 @@ it('shows the request estimate on the final step without starting a measurement'
 it('offers a separate optional search step and disables unconfigured systems', async () => {
   const { fireEvent } = await import('@testing-library/svelte');
   render(ProjectWizard, {
-    initial: { ...project, queries: [{ text: 'Pizza?', category: null }], connection_ids: ['m1'] },
+    initial: {
+      ...project,
+      queries: [{ text: 'Pizza?', category: null }],
+      connections: [{ connection_id: 'm1', name: 'Model' }],
+    },
     providers: [connected],
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Поисковые системы' }));
@@ -238,7 +245,7 @@ it('persists the selected Yandex depth and can skip the search step', async () =
   const current = {
     ...project,
     queries: [{ text: 'Pizza?', category: null }],
-    connection_ids: ['m1'],
+    connections: [{ connection_id: 'm1', name: 'Model' }],
   };
   const fetcher = vi.fn(async (_path: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body));
@@ -262,14 +269,13 @@ it('persists the selected Yandex depth and can skip the search step', async () =
   await fireEvent.click(screen.getByRole('button', { name: '✓ Далее' }));
   await waitFor(() => expect(screen.getByText('Шаг 7 из 7')).toBeTruthy());
   expect(JSON.parse(String(fetcher.mock.calls[0][1].body))).toMatchObject({
-    yandex_enabled: true,
-    yandex_depth: 100,
+    search_engines: [{ provider: 'yandex', region: 213, depth: 100 }],
   });
   await fireEvent.click(screen.getByRole('button', { name: 'Поисковые системы' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Пропустить' }));
   await waitFor(() => expect(screen.getByText('Шаг 7 из 7')).toBeTruthy());
   expect(JSON.parse(String(fetcher.mock.calls[1][1].body))).toMatchObject({
-    yandex_enabled: false,
+    search_engines: [],
   });
 });
 
@@ -278,7 +284,7 @@ it('shows the catalog and leaves an old connection selected until removed explic
   const current = {
     ...project,
     queries: [{ text: 'Pizza?', category: null }],
-    connection_ids: ['old-id'],
+    connections: [{ connection_id: 'old-id', name: 'Старая модель' }],
   };
   const fetcher = vi.fn(async (_path: string, init: RequestInit) =>
     Response.json({ ...current, ...JSON.parse(String(init.body)), revision: 2 }),
@@ -327,7 +333,7 @@ it('shows the catalog and leaves an old connection selected until removed explic
   await fireEvent.click(screen.getByRole('checkbox', { name: /Недоступное подключение/ }));
   await fireEvent.click(screen.getByRole('button', { name: '✓ Далее' }));
   await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(String(fetcher.mock.calls[0][1].body)).connection_ids).toEqual([
-    'catalog:openai',
+  expect(JSON.parse(String(fetcher.mock.calls[0][1].body)).connections).toEqual([
+    { connection_id: 'catalog:openai' },
   ]);
 });

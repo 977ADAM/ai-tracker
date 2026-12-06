@@ -33,7 +33,7 @@ def test_catalog_is_fixed_and_serialized_without_credentials(page, project_insta
     expect(card.get_by_label("Folder ID")).to_have_count(0)
     expect(settings.expand("ЯндексGPT / Alice AI").get_by_label("Folder ID")).to_be_visible()
 
-    response = page.request.get(project_instance + "/api/settings/providers")
+    response = page.request.get(project_instance + "/api/v1/settings/providers")
     assert response.ok
     assert {item["id"] for item in response.json()} == set(CATALOG)
     assert "api_key" not in response.text()

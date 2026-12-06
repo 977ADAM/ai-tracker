@@ -45,7 +45,7 @@
     'mt-1 block w-full rounded-md border border-line bg-panel px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-accent';
   const button =
     'rounded-md border border-line bg-panel px-3 py-2 text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40';
-  const path = () => `/api/projects/${encodeURIComponent(projectId)}/schedule`;
+  const path = () => `/api/v1/projects/${encodeURIComponent(projectId)}/schedule`;
   let payload = $derived(schedulePayload(draft));
   let payloadKey = $derived(JSON.stringify(payload));
   let changed = $derived(

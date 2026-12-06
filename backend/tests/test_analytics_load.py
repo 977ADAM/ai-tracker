@@ -97,7 +97,7 @@ def test_300k_postgresql_load(database_dsn):
     snap, rows, saved = workload()
     created = saved['created_at']
     with database.connect(database_dsn) as db:
-        db.execute('INSERT INTO projects VALUES(?,?,?,?,?)', ('p', '{}', 1, created, created))
+        db.execute('INSERT INTO projects(id,created_at,updated_at) VALUES(?,?,?)', ('p', created, created))
         db.execute('''INSERT INTO project_measurements
             (id, project_id, snapshot_json, comparison_key, estimate_json, status, created_at, finished_at)
             SELECT 'load-' || lpad(i::text, 4, '0'), 'p', ?, 'load-series', ?, 'completed', ?, ?

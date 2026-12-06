@@ -1,16 +1,16 @@
 export type ApiPath =
-  | '/api/pricing'
-  | '/api/usage/report'
-  | '/api/config'
-  | '/api/version'
-  | '/api/providers'
-  | '/api/settings/providers'
-  | '/api/settings/search'
-  | '/api/settings/search/credentials'
-  | '/api/settings/seo'
-  | '/api/settings/seo/credentials'
-  | '/api/settings/seo/test'
-  | `/api/settings/providers/${string}`;
+  | '/api/v1/pricing'
+  | '/api/v1/usage/report'
+  | '/api/v1/config'
+  | '/api/v1/version'
+  | '/api/v1/providers'
+  | '/api/v1/settings/providers'
+  | '/api/v1/settings/search'
+  | '/api/v1/settings/search/credentials'
+  | '/api/v1/settings/seo'
+  | '/api/v1/settings/seo/credentials'
+  | '/api/v1/settings/seo/test'
+  | `/api/v1/settings/providers/${string}`;
 
 export type ProviderId =
   'openai' | 'google' | 'deepseek' | 'anthropic' | 'xai' | 'perplexity' | 'yandex' | 'mistral';

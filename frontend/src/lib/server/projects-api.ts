@@ -8,7 +8,7 @@ import {
 } from './analytics-export-api';
 import type {
   Project,
-  ProjectInput,
+  ProjectSearchEngine,
   ProjectSummary,
   Measurement,
   MeasurementProgress,
@@ -59,12 +59,14 @@ const query = (v: unknown) => {
   const r = obj(v);
   return { text: str(r.text), category: nullable(r.category), group: nullable(r.group) };
 };
-function searchDepth(v: unknown): number {
-  const depth = v === undefined ? 10 : num(v);
+function searchEngine(v: unknown): ProjectSearchEngine {
+  const { provider, region, depth: rawDepth } = obj(v);
+  if (provider !== 'yandex') throw new Error('Некорректная поисковая система');
+  const depth = num(rawDepth);
   if (![10, 20, 50, 100].includes(depth)) throw new Error('Некорректная глубина поиска');
-  return depth;
+  return { provider, region: num(region), depth };
 }
-function publicInput(v: unknown): ProjectInput {
+function publicProjectSettings(v: unknown): Measurement['snapshot']['project'] {
   const r = obj(v);
   return {
     name: str(r.name),
@@ -75,20 +77,24 @@ function publicInput(v: unknown): ProjectInput {
     brand_aliases: r.brand_aliases === undefined ? [] : arr(r.brand_aliases, str),
     competitors: arr(r.competitors, competitor),
     queries: arr(r.queries, query),
-    connection_ids: arr(r.connection_ids, str),
-    yandex_enabled: bool(r.yandex_enabled),
-    yandex_region: num(r.yandex_region),
-    yandex_depth: searchDepth(r.yandex_depth),
+    search_engines: arr(r.search_engines, searchEngine),
   };
+}
+function connectionLabels(v: unknown): Project['connections'] {
+  return arr(v, (entry) => {
+    const connection = obj(entry);
+    return { connection_id: str(connection.connection_id), name: str(connection.name) };
+  });
 }
 export function publicProject(v: unknown): Project {
   const r = obj(v);
   return {
-    ...publicInput(r),
+    ...publicProjectSettings(r),
     id: str(r.id),
     revision: num(r.revision),
     created_at: str(r.created_at),
     updated_at: str(r.updated_at),
+    connections: connectionLabels(r.connections),
   };
 }
 function sentiment(v: unknown) {
@@ -202,7 +208,6 @@ export function publicMeasurement(v: unknown): Measurement {
   const r = obj(v),
     s = obj(r.snapshot),
     c = obj(s.classifier),
-    y = s.yandex == null ? null : obj(s.yandex),
     e = obj(r.estimate);
   return {
     id: str(r.id),
@@ -218,7 +223,7 @@ export function publicMeasurement(v: unknown): Measurement {
       search_calls: num(e.search_calls),
     },
     snapshot: {
-      project: publicInput(s.project),
+      project: publicProjectSettings(s.project),
       connections: arr(s.connections, (v) => {
         const c = obj(v);
         return {
@@ -238,7 +243,10 @@ export function publicMeasurement(v: unknown): Measurement {
         model: str(c.model),
         prompt_version: str(c.prompt_version),
       },
-      yandex: y ? { region: num(y.region), mode: str(y.mode), depth: searchDepth(y.depth) } : null,
+      search_engines: arr(s.search_engines, (v) => ({
+        ...searchEngine(v),
+        mode: str(obj(v).mode),
+      })),
       metric_version: str(s.metric_version),
     },
     progress: progress(r.progress),
@@ -249,15 +257,13 @@ export function publicMeasurement(v: unknown): Measurement {
 export function publicProjectSummary(v: unknown): ProjectSummary {
   const r = obj(v);
   return {
-    ...publicProject(r),
-    connections: arr(r.connections, (v) => {
-      const c = obj(v);
-      return { connection_id: str(c.connection_id), name: str(c.name) };
-    }),
-    latest_measurement:
-      r.latest_measurement == null ? null : publicMeasurement(r.latest_measurement),
+    id: str(r.id),
+    name: str(r.name),
+    brand: str(r.brand),
+    site_url: str(r.site_url),
+    connections: connectionLabels(r.connections),
     active_measurement:
-      r.active_measurement == null ? null : publicMeasurement(r.active_measurement),
+      r.active_measurement == null ? null : publicMeasurementProgress(r.active_measurement),
   };
 }
 function page<T>(v: unknown, parse: (v: unknown) => T): Page<T> {
@@ -330,10 +336,10 @@ function searchRow(v: unknown): SearchRow {
 }
 export function projectPath(id?: string): string {
   if (id != null && !/^[a-zA-Z0-9_-]{1,100}$/.test(id)) throw new Error('Некорректный проект');
-  return '/api/projects' + (id ? '/' + id : '');
+  return '/api/v1/projects' + (id ? '/' + id : '');
 }
 const pathPattern =
-  /^\/api\/(?:projects(?:\/[a-zA-Z0-9_-]{1,100}(?:\/(?:measurements|generate|budget|schedule(?:\/(?:preview|runs))?))?)?|measurements\/[a-zA-Z0-9_-]{1,100}(?:\/rows|\/cancel|\/progress)?)(?:\?[^#]*)?$/;
+  /^\/api\/v1\/(?:projects(?:\/[a-zA-Z0-9_-]{1,100}(?:\/(?:measurements|generate|budget|schedule(?:\/(?:preview|runs))?))?)?|measurements\/[a-zA-Z0-9_-]{1,100}(?:\/rows|\/cancel|\/progress)?)(?:\?[^#]*)?$/;
 function validatePath(path: string, method: string) {
   // Match the raw path before URL normalization (no traversal or fragments).
   if (analyticsExportRoute.test(path.split('?')[0])) {
@@ -364,14 +370,14 @@ function validatePath(path: string, method: string) {
   )
     throw new Error('Некорректная детализация');
   if ((u.searchParams.get('cursor') || '').length > 1000) throw new Error('Некорректный курсор');
-  const collection = u.pathname === '/api/projects';
+  const collection = u.pathname === '/api/v1/projects';
   const history = u.pathname.endsWith('/measurements');
   const cancel = u.pathname.endsWith('/cancel');
   const generate = u.pathname.endsWith('/generate');
-  const importPrompts = u.pathname === '/api/projects/import-prompts';
+  const importPrompts = u.pathname === '/api/v1/projects/import-prompts';
   const progressOnly = u.pathname.endsWith('/progress');
-  const budget = /^\/api\/projects\/[^/]+\/budget$/.test(u.pathname);
-  const schedule = /^\/api\/projects\/[^/]+\/schedule$/.test(u.pathname);
+  const budget = /^\/api\/v1\/projects\/[^/]+\/budget$/.test(u.pathname);
+  const schedule = /^\/api\/v1\/projects\/[^/]+\/schedule$/.test(u.pathname);
   const schedulePreview = u.pathname.endsWith('/schedule/preview');
   const scheduleRuns = u.pathname.endsWith('/schedule/runs');
   if ((progressOnly || budget || schedule || schedulePreview) && u.search)
@@ -381,7 +387,7 @@ function validatePath(path: string, method: string) {
   else if (budget || schedule) allowed = ['GET', 'PUT'];
   else if (schedulePreview || cancel || generate || importPrompts) allowed = ['POST'];
   else if (history || collection) allowed = ['GET', 'POST'];
-  else if (u.pathname.startsWith('/api/projects/')) allowed = ['GET', 'PUT', 'DELETE'];
+  else if (u.pathname.startsWith('/api/v1/projects/')) allowed = ['GET', 'PUT', 'DELETE'];
   else allowed = ['GET', 'DELETE'];
   if (!allowed.includes(method) || (method !== 'GET' && u.search))
     throw new Error('Недопустимый метод');
@@ -461,11 +467,11 @@ export function publicBudget(value: unknown): BudgetResponse {
 function projection(path: string, value: unknown, method: string): unknown {
   const u = new URL(path, 'http://local');
   if (analyticsPath.test(u.pathname)) return publicAnalytics(u.pathname, value);
-  if (/^\/api\/projects\/[^/]+\/budget$/.test(u.pathname)) return publicBudget(value);
-  if (/^\/api\/projects\/[^/]+\/schedule$/.test(u.pathname)) return publicSchedule(value);
+  if (/^\/api\/v1\/projects\/[^/]+\/budget$/.test(u.pathname)) return publicBudget(value);
+  if (/^\/api\/v1\/projects\/[^/]+\/schedule$/.test(u.pathname)) return publicSchedule(value);
   if (u.pathname.endsWith('/schedule/preview')) return publicSchedulePreview(value);
   if (u.pathname.endsWith('/schedule/runs')) return page(value, publicScheduleRun);
-  if (u.pathname === '/api/projects/import-prompts') {
+  if (u.pathname === '/api/v1/projects/import-prompts') {
     const r = obj(value);
     return { queries: arr(r.queries, query) };
   }
@@ -535,9 +541,11 @@ function projection(path: string, value: unknown, method: string): unknown {
       },
     };
   }
-  if (u.pathname === '/api/projects')
+  if (u.pathname === '/api/v1/projects')
     return method === 'GET' ? page(value, publicProjectSummary) : publicProject(value);
-  return u.pathname.startsWith('/api/projects/') ? publicProject(value) : publicMeasurement(value);
+  return u.pathname.startsWith('/api/v1/projects/')
+    ? publicProject(value)
+    : publicMeasurement(value);
 }
 async function upstream(path: string, init: RequestInit = {}) {
   const dashboard = analyticsPath.exec(path.split('?')[0])?.[2] === 'dashboard';
@@ -576,7 +584,7 @@ export async function proxyProjects(
   }
   if (analyticsExportRoute.test(path.split('?')[0])) return proxyAnalyticsExport(request, path);
   let body: string | undefined;
-  const maxBody = path === '/api/projects/import-prompts' ? 512 * 1024 : 65536;
+  const maxBody = path === '/api/v1/projects/import-prompts' ? 512 * 1024 : 65536;
   if (method !== 'GET') {
     if (!sameOriginRequest(request)) return json({ detail: 'Недопустимый источник запроса' }, 403);
     const bodyless =
@@ -629,7 +637,7 @@ export async function getProjectsResource<T>(path: string, parse: (v: unknown) =
 export async function loadProjectsData(cursor: string | null = null) {
   try {
     const projects = await getProjectsResource(
-      '/api/projects' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
+      '/api/v1/projects' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
       (v) => page(v, publicProjectSummary),
     );
     return { projects, projectsError: '' };

@@ -56,7 +56,7 @@ describe('the same-origin guard of a state-changing request', () => {
   it('accepts the address the browser opened, not only the configured one', () => {
     // The container is opened at 127.0.0.1:3000 while ORIGIN is localhost:3000:
     // both are the same server, and only the request knows which one was used.
-    const request = new Request('http://localhost:3000/api/settings/providers', {
+    const request = new Request('http://localhost:3000/api/v1/settings/providers', {
       method: 'POST',
       headers: { origin: 'http://127.0.0.1:3000', host: '127.0.0.1:3000' },
     });
@@ -65,7 +65,7 @@ describe('the same-origin guard of a state-changing request', () => {
   });
 
   it('falls back to the configured address when no Host header is set', () => {
-    const request = new Request('http://127.0.0.1:5173/api/settings/search', {
+    const request = new Request('http://127.0.0.1:5173/api/v1/settings/search', {
       method: 'PUT',
       headers: { origin: 'http://127.0.0.1:5173' },
     });
@@ -73,7 +73,7 @@ describe('the same-origin guard of a state-changing request', () => {
     expect(sameOriginRequest(request)).toBe(true);
     expect(
       sameOriginRequest(
-        new Request('http://127.0.0.1:5173/api/settings/search', {
+        new Request('http://127.0.0.1:5173/api/v1/settings/search', {
           method: 'PUT',
           headers: { origin: 'http://localhost:5173' },
         }),
@@ -82,11 +82,11 @@ describe('the same-origin guard of a state-changing request', () => {
   });
 
   it('refuses another site and a request without a usable Origin', () => {
-    const crossSite = new Request('http://127.0.0.1:5173/api/settings/providers', {
+    const crossSite = new Request('http://127.0.0.1:5173/api/v1/settings/providers', {
       method: 'POST',
       headers: { origin: 'https://other.example', host: '127.0.0.1:5173' },
     });
-    const broken = new Request('http://127.0.0.1:5173/api/settings/providers', {
+    const broken = new Request('http://127.0.0.1:5173/api/v1/settings/providers', {
       method: 'POST',
       headers: { origin: 'not a url', host: '127.0.0.1:5173' },
     });
@@ -96,7 +96,9 @@ describe('the same-origin guard of a state-changing request', () => {
   });
 
   it('treats a request without an Origin as same-origin', () => {
-    const request = new Request('http://127.0.0.1:5173/api/settings/providers', { method: 'POST' });
+    const request = new Request('http://127.0.0.1:5173/api/v1/settings/providers', {
+      method: 'POST',
+    });
 
     expect(sameOriginRequest(request)).toBe(true);
   });
@@ -132,7 +134,7 @@ describe('the Python API origin guard', () => {
     vi.stubEnv('AI_TRACKER_API_URL', 'https://backend:8000');
     expect(() => apiOrigin()).toThrow('Invalid Python API origin');
 
-    vi.stubEnv('AI_TRACKER_API_URL', 'http://backend:8000/api/providers');
+    vi.stubEnv('AI_TRACKER_API_URL', 'http://backend:8000/api/v1/providers');
     expect(() => apiOrigin()).toThrow('Invalid Python API origin');
 
     vi.stubEnv('AI_TRACKER_API_URL', 'http://user:secret@backend:8000');
@@ -175,24 +177,24 @@ describe('search settings BFF', () => {
     );
     vi.stubGlobal('fetch', fetchSpy);
     const get = await proxyJson(
-      new Request('http://127.0.0.1:5173/api/settings/search'),
-      '/api/settings/search',
+      new Request('http://127.0.0.1:5173/api/v1/settings/search'),
+      '/api/v1/settings/search',
       'GET',
     );
     expect(get.status).toBe(200);
     expect(await get.json()).toEqual(publicSearchState);
     const put = await proxyJson(
-      new Request('http://127.0.0.1:5173/api/settings/search', {
+      new Request('http://127.0.0.1:5173/api/v1/settings/search', {
         method: 'PUT',
         headers: { origin: 'http://127.0.0.1:5173', 'content-type': 'application/json' },
         body: JSON.stringify({ enabled: false, api_key: 'new-key' }),
       }),
-      '/api/settings/search',
+      '/api/v1/settings/search',
       'PUT',
     );
     expect(await put.json()).toEqual(publicSearchState);
     expect(fetchSpy).toHaveBeenLastCalledWith(
-      'http://127.0.0.1:8000/api/settings/search',
+      'http://127.0.0.1:8000/api/v1/settings/search',
       expect.objectContaining({
         method: 'PUT',
         body: JSON.stringify({ enabled: false, api_key: 'new-key' }),
@@ -208,14 +210,14 @@ describe('search settings BFF', () => {
     );
     vi.stubGlobal('fetch', fetchSpy);
     const response = await proxyJson(
-      new Request('http://127.0.0.1:5173/api/settings/search/credentials', { method: 'DELETE' }),
-      '/api/settings/search/credentials',
+      new Request('http://127.0.0.1:5173/api/v1/settings/search/credentials', { method: 'DELETE' }),
+      '/api/v1/settings/search/credentials',
       'DELETE',
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(publicSearchState);
     expect(fetchSpy).toHaveBeenCalledWith(
-      'http://127.0.0.1:8000/api/settings/search/credentials',
+      'http://127.0.0.1:8000/api/v1/settings/search/credentials',
       expect.objectContaining({ method: 'DELETE', body: undefined }),
     );
   });
@@ -223,24 +225,24 @@ describe('search settings BFF', () => {
   it('blocks cross-origin writes and unsupported settings methods', async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
-    const forged = new Request('http://127.0.0.1:5173/api/settings/search', {
+    const forged = new Request('http://127.0.0.1:5173/api/v1/settings/search', {
       method: 'PUT',
       headers: { origin: 'https://other.example', 'content-type': 'application/json' },
       body: '{}',
     });
-    expect((await proxyJson(forged, '/api/settings/search', 'PUT')).status).toBe(403);
-    const forgedDelete = new Request('http://127.0.0.1:5173/api/settings/search/credentials', {
+    expect((await proxyJson(forged, '/api/v1/settings/search', 'PUT')).status).toBe(403);
+    const forgedDelete = new Request('http://127.0.0.1:5173/api/v1/settings/search/credentials', {
       method: 'DELETE',
       headers: { origin: 'https://other.example' },
     });
     expect(
-      (await proxyJson(forgedDelete, '/api/settings/search/credentials', 'DELETE')).status,
+      (await proxyJson(forgedDelete, '/api/v1/settings/search/credentials', 'DELETE')).status,
     ).toBe(403);
     expect(
       (
         await proxyJson(
-          new Request('http://127.0.0.1:5173/api/settings/search'),
-          '/api/settings/search',
+          new Request('http://127.0.0.1:5173/api/v1/settings/search'),
+          '/api/v1/settings/search',
           'DELETE',
         )
       ).status,
@@ -265,11 +267,11 @@ describe('search settings BFF', () => {
           }),
         ),
     );
-    const request = new Request('http://127.0.0.1:5173/api/settings/search');
-    const malformed = await proxyJson(request, '/api/settings/search', 'GET');
+    const request = new Request('http://127.0.0.1:5173/api/v1/settings/search');
+    const malformed = await proxyJson(request, '/api/v1/settings/search', 'GET');
     expect(malformed.status).toBe(502);
     expect(await malformed.text()).not.toContain('secret');
-    const failed = await proxyJson(request, '/api/settings/search', 'GET');
+    const failed = await proxyJson(request, '/api/v1/settings/search', 'GET');
     expect(failed.status).toBe(500);
     expect(await failed.text()).not.toContain('secret-key');
   });
@@ -278,9 +280,9 @@ describe('search settings BFF', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
-        if (String(url).endsWith('/api/settings/search'))
+        if (String(url).endsWith('/api/v1/settings/search'))
           return Promise.resolve(new Response('nope', { status: 500 }));
-        if (String(url).endsWith('/api/settings/providers'))
+        if (String(url).endsWith('/api/v1/settings/providers'))
           return Promise.resolve(Response.json(catalog));
         return Promise.resolve(
           new Response(
@@ -310,7 +312,7 @@ describe('search settings BFF', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
-        if (String(url).endsWith('/api/settings/search'))
+        if (String(url).endsWith('/api/v1/settings/search'))
           return Promise.resolve(
             new Response(
               JSON.stringify({
@@ -341,7 +343,7 @@ describe('provider settings BFF', () => {
   });
 
   it('allows only catalog provider IDs in settings item paths', () => {
-    expect(settingsProviderPath('openai')).toBe('/api/settings/providers/openai');
+    expect(settingsProviderPath('openai')).toBe('/api/v1/settings/providers/openai');
     expect(() => settingsProviderPath('custom')).toThrow();
     expect(() => settingsProviderPath('../check')).toThrow();
   });
@@ -394,8 +396,8 @@ describe('provider settings BFF', () => {
       ),
     );
     const response = await proxyJson(
-      new Request('http://127.0.0.1:5173/api/config'),
-      '/api/config',
+      new Request('http://127.0.0.1:5173/api/v1/config'),
+      '/api/v1/config',
       'GET',
     );
     expect(response.status).toBe(200);
@@ -416,8 +418,8 @@ describe('provider settings BFF', () => {
       ),
     );
     const response = await proxyJson(
-      new Request('http://127.0.0.1:5173/api/version'),
-      '/api/version',
+      new Request('http://127.0.0.1:5173/api/v1/version'),
+      '/api/v1/version',
       'GET',
     );
     expect(response.status).toBe(200);
@@ -432,7 +434,7 @@ describe('provider settings BFF', () => {
       )
       .mockImplementationOnce(() => Promise.resolve(Response.json(catalog.slice(1))));
     vi.stubGlobal('fetch', fetch);
-    const path = '/api/settings/providers';
+    const path = '/api/v1/settings/providers';
     const response = await proxyJson(new Request('http://127.0.0.1:5173' + path), path, 'GET');
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(catalog);
@@ -445,7 +447,7 @@ describe('provider settings BFF', () => {
     const model = { id: 'm', name: 'Model M', search_mode: 'optional', search_reason: null };
     const fetch = vi.fn().mockResolvedValue(Response.json([{ ...model, api_key: 'secret' }]));
     vi.stubGlobal('fetch', fetch);
-    const path = '/api/settings/providers/openai/models';
+    const path = '/api/v1/settings/providers/openai/models';
     const request = new Request('http://127.0.0.1:5173' + path, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -466,7 +468,7 @@ describe('provider settings BFF', () => {
   ])('rejects invalid provider settings at the BFF (%s)', async (_label, override) => {
     const fetch = vi.fn().mockResolvedValue(Response.json({}));
     vi.stubGlobal('fetch', fetch);
-    const path = '/api/settings/providers/openai';
+    const path = '/api/v1/settings/providers/openai';
     const response = await proxyJson(
       new Request('http://127.0.0.1:5173' + path, {
         method: 'PUT',
@@ -491,7 +493,7 @@ describe('provider settings BFF', () => {
             Response.json({ detail: 'Backend detail echoed draft-key' }, { status }),
           ),
       );
-      const path = '/api/settings/providers/openai/models';
+      const path = '/api/v1/settings/providers/openai/models';
       const response = await proxyJson(
         new Request('http://127.0.0.1:5173' + path, {
           method: 'POST',
@@ -509,7 +511,7 @@ describe('provider settings BFF', () => {
   it('rejects writes to the retired collection endpoints', async () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
-    for (const path of ['/api/settings/providers', '/api/providers'] as const) {
+    for (const path of ['/api/v1/settings/providers', '/api/v1/providers'] as const) {
       expect(
         (
           await proxyJson(
@@ -528,24 +530,27 @@ describe('provider settings BFF', () => {
   it('blocks cross-origin settings writes before reaching Python', async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
-    const request = new Request('http://127.0.0.1:5173/api/settings/providers/openai/models', {
+    const request = new Request('http://127.0.0.1:5173/api/v1/settings/providers/openai/models', {
       method: 'POST',
       headers: { origin: 'https://other.example', 'content-type': 'application/json' },
       body: '{}',
     });
-    const response = await proxyJson(request, '/api/settings/providers/openai/models', 'POST');
+    const response = await proxyJson(request, '/api/v1/settings/providers/openai/models', 'POST');
     expect(response.status).toBe(403);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('rejects oversized writes and non-JSON upstream responses', async () => {
-    const largeRequest = new Request('http://127.0.0.1:5173/api/settings/providers/openai/models', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ data: 'x'.repeat(65_536) }),
-    });
+    const largeRequest = new Request(
+      'http://127.0.0.1:5173/api/v1/settings/providers/openai/models',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ data: 'x'.repeat(65_536) }),
+      },
+    );
     expect(
-      (await proxyJson(largeRequest, '/api/settings/providers/openai/models', 'POST')).status,
+      (await proxyJson(largeRequest, '/api/v1/settings/providers/openai/models', 'POST')).status,
     ).toBe(413);
     vi.stubGlobal(
       'fetch',
@@ -556,8 +561,8 @@ describe('provider settings BFF', () => {
         ),
     );
     const response = await proxyJson(
-      new Request('http://127.0.0.1:5173/api/settings/providers'),
-      '/api/settings/providers',
+      new Request('http://127.0.0.1:5173/api/v1/settings/providers'),
+      '/api/v1/settings/providers',
       'GET',
     );
     expect(response.status).toBe(502);
@@ -619,15 +624,15 @@ describe('SEO BFF', () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
     for (const path of [
-      '/api/settings/seo/other',
-      '/api/seo/analyses/',
-      '/api/seo/chats',
-      '/api/seo/chats/chat-1/messages',
+      '/api/v1/settings/seo/other',
+      '/api/v1/seo/analyses/',
+      '/api/v1/seo/chats',
+      '/api/v1/seo/chats/chat-1/messages',
     ] as const) {
       expect(
         (
           await proxyJson(
-            new Request('http://127.0.0.1:5173/api/settings/seo'),
+            new Request('http://127.0.0.1:5173/api/v1/settings/seo'),
             path as ApiPath,
             'GET',
           )
@@ -638,8 +643,8 @@ describe('SEO BFF', () => {
     expect(
       (
         await proxyJson(
-          new Request('http://127.0.0.1:5173/api/settings/seo'),
-          '/api/settings/seo',
+          new Request('http://127.0.0.1:5173/api/v1/settings/seo'),
+          '/api/v1/settings/seo',
           'DELETE',
         )
       ).status,
@@ -647,8 +652,8 @@ describe('SEO BFF', () => {
     expect(
       (
         await proxyJson(
-          new Request('http://127.0.0.1:5173/api/settings/seo/test'),
-          '/api/settings/seo/test',
+          new Request('http://127.0.0.1:5173/api/v1/settings/seo/test'),
+          '/api/v1/settings/seo/test',
           'GET',
         )
       ).status,
@@ -657,10 +662,10 @@ describe('SEO BFF', () => {
   });
 
   it('keeps the SEO connection test out of the shared short timeout', () => {
-    expect(apiTimeoutMs('/api/settings/seo/test')).toBe(SEO_SETTINGS_TEST_TIMEOUT_MS);
+    expect(apiTimeoutMs('/api/v1/settings/seo/test')).toBe(SEO_SETTINGS_TEST_TIMEOUT_MS);
     expect(SEO_SETTINGS_TEST_TIMEOUT_MS).toBeGreaterThan(DEFAULT_TIMEOUT_MS);
-    expect(apiTimeoutMs('/api/providers')).toBe(DEFAULT_TIMEOUT_MS);
-    expect(apiTimeoutMs('/api/settings/search')).toBe(DEFAULT_TIMEOUT_MS);
+    expect(apiTimeoutMs('/api/v1/providers')).toBe(DEFAULT_TIMEOUT_MS);
+    expect(apiTimeoutMs('/api/v1/settings/search')).toBe(DEFAULT_TIMEOUT_MS);
   });
 
   it('proxies settings GET, PUT and credentials DELETE with an exact safe response', async () => {
@@ -677,32 +682,32 @@ describe('SEO BFF', () => {
     );
     vi.stubGlobal('fetch', fetchSpy);
     const get = await proxyJson(
-      new Request('http://127.0.0.1:5173/api/settings/seo'),
-      '/api/settings/seo',
+      new Request('http://127.0.0.1:5173/api/v1/settings/seo'),
+      '/api/v1/settings/seo',
       'GET',
     );
     expect(get.status).toBe(200);
     expect(await get.json()).toEqual(publicSeoState);
     const put = await proxyJson(
-      new Request('http://127.0.0.1:5173/api/settings/seo', {
+      new Request('http://127.0.0.1:5173/api/v1/settings/seo', {
         method: 'PUT',
         headers: { origin: 'http://127.0.0.1:5173', 'content-type': 'application/json' },
         body: JSON.stringify({ endpoint: publicSeoState.endpoint, model: publicSeoState.model }),
       }),
-      '/api/settings/seo',
+      '/api/v1/settings/seo',
       'PUT',
     );
     expect(await put.json()).toEqual(publicSeoState);
     expect(fetchSpy).toHaveBeenLastCalledWith(
-      'http://127.0.0.1:8000/api/settings/seo',
+      'http://127.0.0.1:8000/api/v1/settings/seo',
       expect.objectContaining({
         method: 'PUT',
         body: JSON.stringify({ endpoint: publicSeoState.endpoint, model: publicSeoState.model }),
       }),
     );
     const reset = await proxyJson(
-      new Request('http://127.0.0.1:5173/api/settings/seo/credentials', { method: 'DELETE' }),
-      '/api/settings/seo/credentials',
+      new Request('http://127.0.0.1:5173/api/v1/settings/seo/credentials', { method: 'DELETE' }),
+      '/api/v1/settings/seo/credentials',
       'DELETE',
     );
     expect(reset.status).toBe(200);
@@ -723,15 +728,17 @@ describe('SEO BFF', () => {
         }),
       );
     vi.stubGlobal('fetch', fetchSpy);
-    const request = new Request('http://127.0.0.1:5173/api/settings/seo/test', { method: 'POST' });
-    const ok = await proxyJson(request, '/api/settings/seo/test', 'POST');
+    const request = new Request('http://127.0.0.1:5173/api/v1/settings/seo/test', {
+      method: 'POST',
+    });
+    const ok = await proxyJson(request, '/api/v1/settings/seo/test', 'POST');
     expect(ok.status).toBe(200);
     expect(await ok.json()).toEqual({ ok: true, model: 'seo-model', error: null });
     expect(fetchSpy).toHaveBeenLastCalledWith(
-      'http://127.0.0.1:8000/api/settings/seo/test',
+      'http://127.0.0.1:8000/api/v1/settings/seo/test',
       expect.objectContaining({ method: 'POST', body: undefined }),
     );
-    const failed = await proxyJson(request, '/api/settings/seo/test', 'POST');
+    const failed = await proxyJson(request, '/api/v1/settings/seo/test', 'POST');
     expect(await failed.json()).toEqual({
       ok: false,
       model: null,
@@ -750,8 +757,8 @@ describe('SEO BFF', () => {
       ),
     );
     const response = await proxyJson(
-      new Request('http://127.0.0.1:5173/api/settings/seo'),
-      '/api/settings/seo',
+      new Request('http://127.0.0.1:5173/api/v1/settings/seo'),
+      '/api/v1/settings/seo',
       'GET',
     );
     expect(response.status).toBe(500);
@@ -761,12 +768,12 @@ describe('SEO BFF', () => {
   it('blocks cross-origin SEO writes before reaching Python', async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
-    const forged = new Request('http://127.0.0.1:5173/api/settings/seo', {
+    const forged = new Request('http://127.0.0.1:5173/api/v1/settings/seo', {
       method: 'PUT',
       headers: { origin: 'https://other.example', 'content-type': 'application/json' },
       body: '{}',
     });
-    expect((await proxyJson(forged, '/api/settings/seo', 'PUT')).status).toBe(403);
+    expect((await proxyJson(forged, '/api/v1/settings/seo', 'PUT')).status).toBe(403);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -774,7 +781,7 @@ describe('SEO BFF', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
-        if (String(url).endsWith('/api/settings/seo'))
+        if (String(url).endsWith('/api/v1/settings/seo'))
           return Promise.resolve(
             new Response(
               JSON.stringify({
@@ -784,7 +791,7 @@ describe('SEO BFF', () => {
               { headers: { 'content-type': 'application/json' } },
             ),
           );
-        if (String(url).endsWith('/api/settings/search'))
+        if (String(url).endsWith('/api/v1/settings/search'))
           return Promise.resolve(new Response('nope', { status: 500 }));
         return Promise.resolve(new Response('nope', { status: 500 }));
       }),
@@ -801,9 +808,9 @@ describe('SEO BFF', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
-        if (String(url).endsWith('/api/settings/seo'))
+        if (String(url).endsWith('/api/v1/settings/seo'))
           return Promise.resolve(new Response('nope', { status: 500 }));
-        if (String(url).endsWith('/api/settings/search'))
+        if (String(url).endsWith('/api/v1/settings/search'))
           return Promise.resolve(
             new Response(
               JSON.stringify({
@@ -812,7 +819,7 @@ describe('SEO BFF', () => {
               { headers: { 'content-type': 'application/json' } },
             ),
           );
-        if (String(url).endsWith('/api/settings/providers'))
+        if (String(url).endsWith('/api/v1/settings/providers'))
           return Promise.resolve(Response.json(catalog));
         return Promise.resolve(
           new Response(
@@ -848,11 +855,11 @@ describe('the layout data the pages consume', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
-        if (String(url).endsWith('/api/settings/providers'))
+        if (String(url).endsWith('/api/v1/settings/providers'))
           return Promise.resolve(jsonResponse(catalog));
-        if (String(url).endsWith('/api/settings/search'))
+        if (String(url).endsWith('/api/v1/settings/search'))
           return Promise.resolve(jsonResponse(publicSearchState));
-        if (String(url).endsWith('/api/settings/seo'))
+        if (String(url).endsWith('/api/v1/settings/seo'))
           return Promise.resolve(
             jsonResponse({
               endpoint: 'https://api.example.com/chat/completions',
@@ -863,7 +870,7 @@ describe('the layout data the pages consume', () => {
               api_key_source: 'ui',
             }),
           );
-        if (String(url).endsWith('/api/version'))
+        if (String(url).endsWith('/api/v1/version'))
           return Promise.resolve(jsonResponse({ version: '0.2.0-alpha.2' }));
         return Promise.resolve(new Response('nope', { status: 500 }));
       }),
@@ -908,7 +915,12 @@ describe('retired compatibility surface', () => {
   it('rejects the retired paths before any upstream call', async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
-    for (const path of ['/api/runs', '/api/check', '/api/form', '/api/search/regions'] as never[]) {
+    for (const path of [
+      '/api/v1/runs',
+      '/api/v1/check',
+      '/api/v1/form',
+      '/api/v1/search/regions',
+    ] as never[]) {
       const response = await proxyJson(new Request('http://127.0.0.1:5173/'), path, 'GET');
       expect(response.status).toBe(400);
     }

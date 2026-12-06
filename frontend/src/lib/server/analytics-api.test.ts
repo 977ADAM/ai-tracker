@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { proxyProjects } from './projects-api';
 
-const path = '/api/projects/p/analytics';
+const path = '/api/v1/projects/p/analytics';
 const base = {
   project_id: 'p',
   metric_version: 'project-metrics-v2',

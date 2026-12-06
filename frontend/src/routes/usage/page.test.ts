@@ -57,7 +57,7 @@ it('links to all breakdowns and preserves decimal costs and unknown values', asy
   expect(within(summary).getByText('$0.00001234')).toBeTruthy();
   expect(within(summary).getByText('—', { exact: true })).toBeTruthy();
   expect(within(summary).getByText('0', { exact: true })).toBeTruthy();
-  expect(request).toHaveBeenCalledWith('/api/usage/report', 'POST', fixture().query);
+  expect(request).toHaveBeenCalledWith('/api/v1/usage/report', 'POST', fixture().query);
 });
 
 it('shows a request error and allows retrying without dropping the filters', async () => {

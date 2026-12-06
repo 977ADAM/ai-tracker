@@ -35,7 +35,7 @@ class Application:
 
     def connections(self) -> list[dict]:
         """Read the connection list straight from the Python API."""
-        with urllib.request.urlopen(f"{self.api_url}/api/providers", timeout=REQUEST_TIMEOUT) as response:
+        with urllib.request.urlopen(f"{self.api_url}/api/v1/providers", timeout=REQUEST_TIMEOUT) as response:
             return json.loads(response.read().decode("utf-8"))
 
 
@@ -57,7 +57,7 @@ def reachable(url: str) -> bool:
 def missing_services(application: Application) -> list[str]:
     """Names of the services that are not answering, in the order they are needed."""
     probes = (
-        ("Python API", f"{application.api_url}/api/providers"),
+        ("Python API", f"{application.api_url}/api/v1/providers"),
         ("интерфейс SvelteKit", application.url("/")),
     )
     return [name for name, url in probes if not reachable(url)]

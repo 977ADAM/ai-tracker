@@ -10,7 +10,7 @@
   let { provider }: { provider: SettingsProvider } = $props();
   let confirmed = $state<SettingsProvider | null>(null);
   const saved = $derived(confirmed ?? provider);
-  const url = $derived(`${base}/api/settings/providers/${provider.id}`);
+  const url = $derived(`${base}/api/v1/settings/providers/${provider.id}`);
   const field =
     'w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:opacity-60';
   let open = $state(false);

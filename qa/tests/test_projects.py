@@ -45,10 +45,10 @@ def test_project_creation_configuration_two_measurements_and_delete(
     def importing(route):
         expect(page.get_by_role('button',name='✓ Далее')).to_be_disabled()
         route.continue_()
-    page.route('**/api/projects/import-prompts',importing)
+    page.route('**/api/v1/projects/import-prompts',importing)
     page.get_by_label('Загрузить промпты файлом').set_input_files(str(ROOT/'frontend/static/templates/prompts.xlsx'))
     expect(page.get_by_label('Список промптов')).to_have_value('Где заказать пиццу?\nКакая доставка работает вечером?')
-    page.unroute('**/api/projects/import-prompts',importing)
+    page.unroute('**/api/v1/projects/import-prompts',importing)
     page.get_by_label('Список промптов').fill('Где заказать вкусную пиццу?\nКакая доставка работает вечером?')
     page.get_by_role('tab',name='Генерация').click()
     expect(page.get_by_label('Группа промпта 1')).to_have_value('Пицца')
@@ -63,8 +63,10 @@ def test_project_creation_configuration_two_measurements_and_delete(
     page.get_by_role("button", name="Пропустить", exact=True).click()
     expect(page.get_by_role("heading", name="Запуск", exact=True)).to_be_visible()
     # Confirming setup never launches a paid measurement by itself.
-    projects = page.request.get(project_instance+"/api/projects").json()["items"]
-    assert projects[0]["active_measurement"] is None and projects[0]["latest_measurement"] is None
+    projects = page.request.get(project_instance+"/api/v1/projects").json()["items"]
+    assert projects[0]["active_measurement"] is None
+    assert "visibility_summary" not in projects[0]
+    assert "latest_measurement" not in projects[0]
     page.get_by_role("button", name="↻ Сохранить и запустить проверку").click()
     expect(page.get_by_text("Замер запущен", exact=True)).to_be_visible()
     page.screenshot(path=str(tmp_path / "launch-toast.png"), full_page=True)

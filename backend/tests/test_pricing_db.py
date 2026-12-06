@@ -10,18 +10,18 @@ from tests.test_pricing import BASE
 
 def test_versions_and_inflight_cost(client, database_dsn):
     repo = ApiUsageRepository(database_dsn)
-    assert client.get('/api/pricing').json() == {"items": []}
+    assert client.get('/api/v1/pricing').json() == {"items": []}
     repo.begin("before", "connection_test", BASE["provider"], BASE["model"], None, None, None, None)
-    first = client.put('/api/pricing', json=BASE)
+    first = client.put('/api/v1/pricing', json=BASE)
     assert first.status_code == 200, first.text
     v1 = first.json()
     assert v1["revision"] == 1
-    assert client.put('/api/pricing', json=BASE).status_code == 409
-    assert client.put('/api/pricing', json=BASE | {"expected_revision": 1}).json()["id"] == v1["id"]
+    assert client.put('/api/v1/pricing', json=BASE).status_code == 409
+    assert client.put('/api/v1/pricing', json=BASE | {"expected_revision": 1}).json()["id"] == v1["id"]
     repo.begin("inflight", "connection_test", BASE["provider"], BASE["model"], None, None, None, None)
-    v2 = client.put('/api/pricing', json=BASE | {"expected_revision": 1, "input_per_million": "3"}).json()
+    v2 = client.put('/api/v1/pricing', json=BASE | {"expected_revision": 1, "input_per_million": "3"}).json()
     assert v2["revision"] == 2 and v2["id"] != v1["id"]
-    assert client.get('/api/pricing').json() == {"items": [v2]}
+    assert client.get('/api/v1/pricing').json() == {"items": [v2]}
     repo.begin("after", "connection_test", BASE["provider"], BASE["model"], None, None, None, None)
     repo.begin("unknown", "connection_test", BASE["provider"], BASE["model"], None, None, None, None)
     for key in ("before", "inflight", "after"):

@@ -44,6 +44,31 @@ from app.domain.seo_answer import SeoAnswer, answer_from_dict
 SUMMARY_METRIC_VERSION = "project-metrics-v2"
 
 
+_PROGRESS_QUERY = """
+SELECT m.project_id, m.id, m.status,
+       models.model_done,models.model_total,
+       models.sentiment_done,models.sentiment_total,
+       searches.search_done,searches.search_total
+FROM project_measurements m
+CROSS JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE status IN
+               ('success','error','cancelled','interrupted')) AS model_done,
+           count(*) AS model_total,
+           count(*) FILTER (WHERE sentiment_status IN
+               ('completed','unknown')) AS sentiment_done,
+           count(*) FILTER (WHERE status='success' AND
+               brand_mentioned=1) AS sentiment_total
+    FROM project_model_rows WHERE measurement_id=m.id
+) models
+CROSS JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE status IN
+               ('success','error','cancelled','interrupted')) AS search_done,
+           count(*) AS search_total
+    FROM project_search_rows WHERE measurement_id=m.id
+) searches
+"""
+
+
 class MeasurementRepository(ProjectStorage):
     @staticmethod
     def require(db: database.Connection, id: str) -> database.Row:
@@ -482,36 +507,8 @@ class MeasurementRepository(ProjectStorage):
                 self._store_summary(db, row)
             return len(rows)
 
-    def progress(self, id: str) -> MeasurementProgress:
-        """Read status and counters in one SQL snapshot, without evidence JSON."""
-        with self.connection() as db:
-            row = db.execute(
-                """SELECT m.id,m.status,
-                          models.model_done,models.model_total,
-                          models.sentiment_done,models.sentiment_total,
-                          searches.search_done,searches.search_total
-                   FROM project_measurements m
-                   CROSS JOIN LATERAL (
-                       SELECT count(*) FILTER (WHERE status IN
-                                  ('success','error','cancelled','interrupted')) AS model_done,
-                              count(*) AS model_total,
-                              count(*) FILTER (WHERE sentiment_status IN
-                                  ('completed','unknown')) AS sentiment_done,
-                              count(*) FILTER (WHERE status='success' AND
-                                  brand_mentioned=1) AS sentiment_total
-                       FROM project_model_rows WHERE measurement_id=m.id
-                   ) models
-                   CROSS JOIN LATERAL (
-                       SELECT count(*) FILTER (WHERE status IN
-                                  ('success','error','cancelled','interrupted')) AS search_done,
-                              count(*) AS search_total
-                       FROM project_search_rows WHERE measurement_id=m.id
-                   ) searches
-                   WHERE m.id=?""",
-                (id,),
-            ).fetchone()
-        if row is None:
-            raise RunNotFound("Замер не найден")
+    @staticmethod
+    def _progress_view(row: database.Row) -> MeasurementProgress:
         return {
             "id": row["id"],
             "status": row["status"],
@@ -524,6 +521,25 @@ class MeasurementRepository(ProjectStorage):
                 "search_total": row["search_total"],
             },
         }
+
+    def progress(self, id: str) -> MeasurementProgress:
+        """Read status and counters in one SQL snapshot, without evidence JSON."""
+        with self.connection() as db:
+            row = db.execute(_PROGRESS_QUERY + " WHERE m.id=?", (id,)).fetchone()
+        if row is None:
+            raise RunNotFound("Замер не найден")
+        return self._progress_view(row)
+
+    def active_project_progress(self, project_ids: Sequence[str]) -> dict[str, MeasurementProgress]:
+        """Get the progress of the active measurement for each project in one query."""
+        if not project_ids:
+            return {}
+        with self.connection() as db:
+            rows = db.execute(
+                _PROGRESS_QUERY + " WHERE m.project_id=ANY(?) AND m.status IN ('queued','running')",
+                (list(project_ids),),
+            ).fetchall()
+        return {row["project_id"]: self._progress_view(row) for row in rows}
 
     def get(self, id: str) -> MeasurementReport:
         with self.connection() as db:
@@ -556,45 +572,6 @@ class MeasurementRepository(ProjectStorage):
         if previous:
             comparison["previous_id"] = previous["id"]
         return {**result, "comparison": comparison}
-
-    def dashboard_measurements(
-        self,
-        project_ids: Sequence[str],
-    ) -> dict[str, dict[str, MeasurementReport]]:
-        """Load the latest completed and running reports for a page of projects.
-
-        Preserve the full report contract and comparison identity. The number
-        of SQL statements does not grow with the number of projects.
-        """
-        if not project_ids:
-            return {}
-        with self.connection() as db:
-            selected = db.execute(
-                """WITH selected AS (
-                    SELECT DISTINCT ON (project_id,status) *
-                    FROM project_measurements
-                    WHERE project_id=ANY(?) AND status IN ('completed','running','queued')
-                    ORDER BY project_id,status,created_at DESC,id DESC
-                )
-                SELECT selected.*, previous.id AS previous_id, s.aggregates AS cached_aggregates
-                FROM selected
-                LEFT JOIN measurement_summaries s ON s.measurement_id=selected.id
-                    AND s.metric_version=? AND selected.status='completed'
-                LEFT JOIN LATERAL (
-                    SELECT id FROM project_measurements
-                    WHERE project_id=selected.project_id
-                      AND comparison_key=selected.comparison_key
-                      AND status='completed'
-                      AND (created_at,id)<(selected.created_at,selected.id)
-                    ORDER BY created_at DESC,id DESC LIMIT 1
-                ) previous ON TRUE""",
-                (list(project_ids), SUMMARY_METRIC_VERSION),
-            ).fetchall()
-            reports = self._reports_for_rows(db, selected)
-            result: dict[str, dict[str, MeasurementReport]] = {}
-            for report in reports:
-                result.setdefault(report["project_id"], {})[report["status"]] = report
-            return result
 
     def _reports_for_rows(
         self,

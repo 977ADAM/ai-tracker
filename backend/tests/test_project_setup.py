@@ -72,7 +72,7 @@ def test_xlsx_import_reads_inline_strings_and_blocks_formulas():
 
 def test_file_import_api_returns_rows_without_creating_project(client):
     response = client.post(
-        "/api/projects/import-prompts",
+        "/api/v1/projects/import-prompts",
         json={
             "filename": "p.txt",
             "content": base64.b64encode("Пицца?".encode()).decode(),
@@ -80,7 +80,7 @@ def test_file_import_api_returns_rows_without_creating_project(client):
     )
     assert response.status_code == 200
     assert response.json()["queries"][0]["text"] == "Пицца?"
-    assert client.get("/api/projects").json()["items"] == []
+    assert client.get("/api/v1/projects").json()["items"] == []
 
 
 def test_subdomain_switch_applies_to_citations_and_yandex():

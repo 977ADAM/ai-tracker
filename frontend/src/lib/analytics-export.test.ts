@@ -17,7 +17,7 @@ it('pins the effective report dates, series and every applied filter', () => {
     include_sources: false,
   };
   const url = new URL(analyticsExportPath(overview, 'xlsx'), 'http://local');
-  expect(url.pathname).toBe('/api/projects/p1/analytics/export');
+  expect(url.pathname).toBe('/api/v1/projects/p1/analytics/export');
   expect(Object.fromEntries(url.searchParams)).toEqual({
     format: 'xlsx',
     start_date: '2026-11-01',

@@ -14,7 +14,7 @@ function analyticsPath(
   endpoint: 'overview' | 'series' | 'timeline' | 'models' | 'prompts' | 'dashboard',
 ): string {
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(projectId)) throw new Error('Некорректный ID проекта');
-  return `/api/projects/${projectId}/analytics/${endpoint}`;
+  return `/api/v1/projects/${projectId}/analytics/${endpoint}`;
 }
 
 function queryString(filters: AnalyticsQuery): string {

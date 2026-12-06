@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { proxyProjects } from './projects-api';
 import { exportMaxBytes, exportMediaTypes } from '$lib/analytics-export-types';
 
-const path = '/api/projects/p/analytics/export';
+const path = '/api/v1/projects/p/analytics/export';
 const request = (suffix: string, method = 'GET') =>
   new Request('http://localhost' + path + suffix, { method });
 const proxy = (suffix: string, method = 'GET') =>
@@ -72,7 +72,7 @@ it('rejects invalid format, repeated filters, non-GET and format on JSON routes 
     expect((await proxy(suffix)).status).toBe(400);
   }
   expect((await proxy('?format=csv', 'POST')).status).toBe(400);
-  const overview = '/api/projects/p/analytics/overview?format=csv';
+  const overview = '/api/v1/projects/p/analytics/overview?format=csv';
   expect(
     (await proxyProjects(new Request('http://localhost' + overview), overview, 'GET')).status,
   ).toBe(400);

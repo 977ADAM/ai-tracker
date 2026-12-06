@@ -40,6 +40,15 @@ class ProjectRecord(ProjectSettings):
     updated_at: str
 
 
+class ProjectListRecord(TypedDict):
+    id: str
+    name: str
+    brand: str
+    site_url: str
+    connection_ids: list[str]
+    created_at: str
+
+
 class Page[T](TypedDict):
     items: list[T]
     cursor: str | None
@@ -269,7 +278,10 @@ class ConnectionLabel(TypedDict):
     name: str
 
 
-class ProjectSummary(ProjectRecord):
-    latest_measurement: MeasurementReport | None
-    active_measurement: MeasurementReport | None
+class ProjectSummary(TypedDict):
+    id: str
+    name: str
+    brand: str
+    site_url: str
     connections: list[ConnectionLabel]
+    active_measurement: MeasurementProgress | None

@@ -9,7 +9,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-const endpoint = '/tracker/api/projects/p1/schedule';
+const endpoint = '/tracker/api/v1/projects/p1/schedule';
 const saved: ScheduleResponse = {
   revision: 1,
   scheduler_enabled: false,

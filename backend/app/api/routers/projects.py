@@ -8,30 +8,36 @@ from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, ConfigDict
 
 from app.api.deps.dependencies import ContainerDep
+from app.api.project_views import public_measurement, public_project
 from app.api.schemas.common import ErrorResponse
 from app.api.schemas.projects import (
+    MeasurementHistoryResponse,
+    ProjectListResponse,
     ProjectRequest,
     ProjectResponse,
     ProjectUpdateRequest,
 )
 from app.core.errors import ValidationError
+from app.domain.project_types import Page, ProjectSummary
 from app.domain.prompt_import import parse_prompt_file
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
 
-@router.get("")
+@router.get("", response_model=ProjectListResponse)
 def list_projects(
     container: ContainerDep,
     cursor: str | None = None,
     limit: int = Query(20, ge=1, le=100),
-) -> dict:
+) -> Page[ProjectSummary]:
     return container.projects.list_page(cursor, limit)
 
 
 @router.post("", status_code=201, response_model=ProjectResponse)
 def create_project(payload: ProjectRequest, container: ContainerDep) -> dict:
-    return container.projects.create(payload.model_dump())
+    settings = payload.to_settings()
+    connections = container.projects.connection_labels(settings["connection_ids"])
+    return public_project(container.projects.create(settings), connections)
 
 
 class PromptImportRequest(BaseModel):
@@ -53,7 +59,8 @@ def import_prompts(payload: PromptImportRequest) -> dict:
 
 @router.get("/{id}", response_model=ProjectResponse)
 def get_project(id: str, container: ContainerDep) -> dict:
-    return container.projects.get(id)
+    project = container.projects.get(id)
+    return public_project(project, container.projects.connection_labels(project["connection_ids"]))
 
 
 @router.put(
@@ -61,10 +68,10 @@ def get_project(id: str, container: ContainerDep) -> dict:
     responses={409: {"model": ErrorResponse, "description": "Project revision conflict"}},
 )
 def update_project(id: str, payload: ProjectUpdateRequest, container: ContainerDep) -> dict:
-    return container.projects.update(
-        id, payload.model_dump(exclude={"expected_revision"}),
-        expected_revision=payload.expected_revision,
-    )
+    settings = payload.to_settings()
+    connections = container.projects.connection_labels(settings["connection_ids"])
+    project = container.projects.update(id, settings, expected_revision=payload.expected_revision)
+    return public_project(project, connections)
 
 
 @router.delete("/{id}", status_code=204)
@@ -73,14 +80,15 @@ def delete_project(id: str, container: ContainerDep):
     return Response(status_code=204)
 
 
-@router.get("/{id}/measurements")
+@router.get("/{id}/measurements", responses={200: {"model": MeasurementHistoryResponse}})
 def measurement_history(
     id: str,
     container: ContainerDep,
     cursor: str | None = None,
     limit: int = Query(20, ge=1, le=100),
 ) -> dict:
-    return container.measurements.list_page(id, cursor, limit)
+    page = container.measurements.list_page(id, cursor, limit)
+    return {"items": [public_measurement(report) for report in page["items"]], "cursor": page["cursor"]}
 
 
 @router.post("/{id}/measurements", status_code=202)

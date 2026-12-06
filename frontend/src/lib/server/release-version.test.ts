@@ -16,8 +16,8 @@ it.each([manifest.version, '0.2.0-alpha.3'])(
       ),
     );
     const response = await proxyJson(
-      new Request('http://127.0.0.1:5173/clustering/tracker/api/version'),
-      '/api/version',
+      new Request('http://127.0.0.1:5173/clustering/tracker/api/v1/version'),
+      '/api/v1/version',
       'GET',
     );
     expect(response.status).toBe(200);

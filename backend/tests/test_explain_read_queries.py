@@ -15,7 +15,7 @@ def test_read_plans_empty_database(database_dsn):
 
 def test_read_plans_with_history(database_dsn):
     with database.connect(database_dsn) as db:
-        db.execute("INSERT INTO projects VALUES(?,?,?,?,?)", ("p", "{}", 1, "2026-01-01", "2026-01-01"))
+        db.execute("INSERT INTO projects(id,created_at,updated_at) VALUES(?,?,?)", ("p", "2026-01-01", "2026-01-01"))
         for id, date in (("m1", "2026-01-01"), ("m2", "2026-01-02")):
             db.execute(
                 """INSERT INTO project_measurements

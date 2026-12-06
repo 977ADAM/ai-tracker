@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { proxyProjects, publicBudget } from './projects-api';
 
-const path = '/api/projects/p1/budget';
+const path = '/api/v1/projects/p1/budget';
 const saved = {
   revision: 1,
   monthly_limit_usd: '10.000000',

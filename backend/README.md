@@ -14,9 +14,9 @@ API обслуживает несколько компаний в одном и�
 
 ## Проекты и замеры
 
-Новые ресурсы: `GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/{id}`,
-`GET/POST /api/projects/{id}/measurements`, `GET/DELETE /api/measurements/{id}`,
-`GET /api/measurements/{id}/rows?kind=model|search`, `POST /api/measurements/{id}/cancel`.
+Новые ресурсы: `GET/POST /api/v1/projects`, `GET/PUT/DELETE /api/v1/projects/{id}`,
+`GET/POST /api/v1/projects/{id}/measurements`, `GET/DELETE /api/v1/measurements/{id}`,
+`GET /api/v1/measurements/{id}/rows?kind=model|search`, `POST /api/v1/measurements/{id}/cancel`.
 Создание принимает бренд/сайт и возвращает черновик без запросов и моделей.
 Настройка внутри проекта допускает сохранение черновика; запуск требует запросы,
 модели, их ключи и служебную LLM. Он возвращает 202 и не ждёт внешних вызовов.
@@ -24,13 +24,13 @@ API обслуживает несколько компаний в одном и�
 с ограниченным параллелизмом. Схему создаёт и меняет
 Alembic (`migrations/`); приложение её не мигрирует.
 
-`POST /api/projects/{id}/generate` принимает JSON с kind `description`, `queries`
+`POST /api/v1/projects/{id}/generate` принимает JSON с kind `description`, `queries`
 или `competitors`. Возвращает предложение и не изменяет проект, не запускает замер.
 Генерация использует встроенный веб-поиск служебной модели DeepSeek, общий предел
 120 секунд. Проект поддерживает brand_description (≤500) и brand_aliases
 (≤20 вариантов по ≤100 символов); старые проекты получают пустые значения.
 
-Импорт промптов: `POST /api/projects/import-prompts`, JSON filename/content (base64).
+Импорт промптов: `POST /api/v1/projects/import-prompts`, JSON filename/content (base64).
 Поддерживаются TXT/CSV UTF-8 и первый лист XLSX с текстовыми значениями, до 256 КБ;
 ответ содержит queries и не сохраняет проект. Query.group — optional, до 100 символов.
 Project.include_subdomains определяет область основной доменной метрики. Bare domain
@@ -58,7 +58,7 @@ app/
 
 `main.py` не содержит фабрики: приложение собирается один раз при импорте, поэтому
 `uvicorn app.main:app` не требует вызова. Там же регистрируются middleware, обработчики
-ошибок и роутер с префиксом `/api`, а собранные зависимости лежат в `app.state`.
+ошибок и роутер с префиксом `/api/v1`, а собранные зависимости лежат в `app.state`.
 
 Зависимости направлены внутрь: `api → service → domain`, а `db` и `integrations` реализуют
 протоколы, объявленные в `domain`. `domain` и `core` не импортируют FastAPI, httpx или keyring.
@@ -114,6 +114,20 @@ uv run alembic current           # применённая ревизия
 `projects` — корневая таблица: `project_measurements` ссылается на неё через
 `project_id NOT NULL ... ON DELETE CASCADE`, поэтому удаление проекта каскадно удаляет
 всё, что для него создано.
+
+Миграция `0010_project_columns` переносит настройки из `input_json` в отдельные
+колонки `projects`. Имя, бренд, URL, описание и учёт поддоменов хранятся в
+типизированных колонках, варианты названия и ID подключений — в `text[]`.
+Конкуренты и параметры поисковых провайдеров хранятся в `jsonb`-колонках
+`competitors` и `search_settings`. Миграция проверяет значения исходного
+документа перед удалением колонки.
+
+Миграция `0011_project_prompts` переносит промпты из `projects.queries` в
+`project_prompts`. Там хранятся текст, категория и группа. Ключ
+`(project_id, position)` сохраняет порядок, а внешний ключ с `ON DELETE CASCADE`
+удаляет промпты вместе с проектом. API проекта продолжает отдавать массив
+`queries`; откат миграции собирает его обратно в колонку проекта. Снимки
+замеров и ключи сравнения серий сохраняются в прежнем виде.
 
 ### Агрегаты завершённых замеров (ревизия 0003)
 
@@ -280,44 +294,58 @@ API](https://docs.perplexity.ai/docs/agent-api/quickstart).
 
 ### Проекты и замеры
 
+При создании и обновлении проекта передавайте `search_engines`. Пустой массив
+отключает поисковые замеры. Сейчас поддерживается один элемент, например
+`{"provider":"yandex","region":213,"depth":20}`. Для Яндекса регион по умолчанию —
+213, глубина — 10, допустимые значения глубины — 10, 20, 50 и 100. Для новых
+проектов поле можно опустить. При обновлении пропуск поля равнозначен пустому массиву.
+Список и карточка проекта возвращают тот же формат. В отчётах `snapshot.project.search_engines`
+содержит настройки проекта на момент запуска, а `snapshot.search_engines` — параметры
+поисковой ветки замера, включая `mode`.
+
+Модели передаются в `connections` как объекты с `connection_id`, например
+`[{"connection_id":"catalog:openai"}]`. API возвращает в этих объектах также
+имя из каталога. В отчёте о замере список использованных моделей находится
+в `snapshot.connections`.
+
 При редактировании передавайте `expected_revision` из последнего GET или успешного PUT.
 При конфликте API возвращает `409` с `detail`; изменения не сохраняются.
 Старые клиенты без `expected_revision` (или с `null`) пока работают без проверки ревизии.
 
 | Метод | Путь | Назначение |
 | --- | --- | --- |
-| `GET` | `/api/projects` | Карточки проектов (компаний) новыми сверху, по 20 записей с курсором |
-| `POST` | `/api/projects` | Создать проект; ответ `201` с сохранённым проектом |
-| `POST` | `/api/projects/import-prompts` | Разобрать TXT/CSV/XLSX и вернуть `{queries}`; проект не сохраняется |
-| `GET` | `/api/projects/{id}` | Один проект: бренд, сайт, промпты, конкуренты, модели |
-| `PUT` | `/api/projects/{id}` | Полностью заменить настройки проекта и поднять `revision`; `expected_revision` защищает от перезаписи (`409` при конфликте) |
-| `DELETE` | `/api/projects/{id}` | Удалить проект с его замерами; активный замер отвечает `409` |
-| `GET` | `/api/projects/{id}/measurements` | История замеров проекта постранично, новыми сверху |
-| `POST` | `/api/projects/{id}/measurements` | Запустить замер; ответ `202`, работа идёт в фоне |
-| `POST` | `/api/projects/{id}/generate` | Предложение описания, промптов или конкурентов (`kind`), проект не меняется |
-| `GET` | `/api/measurements/{id}` | Замер: снимок настроек, прогресс, агрегаты и сравнение с прошлым |
-| `GET` | `/api/measurements/{id}/progress` | ID, статус и шесть счётчиков прогресса без отчёта и ответов |
-| `GET` | `/api/measurements/{id}/rows` | Постраничная детализация `kind=model` или `kind=search` |
-| `POST` | `/api/measurements/{id}/cancel` | Отменить активный замер; готовые строки остаются |
-| `DELETE` | `/api/measurements/{id}` | Удалить завершённый замер; активный отвечает `409` |
+| `GET` | `/api/v1/projects` | Карточки проектов новыми сверху, по 20 записей с курсором. Возвращает `id`, `name`, `brand`, `site_url`, `connections` и `active_measurement` (ID, статус и счётчики прогресса либо `null`) |
+| `POST` | `/api/v1/projects` | Создать проект; ответ `201` с сохранённым проектом |
+| `POST` | `/api/v1/projects/import-prompts` | Разобрать TXT/CSV/XLSX и вернуть `{queries}`; проект не сохраняется |
+| `GET` | `/api/v1/projects/{id}` | Один проект: бренд, сайт, промпты, конкуренты, модели |
+| `PUT` | `/api/v1/projects/{id}` | Полностью заменить настройки проекта и поднять `revision`; `expected_revision` защищает от перезаписи (`409` при конфликте) |
+| `DELETE` | `/api/v1/projects/{id}` | Удалить проект с его замерами; активный замер отвечает `409` |
+| `GET` | `/api/v1/projects/{id}/measurements` | История замеров проекта постранично, новыми сверху |
+| `POST` | `/api/v1/projects/{id}/measurements` | Запустить замер; ответ `202`, работа идёт в фоне |
+| `POST` | `/api/v1/projects/{id}/generate` | Предложение описания, промптов или конкурентов (`kind`), проект не меняется |
+| `GET` | `/api/v1/measurements/{id}` | Замер: снимок настроек, прогресс, агрегаты и сравнение с прошлым |
+| `GET` | `/api/v1/measurements/{id}/progress` | ID, статус и шесть счётчиков прогресса без отчёта и ответов |
+| `GET` | `/api/v1/measurements/{id}/rows` | Постраничная детализация `kind=model` или `kind=search` |
+| `POST` | `/api/v1/measurements/{id}/cancel` | Отменить активный замер; готовые строки остаются |
+| `DELETE` | `/api/v1/measurements/{id}` | Удалить завершённый замер; активный отвечает `409` |
 
 ### Настройки и справочники
 
 | Метод | Путь | Назначение |
 | --- | --- | --- |
-| `GET` | `/api/providers` | Список подключений для проектов |
-| `GET` | `/api/settings/providers` | Каталог из восьми провайдеров и их сохранённые настройки |
-| `POST` | `/api/settings/providers/{provider_id}/models` | Список моделей с ключом из формы или Keyring |
-| `POST` | `/api/settings/providers/{provider_id}/test` | Проверить текущие данные формы запросом к модели |
-| `PUT` | `/api/settings/providers/{provider_id}` | Сохранить одну модель и режим поиска |
-| `DELETE` | `/api/settings/providers/{provider_id}` | Отключить провайдера и удалить его ключ |
-| `GET` | `/api/settings/search` | Доступность и источники учётных данных Яндекса, без API-ключа |
-| `PUT` | `/api/settings/search` | Частично изменить `enabled`, `api_key` и/или `folder_id` |
-| `DELETE` | `/api/settings/search/credentials` | Сбросить оба переопределения интерфейса; ответ `200` с публичными настройками |
-| `GET` | `/api/settings/seo` | Публичные настройки служебной LLM, без ключа |
-| `PUT` | `/api/settings/seo` | Частично изменить `endpoint`, `model` и/или `api_key` |
-| `DELETE` | `/api/settings/seo/credentials` | Сбросить ключ интерфейса; ответ `200` с публичными настройками |
-| `POST` | `/api/settings/seo/test` | Один чат-вызов проверки соединения; `{ok, model, error}` |
+| `GET` | `/api/v1/providers` | Список подключений для проектов |
+| `GET` | `/api/v1/settings/providers` | Каталог из восьми провайдеров и их сохранённые настройки |
+| `POST` | `/api/v1/settings/providers/{provider_id}/models` | Список моделей с ключом из формы или Keyring |
+| `POST` | `/api/v1/settings/providers/{provider_id}/test` | Проверить текущие данные формы запросом к модели |
+| `PUT` | `/api/v1/settings/providers/{provider_id}` | Сохранить одну модель и режим поиска |
+| `DELETE` | `/api/v1/settings/providers/{provider_id}` | Отключить провайдера и удалить его ключ |
+| `GET` | `/api/v1/settings/search` | Доступность и источники учётных данных Яндекса, без API-ключа |
+| `PUT` | `/api/v1/settings/search` | Частично изменить `enabled`, `api_key` и/или `folder_id` |
+| `DELETE` | `/api/v1/settings/search/credentials` | Сбросить оба переопределения интерфейса; ответ `200` с публичными настройками |
+| `GET` | `/api/v1/settings/seo` | Публичные настройки служебной LLM, без ключа |
+| `PUT` | `/api/v1/settings/seo` | Частично изменить `endpoint`, `model` и/или `api_key` |
+| `DELETE` | `/api/v1/settings/seo/credentials` | Сбросить ключ интерфейса; ответ `200` с публичными настройками |
+| `POST` | `/api/v1/settings/seo/test` | Один чат-вызов проверки соединения; `{ok, model, error}` |
 
 Публичные настройки имеют вид `{"yandex": {"enabled": true, "folder_id": null,
 "has_api_key": false, "api_key_source": "none", "folder_id_source": "none"}}`. Каждый источник
@@ -798,9 +826,9 @@ uv run pytest tests/test_schedule_settings.py tests/test_scheduler.py -v
 
 ### API расписаний проектов (SCH-005)
 
-Все маршруты доступны через существующий BFF SvelteKit (`/api/projects/{id}/schedule`).
+Все маршруты доступны через существующий BFF SvelteKit (`/api/v1/projects/{id}/schedule`).
 
-| Метод | Путь относительно `/api/projects/{id}/schedule` | Назначение |
+| Метод | Путь относительно `/api/v1/projects/{id}/schedule` | Назначение |
 | --- | --- | --- |
 | GET | (пусто) | Текущие настройки и версия расписания |
 | PUT | (пусто) | Полная замена настроек с обязательной проверкой версии |
@@ -915,8 +943,8 @@ FROM api_usage GROUP BY operation, outcome, usage_status;
 В настройках API → «Тарифы» задаются цены по точной паре `provider` (хост)
 и `model` (имя из подключения). Для DeepSeek Web и генерации используется
 `api.deepseek.com`; для отдельного поиска — `searchapi.api.cloud.yandex.net`
-и пустая модель. `GET /api/pricing` возвращает актуальные версии;
-`PUT /api/pricing` принимает ключ, `expected_revision` (0 для нового тарифа)
+и пустая модель. `GET /api/v1/pricing` возвращает актуальные версии;
+`PUT /api/v1/pricing` принимает ключ, `expected_revision` (0 для нового тарифа)
 и цены десятичными строками, возвращая сохранённую версию. Конфликт — HTTP 409.
 
 Вход, выход, чтение и создание кеша — USD за миллион токенов; поиск — USD
@@ -936,7 +964,7 @@ FROM api_usage GROUP BY operation, outcome, usage_status;
 
 ### Usage reports (SCH-009)
 
-`POST /api/usage/report` is read-only. Its JSON body contains `start_date` and
+`POST /api/v1/usage/report` is read-only. Its JSON body contains `start_date` and
 `end_date` (ISO dates, inclusive, UTC, max 366 days), `scope` (`all`, `project`,
 `unassigned`), optional `project_id` (required for `project`) and optional
 `measurement_id`. Reports use attempt start time, not completion time, and
@@ -953,7 +981,7 @@ page `/usage` defaults to the current UTC month. Budget enforcement is implement
 
 ### Бюджеты проектов (SCH-010)
 
-`GET/PUT /api/projects/{id}/budget` — месячный лимит USD и резерв на один новый
+`GET/PUT /api/v1/projects/{id}/budget` — месячный лимит USD и резерв на один новый
 замер (десятичные строки, до 6 знаков после точки). PUT принимает
 `expected_revision` (0 при первом сохранении); два `null` отключают лимит.
 GET/PUT также показывает учтённую стоимость последнего завершённого замера,
@@ -1010,9 +1038,9 @@ PostgreSQL. Сценарий не проверяет аварийное откл
 1. Завершите или отмените активные замеры, остановите все старые экземпляры
    Backend и сделайте проверенную резервную копию БД и каталога
    конфигурации/секретов. Не удаляйте volumes. Обновите код и зависимости;
-   убедитесь, что Alembic head — `0009_provider_costs`.
+   убедитесь, что Alembic head — `0011_project_prompts`.
 2. Запустите обновлённое приложение с `AI_TRACKER_SCHEDULER_ENABLED=0`.
-   Проверьте `/api/version`, полный Pytest на тестовой БД, Frontend и Docker.
+   Проверьте `/api/v1/version`, полный Pytest на тестовой БД, Frontend и Docker.
 3. В «Настройках API» → «Тарифы» задайте актуальные цены всех используемых
    моделей, служебной LLM и поиска. Пустая цена поиска не означает бесплатность;
    нулевую цену задавайте явно только при известном отсутствии платы.

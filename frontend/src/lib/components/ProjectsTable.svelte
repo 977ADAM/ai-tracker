@@ -1,7 +1,6 @@
 <script lang="ts">
   import { base } from '$app/paths';
-  import { measurementDate } from '$lib/measurement-date';
-  import { percent, measurementLabels } from '$lib/project-client';
+  import { measurementLabels } from '$lib/project-client';
   import type { ProjectSummary } from '$lib/project-types';
   import Badge from '$lib/ui/Badge.svelte';
   import Button from '$lib/ui/Button.svelte';
@@ -26,26 +25,19 @@
   aria-label="Таблица проектов"
   tabindex="0"
 >
-  <table class="w-full min-w-[900px] text-left text-[13px]">
-    <caption class="sr-only">Последние замеры загруженных проектов</caption>
+  <table class="w-full min-w-[580px] text-left text-[13px]">
+    <caption class="sr-only">Загруженные проекты</caption>
     <thead class="border-b border-line bg-subtle text-xs text-muted">
       <tr>
         <th scope="col" class="px-4 py-3 font-medium">Проект</th>
-        <th scope="col" class="px-3 py-3 text-right font-medium">Видимость</th>
-        <th scope="col" class="px-3 py-3 text-right font-medium">Динамика</th>
-        <th scope="col" class="px-3 py-3 text-right font-medium">Упоминания</th>
         <th scope="col" class="px-3 py-3 text-right font-medium">Модели</th>
-        <th scope="col" class="px-3 py-3 font-medium">Последний замер (МСК)</th>
         <th scope="col" class="px-3 py-3 font-medium">Статус</th>
         <th scope="col" class="px-4 py-3 text-right font-medium">Действия</th>
       </tr>
     </thead>
     <tbody class="divide-y divide-line">
       {#each projects as project (project.id)}
-        {@const latest = project.latest_measurement}
         {@const active = project.active_measurement}
-        {@const delta = latest?.comparison.visibility_delta ?? null}
-        {@const date = latest && (latest.finished_at ?? latest.created_at)}
         <tr data-project-row class="hover:bg-subtle">
           <th scope="row" class="max-w-[260px] px-4 py-3 font-normal">
             <a
@@ -67,33 +59,10 @@
               >{project.site_url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a
             >
           </th>
-          <td class="px-3 py-3 text-right font-semibold tabular-nums">
-            {percent(latest?.aggregates.visibility ?? null)}
-          </td>
-          <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">
-            <span
-              class:text-success={delta != null && delta > 0}
-              class:text-danger={delta != null && delta < 0}
-              class:text-muted={delta == null || delta === 0}
-              title={latest?.comparison.reason ?? 'Изменение видимости к предыдущему замеру'}
-              >{delta == null ? '—' : `${delta > 0 ? '+' : ''}${delta} п.п.`}</span
-            >
-          </td>
-          <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">
-            {latest ? `${latest.aggregates.mentioned} / ${latest.aggregates.successful}` : '—'}
-            {#if latest}
-              <div class="mt-0.5 text-xs text-muted">
-                {latest.aggregates.successful} / {latest.aggregates.planned} ответов
-              </div>
-            {/if}
-          </td>
           <td class="px-3 py-3 text-right tabular-nums">
             <span title={project.connections.map((connection) => connection.name).join(', ')}>
               {project.connections.length}
             </span>
-          </td>
-          <td class="px-3 py-3 whitespace-nowrap text-muted">
-            {#if date}<time datetime={date}>{measurementDate(date)}</time>{:else}—{/if}
           </td>
           <td class="px-3 py-3 whitespace-nowrap">
             {#if active}
@@ -101,12 +70,8 @@
               <div class="mt-1 text-xs text-muted" role="status">
                 {active.progress.model_done} / {active.progress.model_total} ответов
               </div>
-            {:else if latest}
-              <Badge tone={latest.status === 'completed' ? 'success' : 'warning'}>
-                {measurementLabels[latest.status] ?? latest.status}
-              </Badge>
             {:else}
-              <Badge>Нет замеров</Badge>
+              <Badge>Нет активного замера</Badge>
             {/if}
           </td>
           <td class="px-4 py-3">

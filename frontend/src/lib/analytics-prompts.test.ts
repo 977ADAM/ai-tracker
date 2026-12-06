@@ -111,7 +111,7 @@ it('requests exact report scope including model, group, category and signal', as
   const { signal } = new AbortController();
   expect((await getPromptReport(overview, signal)).prompts).toEqual(fixture(overview).prompts);
   expect(fetcher).toHaveBeenCalledWith(
-    '/clustering/tracker/api/projects/p1/analytics/prompts?start_date=2026-11-01&end_date=2026-11-30&series_key=series&complete_only=false&model_key=model-key&group=A+%26+B&category=commercial',
+    '/clustering/tracker/api/v1/projects/p1/analytics/prompts?start_date=2026-11-01&end_date=2026-11-30&series_key=series&complete_only=false&model_key=model-key&group=A+%26+B&category=commercial',
     expect.objectContaining({ method: 'GET', signal }),
   );
 });

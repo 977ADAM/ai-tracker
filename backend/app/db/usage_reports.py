@@ -50,7 +50,7 @@ WITH filtered AS (
             attempts DESC, day, month, project_id, provider, model, operation, measurement_id) AS rank
     FROM aggregated WHERE kind <> 'measurement' OR measurement_id IS NOT NULL
 )
-SELECT ranked.*, p.input_json::jsonb ->> 'brand' AS project_name
+SELECT ranked.*, NULLIF(p.brand, '') AS project_name
 FROM ranked LEFT JOIN projects p ON ranked.project_id=p.id
 WHERE kind IN ('total','day','month') OR rank <= ?
 ORDER BY kind, day, month, rank

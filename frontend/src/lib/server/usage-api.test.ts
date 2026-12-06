@@ -10,7 +10,7 @@ import {
   usageGroupFields,
 } from '../usage-types';
 
-const path = '/api/usage/report';
+const path = '/api/v1/usage/report';
 const query = {
   start_date: '2026-11-01',
   end_date: '2026-11-30',

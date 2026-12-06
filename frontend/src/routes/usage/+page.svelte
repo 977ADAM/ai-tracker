@@ -29,7 +29,7 @@
     error = '';
     report = null;
     try {
-      report = await projectRequest<UsageReport>('/api/usage/report', 'POST', {
+      report = await projectRequest<UsageReport>('/api/v1/usage/report', 'POST', {
         start_date: start,
         end_date: end,
         scope,

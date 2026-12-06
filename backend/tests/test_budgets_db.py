@@ -25,7 +25,7 @@ def add_project(dsn):
 
 def test_budget_api_and_revisions(client, database_dsn):
     p = add_project(database_dsn)
-    url = f'/api/projects/{p["id"]}/budget'
+    url = f'/api/v1/projects/{p["id"]}/budget'
     initial = client.get(url).json()
     assert initial['revision'] == 0 and initial['status'] == 'disabled'
     body = {'expected_revision': 0, 'monthly_limit_usd': '100', 'measurement_reserve_usd': '20'}
@@ -35,7 +35,7 @@ def test_budget_api_and_revisions(client, database_dsn):
     assert client.put(url, json=body).status_code == 409
     assert client.put(url, json=body | {'expected_revision': 1}).json()['revision'] == 1
     assert client.put(url, json=body | {'expected_revision': 1, 'monthly_limit_usd': None, 'measurement_reserve_usd': None}).json()['status'] == 'disabled'
-    assert client.get('/api/projects/no-such-project/budget').status_code == 404
+    assert client.get('/api/v1/projects/no-such-project/budget').status_code == 404
 
 
 def test_manual_budget_and_unknown_cost(client, database_dsn):
@@ -44,7 +44,7 @@ def test_manual_budget_and_unknown_cost(client, database_dsn):
     budgets = BudgetRepository(database_dsn)
     measurements = MeasurementRepository(database_dsn)
     ledger = ApiUsageRepository(database_dsn)
-    assert client.put('/api/pricing', json=TARIFF).status_code == 200
+    assert client.put('/api/v1/pricing', json=TARIFF).status_code == 200
     budgets.save(id, 0, Decimal(10), Decimal(9))
     ledger.begin('g', 'generation', TARIFF['provider'], TARIFF['model'], id, None, None, None)
     with pytest.raises(BudgetExceeded, match='неизвестной'):
@@ -130,7 +130,7 @@ def test_historical_reference_does_not_replace_reserve(client, database_dsn):
     budgets = BudgetRepository(database_dsn)
     ledger = ApiUsageRepository(database_dsn)
     measurements = MeasurementRepository(database_dsn)
-    assert client.put('/api/pricing', json=TARIFF).status_code == 200
+    assert client.put('/api/v1/pricing', json=TARIFF).status_code == 200
     job = measurements.create(id, snapshot(), {})
     ledger.begin('answer', 'model', TARIFF['provider'], TARIFF['model'], id, job, 0, 'm1')
     ledger.finish('answer', 'model', 'success', 1, UsageStats(1000000, 0, 1000000))

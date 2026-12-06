@@ -24,7 +24,7 @@
     error = '';
     config = null;
     try {
-      const response = await fetch(`${base}/api/config`);
+      const response = await fetch(`${base}/api/v1/config`);
       const value: unknown = await response.json().catch(() => {
         throw new Error('Некорректный ответ сервиса');
       });

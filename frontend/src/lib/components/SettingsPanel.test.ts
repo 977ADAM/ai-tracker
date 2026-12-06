@@ -68,14 +68,14 @@ it('discovers with the draft key and uses the selected model and search mode in 
   await fireEvent.click(screen.getByRole('button', { name: 'Сохранить настройки' }));
   await screen.findByText('Настройки сохранены');
   expect(fetch.mock.calls.map(([url, init]) => [url, init.method, JSON.parse(init.body)])).toEqual([
-    ['/api/settings/providers/openai/models', 'POST', { api_key: 'draft-key' }],
+    ['/api/v1/settings/providers/openai/models', 'POST', { api_key: 'draft-key' }],
     [
-      '/api/settings/providers/openai/test',
+      '/api/v1/settings/providers/openai/test',
       'POST',
       { model: 'm1', web_search: true, api_key: 'draft-key' },
     ],
     [
-      '/api/settings/providers/openai',
+      '/api/v1/settings/providers/openai',
       'PUT',
       { model: 'm1', web_search: true, api_key: 'draft-key' },
     ],

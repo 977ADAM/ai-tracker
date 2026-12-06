@@ -92,7 +92,7 @@ def seed(db, id, *, project='p', series='s', status='completed',
 def history(database_dsn):
     with database.connect(database_dsn) as db:
         for id in ('p', 'other', 'empty'):
-            db.execute('INSERT INTO projects VALUES(?,?,?,?,?)', (id, '{}', 1, '2026-01-01', '2026-01-01'))
+            db.execute('INSERT INTO projects(id,created_at,updated_at) VALUES(?,?,?)', (id, '2026-01-01', '2026-01-01'))
         seed(db, 'a', created='2026-11-30T00:00:00+00:00')
         seed(db, 'b')
         seed(db, 'c')  # exact timestamp tie: id breaks it

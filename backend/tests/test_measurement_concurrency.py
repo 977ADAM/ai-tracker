@@ -137,11 +137,11 @@ def test_concurrent_project_updates_cannot_overwrite_same_revision(database_dsn)
             future = executor.submit(projects.update, p["id"], loser, p["revision"])
             try:
                 assert waits_for_lock(db, future)
-                from app.db.project_storage import encode, stamp
+                from app.db.project_storage import stamp
 
                 db.execute(
-                    "UPDATE projects SET input_json=?,revision=revision+1,updated_at=? WHERE id=?",
-                    (encode(winner), stamp(), p["id"]),
+                    "UPDATE projects SET name=?,revision=revision+1,updated_at=? WHERE id=?",
+                    (winner["name"], stamp(), p["id"]),
                 )
             finally:
                 db.commit()

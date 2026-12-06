@@ -66,12 +66,13 @@
   let epoch = 0,
     disposed = false;
   let active = $derived(history.find((r) => isActiveMeasurement(r.status)));
-  const unavailable = $derived(unavailableConnectionIds(project.connection_ids, data.providers));
+  const connectionIds = $derived(project.connections.map((connection) => connection.connection_id));
+  const unavailable = $derived(unavailableConnectionIds(connectionIds, data.providers));
   const ready = $derived(
     !data.providerLoadError &&
       !unavailable.length &&
       project.queries.length > 0 &&
-      project.connection_ids.length > 0,
+      connectionIds.length > 0,
   );
   const rowKey = (r: ModelRow) => `${r.query_index}:${r.connection_id}`;
   async function rows(m: Measurement, more: 'model' | 'search' | null = null) {
@@ -81,7 +82,7 @@
     try {
       if (more !== 'search') {
         const page = await projectRequest<Page<ModelRow>>(
-          `/api/measurements/${id}/rows?kind=model&limit=100${more === 'model' && modelCursor ? '&cursor=' + encodeURIComponent(modelCursor) : ''}`,
+          `/api/v1/measurements/${id}/rows?kind=model&limit=100${more === 'model' && modelCursor ? '&cursor=' + encodeURIComponent(modelCursor) : ''}`,
         );
         if (ticket !== epoch || disposed) return;
         const map = new Map(modelRows.map((r) => [rowKey(r), r]));
@@ -89,9 +90,9 @@
         modelRows = [...map.values()];
         if (more === 'model' || modelRows.length <= 100) modelCursor = page.cursor;
       }
-      if (m.snapshot.project.yandex_enabled && more !== 'model') {
+      if (m.snapshot.project.search_engines.length && more !== 'model') {
         const page = await projectRequest<Page<SearchRow>>(
-          `/api/measurements/${id}/rows?kind=search${more === 'search' && searchCursor ? '&cursor=' + encodeURIComponent(searchCursor) : ''}`,
+          `/api/v1/measurements/${id}/rows?kind=search${more === 'search' && searchCursor ? '&cursor=' + encodeURIComponent(searchCursor) : ''}`,
         );
         if (ticket !== epoch || disposed) return;
         const map = new Map(searchRows.map((r) => [r.query_index, r]));
@@ -119,7 +120,7 @@
   async function refreshHistory() {
     const ticket = epoch;
     const page = await projectRequest<Page<Measurement>>(
-      `/api/projects/${project.id}/measurements`,
+      `/api/v1/projects/${project.id}/measurements`,
     );
     if (disposed || ticket !== epoch) return;
     const map = new Map(history.map((r) => [r.id, r]));
@@ -134,12 +135,12 @@
     error = '';
     try {
       const r = await projectRequest<{ id: string; status: string }>(
-        `/api/projects/${project.id}/measurements`,
+        `/api/v1/projects/${project.id}/measurements`,
         'POST',
       );
       notify(r.status === 'queued' ? 'Замер добавлен в очередь' : 'Замер запущен');
       await refreshHistory();
-      const m = await projectRequest<Measurement>(`/api/measurements/${r.id}`);
+      const m = await projectRequest<Measurement>(`/api/v1/measurements/${r.id}`);
       await choose(m);
     } catch (e) {
       error = e instanceof Error ? e.message : 'Ошибка запуска';
@@ -152,7 +153,10 @@
     mutation++;
     busy = true;
     try {
-      const m = await projectRequest<Measurement>(`/api/measurements/${active.id}/cancel`, 'POST');
+      const m = await projectRequest<Measurement>(
+        `/api/v1/measurements/${active.id}/cancel`,
+        'POST',
+      );
       notify('Замер отменён');
       if (selected?.id === m.id) selected = m;
       await refreshHistory();
@@ -167,7 +171,7 @@
     mutation++;
     busy = true;
     try {
-      await projectRequest(`/api/measurements/${deleteRun}`, 'DELETE');
+      await projectRequest(`/api/v1/measurements/${deleteRun}`, 'DELETE');
       notify('Замер удалён');
       history = history.filter((r) => r.id !== deleteRun);
       if (selected?.id === deleteRun) {
@@ -201,12 +205,10 @@
         brand_aliases: project.brand_aliases,
         queries: project.queries,
         competitors: project.competitors,
-        connection_ids: project.connection_ids,
-        yandex_enabled: project.yandex_enabled,
-        yandex_region: project.yandex_region,
-        yandex_depth: project.yandex_depth ?? 10,
+        connections: connectionIds.map((connection_id) => ({ connection_id })),
+        search_engines: project.search_engines,
       };
-      project = await projectRequest<Project>(`/api/projects/${project.id}`, 'PUT', payload);
+      project = await projectRequest<Project>(`/api/v1/projects/${project.id}`, 'PUT', payload);
       notify('Название проекта сохранено');
     } finally {
       busy = false;
@@ -216,7 +218,7 @@
     mutation++;
     busy = true;
     try {
-      await projectRequest(`/api/projects/${project.id}`, 'DELETE');
+      await projectRequest(`/api/v1/projects/${project.id}`, 'DELETE');
       notify('Проект удалён');
       await goto(resolve('/'));
     } catch (e) {
@@ -233,7 +235,7 @@
     historyLoading = true;
     try {
       const page = await projectRequest<Page<Measurement>>(
-        `/api/projects/${id}/measurements?cursor=${encodeURIComponent(historyCursor)}`,
+        `/api/v1/projects/${id}/measurements?cursor=${encodeURIComponent(historyCursor)}`,
       );
       if (disposed || project.id !== id || action !== mutation) return;
       const known = new Set(history.map((m) => m.id));
@@ -279,7 +281,7 @@
       try {
         if (!previous) {
           const page = await projectRequest<Page<Measurement>>(
-            `/api/projects/${project.id}/measurements`,
+            `/api/v1/projects/${project.id}/measurements`,
           );
           if (!current()) return;
           const known = new Set(history.map((m) => m.id));
@@ -296,13 +298,13 @@
         }
         const id = previous.id;
         const update = await projectRequest<MeasurementProgress>(
-          `/api/measurements/${id}/progress`,
+          `/api/v1/measurements/${id}/progress`,
         );
         if (!current()) return;
         if (update.status === previous.status && sameProgress(previous.progress, update.progress))
           return;
         // Keep live analytics, but do not rebuild them on idle polling ticks.
-        const m = await projectRequest<Measurement>(`/api/measurements/${id}`);
+        const m = await projectRequest<Measurement>(`/api/v1/measurements/${id}`);
         if (!current()) return;
         history = history.map((r) => (r.id === m.id ? m : r));
         if (selected?.id === m.id) {
@@ -339,21 +341,23 @@
   <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
     <p class="text-xs text-muted">
       {countLabel(project.queries.length, 'запрос', 'запроса', 'запросов')} × {countLabel(
-        project.connection_ids.length,
+        connectionIds.length,
         'модель',
         'модели',
         'моделей',
       )} = {countLabel(
-        project.queries.length * project.connection_ids.length,
+        project.queries.length * connectionIds.length,
         'ответ',
         'ответа',
         'ответов',
       )}; до {countLabel(
-        project.queries.length * project.connection_ids.length,
+        project.queries.length * connectionIds.length,
         'оценки',
         'оценок',
         'оценок',
-      )} тональности{project.yandex_enabled ? `; ${project.queries.length} поисков Яндекса` : ''}.
+      )} тональности{project.search_engines.length
+        ? `; ${project.queries.length} поисковых запросов`
+        : ''}.
     </p>
   </div>
   {#if data.providerLoadError}

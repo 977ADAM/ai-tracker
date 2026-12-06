@@ -38,7 +38,7 @@ it('edits an existing tariff using its revision and decimal strings', async () =
   await fireEvent.click(screen.getByRole('button', { name: 'Сохранить тариф' }));
   await screen.findByText(/Историческая стоимость не изменена/);
   const request = fetcher.mock.calls.find(([, init]) => init?.method === 'PUT');
-  expect(request?.[0]).toBe('/tracker/api/pricing');
+  expect(request?.[0]).toBe('/tracker/api/v1/pricing');
   expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
     expected_revision: 1,
     input_per_million: '1.25',

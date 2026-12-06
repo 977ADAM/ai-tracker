@@ -12,7 +12,7 @@
   let busy = $state(false);
   let error = $state('');
   let conflict = $state(false);
-  const path = () => `/api/projects/${encodeURIComponent(projectId)}/budget`;
+  const path = () => `/api/v1/projects/${encodeURIComponent(projectId)}/budget`;
   const button =
     'rounded-md border border-line bg-panel px-3 py-2 text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40';
   const field =

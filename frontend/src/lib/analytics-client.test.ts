@@ -10,7 +10,7 @@ import { dashboardFixture, overviewFixture, timelineFixture } from './analytics-
 vi.mock('$app/paths', () => ({ base: '/clustering/tracker' }));
 afterEach(() => vi.unstubAllGlobals());
 
-const prefix = '/clustering/tracker/api/projects/p1/analytics';
+const prefix = '/clustering/tracker/api/v1/projects/p1/analytics';
 
 it('loads real overview data through the base-aware GET client', async () => {
   const report = overviewFixture();

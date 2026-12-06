@@ -30,7 +30,7 @@ async function getReport<T extends AnalyticsMetadata>(
     if (value !== undefined) params.set(key, String(value));
   }
   const result = await projectRequest<T>(
-    `/api/projects/${id}/analytics/${endpoint}?${params}`,
+    `/api/v1/projects/${id}/analytics/${endpoint}?${params}`,
     'GET',
     undefined,
     signal,

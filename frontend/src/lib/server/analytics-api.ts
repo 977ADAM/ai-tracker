@@ -217,7 +217,7 @@ function metadata(r: Record<string, unknown>) {
 }
 
 export const analyticsPath =
-  /^\/api\/projects\/([a-zA-Z0-9_-]{1,100})\/analytics\/(series|overview|timeline|models|competitors|prompts|sources|search|dashboard)$/;
+  /^\/api\/v1\/projects\/([a-zA-Z0-9_-]{1,100})\/analytics\/(series|overview|timeline|models|competitors|prompts|sources|search|dashboard)$/;
 const filterKeys = [
   'start_date',
   'end_date',

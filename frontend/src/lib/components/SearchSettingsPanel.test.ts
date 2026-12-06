@@ -93,7 +93,7 @@ describe('SearchSettingsPanel', () => {
     show({ folder_id_source: 'ui' });
     await fireEvent.click(screen.getByRole('button', { name: 'Сбросить учётные данные' }));
     await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-    expect(fetch.mock.calls[0][0]).toBe('/api/settings/search/credentials');
+    expect(fetch.mock.calls[0][0]).toBe('/api/v1/settings/search/credentials');
     expect(fetch.mock.calls[0][1]).toEqual({ method: 'DELETE' });
     await waitFor(() => expect(invalidateAll).toHaveBeenCalledOnce());
   });

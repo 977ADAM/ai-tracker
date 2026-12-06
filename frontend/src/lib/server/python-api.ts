@@ -15,7 +15,7 @@ const DEFAULT_API_ORIGIN = 'http://127.0.0.1:8000';
 const MAX_BODY_BYTES = 64 * 1024;
 /** The shared request budget; a real LLM call does not fit into it. */
 export const DEFAULT_TIMEOUT_MS = 10_000;
-/** `POST /api/settings/seo/test` waits for one real chat completion. */
+/** `POST /api/v1/settings/seo/test` waits for one real chat completion. */
 export const SEO_SETTINGS_TEST_TIMEOUT_MS = 120_000;
 const PROVIDER_CATALOG_TIMEOUT_MS = 40_000;
 const PROVIDER_TEST_TIMEOUT_MS = 170_000;
@@ -125,7 +125,7 @@ const PROVIDER_IDS: readonly ProviderId[] = [
   'yandex',
   'mistral',
 ];
-const SETTINGS_PROVIDERS = '/api/settings/providers';
+const SETTINGS_PROVIDERS = '/api/v1/settings/providers';
 const SEARCH_MODES = ['optional', 'unsupported', 'always'] as const;
 type ProviderAction = 'models' | 'test';
 
@@ -144,20 +144,21 @@ function providerSettingsRoute(path: ApiPath) {
 function validPath(path: ApiPath): boolean {
   // The service-LLM settings of the measurements and project generation.
   if (
-    path === '/api/settings/seo' ||
-    path === '/api/settings/seo/credentials' ||
-    path === '/api/settings/seo/test'
+    path === '/api/v1/settings/seo' ||
+    path === '/api/v1/settings/seo/credentials' ||
+    path === '/api/v1/settings/seo/test'
   )
     return true;
   if (
-    path === '/api/config' ||
-    path === '/api/version' ||
-    path === '/api/pricing' ||
-    path === '/api/usage/report'
+    path === '/api/v1/config' ||
+    path === '/api/v1/version' ||
+    path === '/api/v1/pricing' ||
+    path === '/api/v1/usage/report'
   )
     return true;
-  if (path === '/api/providers' || path === '/api/settings/providers') return true;
-  if (path === '/api/settings/search' || path === '/api/settings/search/credentials') return true;
+  if (path === '/api/v1/providers' || path === '/api/v1/settings/providers') return true;
+  if (path === '/api/v1/settings/search' || path === '/api/v1/settings/search/credentials')
+    return true;
   return path.startsWith(SETTINGS_PROVIDERS + '/') && providerSettingsRoute(path) !== null;
 }
 
@@ -355,7 +356,7 @@ export function publicSeoSettingsTest(value: unknown): SeoSettingsTest {
  * discovery and can then spend up to 120 seconds on the model call.
  */
 export function apiTimeoutMs(path: ApiPath): number | undefined {
-  if (path === '/api/settings/seo/test') return SEO_SETTINGS_TEST_TIMEOUT_MS;
+  if (path === '/api/v1/settings/seo/test') return SEO_SETTINGS_TEST_TIMEOUT_MS;
   if (path.startsWith(SETTINGS_PROVIDERS + '/'))
     return path.endsWith('/test') ? PROVIDER_TEST_TIMEOUT_MS : PROVIDER_CATALOG_TIMEOUT_MS;
   return DEFAULT_TIMEOUT_MS;
@@ -370,7 +371,7 @@ export async function pythonApi(path: ApiPath, init: RequestInit = {}): Promise<
 
 async function loadApplicationVersion(): Promise<string> {
   try {
-    const response = await pythonApi('/api/version');
+    const response = await pythonApi('/api/v1/version');
     if (
       !response.ok ||
       !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')
@@ -430,7 +431,7 @@ async function loadSettingsCatalog(): Promise<{ providers: SettingsProvider[]; e
 
 async function loadSeoSettings(): Promise<{ settings: SeoSettings | null; error: string }> {
   try {
-    const response = await pythonApi('/api/settings/seo');
+    const response = await pythonApi('/api/v1/settings/seo');
     if (
       !response.ok ||
       !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')
@@ -447,7 +448,7 @@ async function loadSearchSettings(): Promise<{
   error: string;
 }> {
   try {
-    const response = await pythonApi('/api/settings/search');
+    const response = await pythonApi('/api/v1/settings/search');
     if (
       !response.ok ||
       !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')
@@ -497,27 +498,27 @@ export async function proxyJson(
   if (!['GET', 'POST', 'PUT', 'DELETE'].includes(method))
     return json({ detail: 'Недопустимый метод' }, 405);
   const searchSettingsPath =
-    path === '/api/settings/search' || path === '/api/settings/search/credentials';
+    path === '/api/v1/settings/search' || path === '/api/v1/settings/search/credentials';
   if (
     searchSettingsPath &&
-    !(path === '/api/settings/search' ? ['GET', 'PUT'].includes(method) : method === 'DELETE')
+    !(path === '/api/v1/settings/search' ? ['GET', 'PUT'].includes(method) : method === 'DELETE')
   )
     return json({ detail: 'Недопустимый метод' }, 405);
-  if (path === '/api/usage/report' && method !== 'POST')
+  if (path === '/api/v1/usage/report' && method !== 'POST')
     return json({ detail: 'Недопустимый метод' }, 405);
-  if (path === '/api/pricing' && !['GET', 'PUT'].includes(method))
+  if (path === '/api/v1/pricing' && !['GET', 'PUT'].includes(method))
     return json({ detail: 'Недопустимый метод' }, 405);
-  if (path === '/api/version' && method !== 'GET')
+  if (path === '/api/v1/version' && method !== 'GET')
     return json({ detail: 'Недопустимый метод' }, 405);
   const seoSettingsPath =
-    path === '/api/settings/seo' ||
-    path === '/api/settings/seo/credentials' ||
-    path === '/api/settings/seo/test';
+    path === '/api/v1/settings/seo' ||
+    path === '/api/v1/settings/seo/credentials' ||
+    path === '/api/v1/settings/seo/test';
   if (seoSettingsPath) {
     const allowed =
-      path === '/api/settings/seo'
+      path === '/api/v1/settings/seo'
         ? ['GET', 'PUT']
-        : path === '/api/settings/seo/credentials'
+        : path === '/api/v1/settings/seo/credentials'
           ? ['DELETE']
           : ['POST'];
     if (!allowed.includes(method)) return json({ detail: 'Недопустимый метод' }, 405);
@@ -525,7 +526,7 @@ export async function proxyJson(
   const providerRoute = path.startsWith(SETTINGS_PROVIDERS + '/')
     ? providerSettingsRoute(path)
     : null;
-  if ((path === '/api/providers' || path === SETTINGS_PROVIDERS) && method !== 'GET')
+  if ((path === '/api/v1/providers' || path === SETTINGS_PROVIDERS) && method !== 'GET')
     return json({ detail: 'Недопустимый метод' }, 405);
   if (
     providerRoute &&
@@ -534,7 +535,7 @@ export async function proxyJson(
     return json({ detail: 'Недопустимый метод' }, 405);
   // The connection probe is a bodyless POST: it carries no payload and triggers
   // one upstream chat call.
-  const bodylessPost = path === '/api/settings/seo/test';
+  const bodylessPost = path === '/api/v1/settings/seo/test';
   let body: string | undefined;
   let draftKey: unknown;
   if (method !== 'GET') {
@@ -622,26 +623,26 @@ export async function proxyJson(
         upstream.status,
       );
     }
-    if (path === '/api/usage/report') return json(publicUsageReport(value), upstream.status);
-    if (path === '/api/pricing') {
+    if (path === '/api/v1/usage/report') return json(publicUsageReport(value), upstream.status);
+    if (path === '/api/v1/pricing') {
       if (method === 'PUT') return json(publicPricing(value), upstream.status);
       const items = record(value).items;
       if (!Array.isArray(items)) throw new Error('Invalid tariffs');
       return json({ items: items.map(publicPricing) }, upstream.status);
     }
-    if (path === '/api/settings/seo' || path === '/api/settings/seo/credentials')
+    if (path === '/api/v1/settings/seo' || path === '/api/v1/settings/seo/credentials')
       return json(publicSeoSettings(value), upstream.status);
-    if (path === '/api/settings/seo/test')
+    if (path === '/api/v1/settings/seo/test')
       return json(publicSeoSettingsTest(value), upstream.status);
     if (searchSettingsPath) return json(publicSearchSettings(value), upstream.status);
-    if (path === '/api/providers' && method === 'GET') {
+    if (path === '/api/v1/providers' && method === 'GET') {
       if (!Array.isArray(value)) throw new Error('Invalid providers');
       return json(value.map(publicProvider), upstream.status);
     }
     if (path === SETTINGS_PROVIDERS) return json(publicSettingsCatalog(value), upstream.status);
-    if (path === '/api/config' && method === 'GET')
+    if (path === '/api/v1/config' && method === 'GET')
       return json(publicConfig(value), upstream.status);
-    if (path === '/api/version' && method === 'GET')
+    if (path === '/api/v1/version' && method === 'GET')
       return json({ version: requiredString(record(value).version) }, upstream.status);
     if (providerRoute) {
       if (providerRoute.action === 'models')

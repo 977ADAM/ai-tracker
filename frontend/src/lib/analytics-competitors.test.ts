@@ -124,7 +124,7 @@ describe('competitors API', () => {
     const controller = new AbortController();
     expect(await getAnalyticsCompetitors(overview, controller.signal)).toEqual(report);
     expect(fetcher).toHaveBeenCalledWith(
-      '/clustering/tracker/api/projects/p1/analytics/competitors?start_date=2026-11-01&end_date=2026-11-30&series_key=series&complete_only=false&model_key=key&group=A+%26+B',
+      '/clustering/tracker/api/v1/projects/p1/analytics/competitors?start_date=2026-11-01&end_date=2026-11-30&series_key=series&complete_only=false&model_key=key&group=A+%26+B',
       expect.objectContaining({ method: 'GET', signal: controller.signal }),
     );
   });

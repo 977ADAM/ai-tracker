@@ -50,10 +50,10 @@
   async function refresh(ticket = generation) {
     try {
       const target = projects.length;
-      const page = await projectRequest<Page<ProjectSummary>>('/api/projects');
+      const page = await projectRequest<Page<ProjectSummary>>('/api/v1/projects');
       while (page.cursor && page.items.length < target) {
         const next = await projectRequest<Page<ProjectSummary>>(
-          '/api/projects?cursor=' + encodeURIComponent(page.cursor),
+          '/api/v1/projects?cursor=' + encodeURIComponent(page.cursor),
         );
         page.items.push(...next.items);
         page.cursor = next.cursor;
@@ -80,7 +80,9 @@
         const batch = await Promise.allSettled(
           ids
             .slice(i, i + 5)
-            .map((id) => projectRequest<MeasurementProgress>(`/api/measurements/${id}/progress`)),
+            .map((id) =>
+              projectRequest<MeasurementProgress>(`/api/v1/measurements/${id}/progress`),
+            ),
         );
         if (disposed || ticket !== generation) return;
         for (const result of batch) {
@@ -89,7 +91,7 @@
         }
       }
       if ([...updates.values()].some((m) => !isActiveMeasurement(m.status))) {
-        // Refresh cards only on a terminal transition, including their latest report.
+        // Refresh the list so a terminal measurement is no longer shown as active.
         await refresh(ticket);
         return;
       }
@@ -118,7 +120,7 @@
     error = '';
     try {
       const r = await projectRequest<{ status: string }>(
-        `/api/projects/${p.id}/measurements`,
+        `/api/v1/projects/${p.id}/measurements`,
         'POST',
       );
       notify(r.status === 'queued' ? 'Замер добавлен в очередь' : 'Замер запущен');
@@ -134,7 +136,7 @@
     generation++;
     busy = deleteId;
     try {
-      await projectRequest(`/api/projects/${deleteId}`, 'DELETE');
+      await projectRequest(`/api/v1/projects/${deleteId}`, 'DELETE');
       notify('Проект удалён');
       deleteId = null;
       await refresh();
@@ -150,7 +152,7 @@
     busy = 'more';
     try {
       const page = await projectRequest<Page<ProjectSummary>>(
-        '/api/projects?cursor=' + encodeURIComponent(cursor),
+        '/api/v1/projects?cursor=' + encodeURIComponent(cursor),
       );
       projects = [...projects, ...page.items];
       cursor = page.cursor;

@@ -1,7 +1,7 @@
 import { markdownHtml } from './markdown';
 import type { ProjectInput } from './project-types';
 
-type BrandContext = Pick<ProjectInput, 'brand' | 'brand_aliases' | 'competitors'>;
+export type BrandContext = Pick<ProjectInput, 'brand' | 'brand_aliases' | 'competitors'>;
 type Tone = 'brand' | 'competitor';
 
 /** Visual hints only: authoritative matching and metrics remain on the server. */

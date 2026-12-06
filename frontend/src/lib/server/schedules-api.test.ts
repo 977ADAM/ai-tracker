@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { proxyProjects, publicSchedule } from './projects-api';
 
-const path = '/api/projects/p1/schedule';
+const path = '/api/v1/projects/p1/schedule';
 const schedule = {
   enabled: true,
   frequency: 'weekly',

@@ -35,7 +35,7 @@
     busy = true;
     feedback = '';
     try {
-      const response = await fetch(`${base}/api/pricing`);
+      const response = await fetch(`${base}/api/v1/pricing`);
       if (!response.ok) throw new Error();
       const result = (await response.json()) as { items: PricingRecord[] };
       items = result.items;
@@ -79,7 +79,7 @@
     busy = true;
     feedback = '';
     try {
-      const response = await fetch(`${base}/api/pricing`, {
+      const response = await fetch(`${base}/api/v1/pricing`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({

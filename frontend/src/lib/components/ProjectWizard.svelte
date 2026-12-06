@@ -42,10 +42,16 @@
   let competitors = $state<Competitor[]>(
     untrack(() => initial?.competitors.map((c) => ({ ...c })) ?? []),
   );
-  let ids = $state<string[]>(untrack(() => initial?.connection_ids.slice() ?? []));
-  let yandex = $state(untrack(() => initial?.yandex_enabled ?? false));
-  const region = untrack(() => initial?.yandex_region ?? 213);
-  let depth = $state(untrack(() => initial?.yandex_depth ?? 10));
+  const initialIds = untrack(
+    () => initial?.connections.map((connection) => connection.connection_id) ?? [],
+  );
+  let ids = $state<string[]>(initialIds);
+  const initialYandex = untrack(() =>
+    initial?.search_engines.find((engine) => engine.provider === 'yandex'),
+  );
+  let yandex = $state(initialYandex !== undefined);
+  const region = initialYandex?.region ?? 213;
+  let depth = $state(initialYandex?.depth ?? 10);
   let step = $state(
     untrack(() =>
       !initial
@@ -54,8 +60,7 @@
           ? 2
           : !initial.queries.length
             ? 3
-            : !initial.connection_ids.length ||
-                unavailableConnectionIds(initial.connection_ids, providers).length
+            : !initialIds.length || unavailableConnectionIds(initialIds, providers).length
               ? 5
               : 7,
     ),
@@ -102,16 +107,14 @@
         .filter(Boolean),
       queries,
       competitors,
-      connection_ids: ids,
-      yandex_enabled: yandex,
-      yandex_region: region,
-      yandex_depth: depth,
+      connections: ids.map((connection_id) => ({ connection_id })),
+      search_engines: yandex ? [{ provider: 'yandex', region, depth }] : [],
     };
   }
   async function save() {
     if (id && revision === null) throw new Error('Обновите страницу проекта');
     const p = await projectRequest<Project>(
-      id ? `/api/projects/${id}` : '/api/projects',
+      id ? `/api/v1/projects/${id}` : '/api/v1/projects',
       id ? 'PUT' : 'POST',
       id ? { ...payload(), expected_revision: revision } : payload(),
     );
@@ -169,7 +172,7 @@
           queries?: ProjectQuery[];
           competitors?: Competitor[];
         };
-      }>(`/api/projects/${id}/generate`, 'POST', { kind, count });
+      }>(`/api/v1/projects/${id}/generate`, 'POST', { kind, count });
       warning = value.warning ?? '';
       sources = value.sources ?? [];
       if (kind === 'description') {
@@ -214,7 +217,7 @@
     try {
       await save();
       const result = await projectRequest<{ status: string }>(
-        `/api/projects/${id}/measurements`,
+        `/api/v1/projects/${id}/measurements`,
         'POST',
       );
       notify(result.status === 'queued' ? 'Замер добавлен в очередь' : 'Замер запущен');

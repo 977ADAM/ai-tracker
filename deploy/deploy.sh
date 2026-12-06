@@ -71,11 +71,11 @@ version_matches() {
 
 healthy=false
 for _ in $(seq 1 24); do
-  if curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8000/api/projects >/dev/null \
+  if curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8000/api/v1/projects >/dev/null \
     && curl --fail --silent --show-error --max-time 10 "$frontend_url/" >/dev/null \
     && test "$(docker compose exec -T frontend node -p 'require("./package.json").version')" = "$expected_version" \
-    && version_matches http://127.0.0.1:8000/api/version \
-    && version_matches "$frontend_url/api/version"; then
+    && version_matches http://127.0.0.1:8000/api/v1/version \
+    && version_matches "$frontend_url/api/v1/version"; then
     healthy=true
     break
   fi

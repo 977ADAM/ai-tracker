@@ -1,6 +1,7 @@
 export type ProjectQuery = { text: string; category: string | null; group?: string | null };
 export type Competitor = { brand: string; site_url: string };
-export type ProjectInput = {
+export type ProjectSearchEngine = { provider: 'yandex'; region: number; depth: number };
+type ProjectSettings = {
   name: string;
   brand: string;
   site_url: string;
@@ -9,16 +10,15 @@ export type ProjectInput = {
   brand_aliases?: string[];
   competitors: Competitor[];
   queries: ProjectQuery[];
-  connection_ids: string[];
-  yandex_enabled: boolean;
-  yandex_region: number;
-  yandex_depth?: number; // Legacy projects and snapshots default to 10.
+  search_engines: ProjectSearchEngine[];
 };
-export type Project = ProjectInput & {
+export type ProjectInput = ProjectSettings & { connections: { connection_id: string }[] };
+export type Project = ProjectSettings & {
   id: string;
   revision: number;
   created_at: string;
   updated_at: string;
+  connections: { connection_id: string; name: string }[];
 };
 export type SentimentCounts = {
   positive: number;
@@ -98,24 +98,18 @@ export type Measurement = {
   finished_at: string | null;
   estimate: { model_calls: number; sentiment_calls: number; search_calls: number };
   snapshot: {
-    project: ProjectInput;
+    project: ProjectSettings;
     connections: ConnectionSnapshot[];
     classifier: { endpoint: string; model: string; prompt_version: string };
-    yandex: { region: number; mode: string; depth?: number } | null;
+    search_engines: (ProjectSearchEngine & { mode: string })[];
     metric_version: string;
   };
   progress: Progress;
   aggregates: Aggregates;
   comparison: Comparison;
 };
-export type MeasurementSummary = Pick<
-  Measurement,
-  'id' | 'status' | 'created_at' | 'finished_at' | 'aggregates' | 'comparison' | 'progress'
->;
-export type ProjectSummary = Project & {
-  connections: { connection_id: string; name: string }[];
-  latest_measurement: MeasurementSummary | null;
-  active_measurement: MeasurementSummary | null;
+export type ProjectSummary = Pick<Project, 'id' | 'name' | 'brand' | 'site_url' | 'connections'> & {
+  active_measurement: MeasurementProgress | null;
 };
 export type Page<T> = { items: T[]; cursor: string | null };
 export type Citation = {

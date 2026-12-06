@@ -16,7 +16,7 @@ export function analyticsExportPath(overview: AnalyticsOverview, format: Analyti
   for (const [key, value] of Object.entries(timelineQuery(overview))) {
     if (value !== undefined) params.set(key, String(value));
   }
-  return `/api/projects/${id}/analytics/export?${params}`;
+  return `/api/v1/projects/${id}/analytics/export?${params}`;
 }
 
 export async function getAnalyticsExport(

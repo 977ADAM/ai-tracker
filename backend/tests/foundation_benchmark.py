@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import asdict
+from hashlib import sha256
 from pathlib import Path
 from statistics import median
 from time import perf_counter
@@ -115,15 +116,30 @@ def source_fingerprints(dsn: str) -> dict:
     # Compare every source row, not just counts. The digest is for regression
     # detection, not a cryptographic proof. No source values leave the test DB.
     tables = {
-        "projects": "id", "project_measurements": "id",
+        "project_measurements": "id",
         "project_model_rows": "measurement_id,query_index,connection_id",
         "project_search_rows": "measurement_id,query_index",
     }
     with database.connect(dsn) as db:
-        return {table: dict(db.execute(
+        fingerprints = {table: dict(db.execute(
             f"SELECT count(*) AS rows, md5(coalesce(string_agg(md5(row_to_json(t)::text),'' "
             f"ORDER BY {order}),'')) AS digest FROM {table} t"
         ).fetchone()) for table, order in tables.items()}
+        projects = []
+        for row in db.execute("SELECT * FROM projects ORDER BY id").fetchall():
+            if "input_json" in row:
+                project = dict(row)
+                project.update(json.loads(project.pop("input_json")))
+            elif "queries" not in row:
+                project = ProjectRepository(dsn).get(row["id"])
+            else:
+                project = ProjectRepository.public(row)
+            projects.append(project)
+        fingerprints["projects"] = {
+            "rows": len(projects),
+            "digest": sha256(json.dumps(projects, sort_keys=True).encode()).hexdigest(),
+        }
+        return fingerprints
 
 
 def backfill(repo: MeasurementRepository) -> int:
