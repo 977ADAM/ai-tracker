@@ -86,7 +86,8 @@ it('uses save labels when configuring an existing project', () => {
 it('prevents manual competitor edits while generation can replace the list', async () => {
   let completeSearch!: (value: Response) => void;
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
-    if (!path.endsWith('/generate')) return new Response(JSON.stringify(project));
+    if (!path.endsWith('/generate'))
+      return Response.json({ ...project, ...JSON.parse(String(init.body)), revision: 2 });
     const { kind } = JSON.parse(String(init.body));
     if (kind === 'queries')
       return new Response(
@@ -127,8 +128,9 @@ it('prevents manual competitor edits while generation can replace the list', asy
 
 it('prevents deleting competitors while regeneration can restore them', async () => {
   let completeSearch!: (value: Response) => void;
-  vi.stubGlobal('fetch', async (path: string) => {
-    if (!path.endsWith('/generate')) return new Response(JSON.stringify(project));
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (!path.endsWith('/generate'))
+      return Response.json({ ...project, ...JSON.parse(String(init.body)), revision: 2 });
     return new Promise<Response>((resolve) => {
       completeSearch = resolve;
     });
@@ -170,7 +172,11 @@ it('uses the last saved revision and does not start a measurement on conflict', 
   };
   const fetcher = vi
     .fn()
-    .mockResolvedValueOnce(new Response(JSON.stringify({ ...current, revision: 2 })))
+    .mockResolvedValueOnce(Response.json({
+      ...current,
+      queries: [{ ...current.queries[0], id: 'prompt-id', revision: 1 }],
+      revision: 2,
+    }))
     .mockResolvedValueOnce(
       new Response(JSON.stringify({ detail: 'Проект уже изменён' }), { status: 409 }),
     );
@@ -191,6 +197,7 @@ it('uses the last saved revision and does not start a measurement on conflict', 
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(JSON.parse(fetcher.mock.calls[0][1].body).expected_revision).toBe(1);
   expect(JSON.parse(fetcher.mock.calls[1][1].body).expected_revision).toBe(2);
+  expect(JSON.parse(fetcher.mock.calls[1][1].body).queries[0].id).toBe('prompt-id');
 });
 
 it('identifies the current step and prevents jumping ahead in a new project', () => {
