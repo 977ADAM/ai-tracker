@@ -164,6 +164,9 @@ describe('analytics BFF', () => {
     ['/overview', 'DELETE'],
     ['/overview?limit=1', 'GET'],
     ['/overview?group=a&group=b', 'GET'],
+    ['/overview?groups=a&groups=a', 'GET'],
+    ['/overview?group=a&groups=b', 'GET'],
+    ['/overview?model_keys=bad', 'GET'],
     ['/overview?complete_only=1', 'GET'],
     ['/overview?group=%20', 'GET'],
     ['/series?group=x', 'GET'],
@@ -210,6 +213,10 @@ it('projects dashboard data, keeps exact money and strips private nested fields'
     option_models: [model],
     option_prompts: [],
     option_error: null,
+    sample_signature: 'sample',
+    average_mention_paragraph: 2.5,
+    mention_paragraph_count: 2,
+    mention_paragraph_timeline: [2, 3],
   };
   const fetcher = upstream({
     ...expected,
