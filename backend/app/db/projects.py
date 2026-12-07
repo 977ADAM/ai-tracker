@@ -25,6 +25,7 @@ from app.domain.project_types import (
     ProjectSettings,
 )
 from app.domain.search import TOP_RESULTS
+from app.domain.prompt_identity import match_prompts
 
 
 def _settings_values(settings: ProjectSettings) -> tuple:
@@ -61,15 +62,52 @@ class ProjectRepository(ProjectStorage):
         )
 
     @staticmethod
-    def _insert_prompts(db: Connection, project_id: str, prompts: list[ProjectQuery]) -> None:
-        if prompts:
-            db.execute(
-                """INSERT INTO project_prompts (project_id, position, text, category, group_name)
-                   SELECT ?, prompt.ordinality - 1, prompt.value->>'text',
-                          prompt.value->>'category', prompt.value->>'group'
-                   FROM jsonb_array_elements(CAST(? AS JSONB)) WITH ORDINALITY AS prompt(value, ordinality)""",
-                (project_id, encode(prompts)),
-            )
+    def _sync_prompts(db: Connection, project_id: str, prompts: list[ProjectQuery]) -> list[ProjectQuery]:
+        active = db.execute(
+            """SELECT id::text AS id, revision, text, category, group_name AS "group"
+               FROM project_prompts WHERE project_id=? AND archived_at IS NULL
+               ORDER BY position""", (project_id,),
+        ).fetchall()
+        matches = match_prompts(prompts, active)
+        retained = {previous["id"] for previous in matches if previous is not None}
+        for previous in active:
+            if previous["id"] not in retained:
+                db.execute(
+                    """UPDATE project_prompts SET archived_at=CURRENT_TIMESTAMP,
+                       updated_at=CURRENT_TIMESTAMP, position=NULL WHERE id=CAST(? AS UUID)""",
+                    (previous["id"],),
+                )
+        result = []
+        for position, (prompt, previous) in enumerate(zip(prompts, matches, strict=True)):
+            content = (prompt["text"], prompt.get("category"), prompt.get("group"))
+            if previous is None:
+                id, revision = str(uuid4()), 1
+                db.execute(
+                    """INSERT INTO project_prompts (id, project_id, position, text, category, group_name)
+                       VALUES (CAST(? AS UUID), ?, ?, ?, ?, ?)""",
+                    (id, project_id, position, *content),
+                )
+                changed = True
+            else:
+                id, revision = previous["id"], previous["revision"]
+                changed = content != (previous["text"], previous["category"], previous["group"])
+                if changed:
+                    revision += 1
+                db.execute(
+                    """UPDATE project_prompts SET position=?, text=?, category=?, group_name=?,
+                       revision=?, updated_at=CASE WHEN ? OR position IS DISTINCT FROM ?
+                           THEN CURRENT_TIMESTAMP ELSE updated_at END WHERE id=CAST(? AS UUID)""",
+                    (position, *content, revision, changed, position, id),
+                )
+            if changed:
+                db.execute(
+                    """INSERT INTO prompt_revisions (prompt_id, revision, text, category, group_name)
+                       VALUES (CAST(? AS UUID), ?, ?, ?, ?)""",
+                    (id, revision, *content),
+                )
+            result.append({"id": id, "revision": revision, "text": content[0],
+                           "category": content[1], "group": content[2]})
+        return result
 
     def create(self, input: ProjectSettings) -> ProjectRecord:
         id, now = str(uuid4()), stamp()
@@ -86,7 +124,7 @@ class ProjectRepository(ProjectStorage):
                 RETURNING *""",
                 (id, now, now, *_settings_values(input)),
             ).fetchone()
-            self._insert_prompts(db, id, prompts)
+            prompts = self._sync_prompts(db, id, prompts)
             return self.public({**row, "queries": prompts})
 
     def get(self, id: str) -> ProjectRecord:
@@ -94,10 +132,11 @@ class ProjectRepository(ProjectStorage):
             row = db.execute(
                 """SELECT p.*, COALESCE((
                        SELECT jsonb_agg(
-                           jsonb_build_object('text', prompt.text, 'category', prompt.category, 'group', prompt.group_name)
+                           jsonb_build_object('id', prompt.id, 'revision', prompt.revision,
+                                              'text', prompt.text, 'category', prompt.category, 'group', prompt.group_name)
                            ORDER BY prompt.position
                        )
-                       FROM project_prompts prompt WHERE prompt.project_id = p.id
+                       FROM project_prompts prompt WHERE prompt.project_id = p.id AND prompt.archived_at IS NULL
                    ), '[]'::jsonb) AS queries
                    FROM projects p WHERE p.id=?""",
                 (id,),
@@ -134,8 +173,7 @@ class ProjectRepository(ProjectStorage):
                     )
                 raise RunNotFound("Проект не найден")
             prompts = input.get("queries", [])
-            db.execute("DELETE FROM project_prompts WHERE project_id=?", (id,))
-            self._insert_prompts(db, id, prompts)
+            prompts = self._sync_prompts(db, id, prompts)
             return self.public({**row, "queries": prompts})
 
     def list_page(self, cursor: str | None = None, limit: int = 20) -> Page[ProjectListRecord]:
