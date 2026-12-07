@@ -8,6 +8,8 @@ export type AnalyticsQuery = {
   model_key?: string;
   group?: string;
   category?: string;
+  model_keys?: string[];
+  groups?: string[];
 };
 
 export type AnalyticsShare = {
@@ -58,6 +60,8 @@ export type AnalyticsMetadata = {
     group: string | null;
     category: string | null;
     include_sources: boolean;
+    model_keys?: string[];
+    groups?: string[];
   };
   measurements: {
     total: number;
@@ -160,4 +164,8 @@ export type AnalyticsDashboardReport = AnalyticsOverview &
     option_models: AnalyticsModel[];
     option_prompts: AnalyticsPrompt[];
     option_error: string | null;
+    sample_signature?: string | null;
+    average_mention_paragraph?: number | null;
+    mention_paragraph_count?: number;
+    mention_paragraph_timeline?: (number | null)[];
   };
