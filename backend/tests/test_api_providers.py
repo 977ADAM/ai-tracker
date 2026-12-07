@@ -10,10 +10,10 @@ def test_only_configured_catalog_connections_are_exposed(client, settings, secre
     catalog = CatalogRepository(settings.config_dir, secrets, service_name=settings.service_name)
     catalog.save(CatalogEntry("mistral", "mistral-small-latest", "Mistral Small"), "new-key")
 
-    response = client.get("/api/v1/providers")
+    response = client.get("/api/v1/settings/providers")
     assert response.status_code == 200
-    assert [(item["id"], item["model"], item["configured"]) for item in response.json()] == [
-        ("catalog:mistral", "mistral-small-latest", True)
+    assert [(item["connection_id"], item["model"]) for item in response.json() if item["configured"]] == [
+        ("catalog:mistral", "mistral-small-latest")
     ]
     assert "new-key" not in response.text and "old-key" not in response.text
     for method in (client.put, client.delete):

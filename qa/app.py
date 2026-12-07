@@ -7,7 +7,6 @@ Point it elsewhere with `QA_BASE_URL` and `QA_API_URL`.
 
 from __future__ import annotations
 
-import json
 import os
 import urllib.error
 import urllib.request
@@ -20,7 +19,6 @@ BASE_URL_VARIABLE = "QA_BASE_URL"
 API_URL_VARIABLE = "QA_API_URL"
 
 PROBE_TIMEOUT = 3.0
-REQUEST_TIMEOUT = 5.0
 
 
 @dataclass(frozen=True)
@@ -32,12 +30,6 @@ class Application:
 
     def url(self, path: str) -> str:
         return f"{self.base_url}{path}"
-
-    def connections(self) -> list[dict]:
-        """Read the connection list straight from the Python API."""
-        with urllib.request.urlopen(f"{self.api_url}/api/v1/providers", timeout=REQUEST_TIMEOUT) as response:
-            return json.loads(response.read().decode("utf-8"))
-
 
 def configured_application() -> Application:
     return Application(
@@ -57,7 +49,7 @@ def reachable(url: str) -> bool:
 def missing_services(application: Application) -> list[str]:
     """Names of the services that are not answering, in the order they are needed."""
     probes = (
-        ("Python API", f"{application.api_url}/api/v1/providers"),
+        ("Python API", f"{application.api_url}/api/v1/health"),
         ("интерфейс SvelteKit", application.url("/")),
     )
     return [name for name, url in probes if not reachable(url)]

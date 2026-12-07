@@ -16,7 +16,6 @@ from app.api import deps
 from app.api.deps import dependencies
 
 DEPENDENCIES = {
-    "ConnectionServiceDep": "get_connection_service",
     "ProviderSettingsServiceDep": "get_provider_settings_service",
     "ConfigServiceDep": "get_config_service",
     "SearchSettingsServiceDep": "get_search_settings_service",
@@ -52,7 +51,6 @@ def test_the_routers_get_the_service_their_alias_names():
     """The aliases and the container fields agree on every service."""
     container = deps.Container.__dataclass_fields__
     fields = {
-        "ConnectionServiceDep": "connections",
         "ProviderSettingsServiceDep": "provider_settings",
         "ConfigServiceDep": "config",
         "SearchSettingsServiceDep": "search_settings",

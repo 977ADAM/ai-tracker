@@ -3,7 +3,6 @@ export type ApiPath =
   | '/api/v1/usage/report'
   | '/api/v1/config'
   | '/api/v1/version'
-  | '/api/v1/providers'
   | '/api/v1/settings/providers'
   | '/api/v1/settings/search'
   | '/api/v1/settings/search/credentials'

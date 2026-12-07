@@ -13,7 +13,6 @@ from app.api.routers import (
     pricing,
     projects,
     provider_settings,
-    providers,
     schedules,
     search_settings,
     seo_settings,
@@ -24,7 +23,6 @@ from app.api.routers import (
 api_router = APIRouter()
 api_router.include_router(config.router)
 api_router.include_router(provider_settings.router)
-api_router.include_router(providers.router)
 api_router.include_router(search_settings.router)
 api_router.include_router(seo_settings.router)
 api_router.include_router(pricing.router)

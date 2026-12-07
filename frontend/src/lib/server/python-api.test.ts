@@ -136,7 +136,7 @@ describe('the Python API origin guard', () => {
     vi.stubEnv('AI_TRACKER_API_URL', 'https://backend:8000');
     expect(() => apiOrigin()).toThrow('Invalid Python API origin');
 
-    vi.stubEnv('AI_TRACKER_API_URL', 'http://backend:8000/api/v1/providers');
+    vi.stubEnv('AI_TRACKER_API_URL', 'http://backend:8000/api/v1/settings/providers');
     expect(() => apiOrigin()).toThrow('Invalid Python API origin');
 
     vi.stubEnv('AI_TRACKER_API_URL', 'http://user:secret@backend:8000');
@@ -525,22 +525,16 @@ describe('provider settings BFF', () => {
     },
   );
 
-  it('rejects writes to the retired collection endpoints', async () => {
+  it('rejects writes to the provider settings collection', async () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
-    for (const path of ['/api/v1/settings/providers', '/api/v1/providers'] as const) {
-      expect(
-        (
-          await proxyJson(
-            new Request('http://127.0.0.1:5173' + path, {
-              method: 'POST',
-            }),
-            path,
-            'POST',
-          )
-        ).status,
-      ).toBe(405);
-    }
+    const path = '/api/v1/settings/providers';
+    const response = await proxyJson(
+      new Request('http://127.0.0.1:5173' + path, { method: 'POST' }),
+      path,
+      'POST',
+    );
+    expect(response.status).toBe(405);
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -681,7 +675,7 @@ describe('SEO BFF', () => {
   it('keeps the SEO connection test out of the shared short timeout', () => {
     expect(apiTimeoutMs('/api/v1/settings/seo/test')).toBe(SEO_SETTINGS_TEST_TIMEOUT_MS);
     expect(SEO_SETTINGS_TEST_TIMEOUT_MS).toBeGreaterThan(DEFAULT_TIMEOUT_MS);
-    expect(apiTimeoutMs('/api/v1/providers')).toBe(DEFAULT_TIMEOUT_MS);
+    expect(apiTimeoutMs('/api/v1/settings/providers')).toBe(DEFAULT_TIMEOUT_MS);
     expect(apiTimeoutMs('/api/v1/settings/search')).toBe(DEFAULT_TIMEOUT_MS);
   });
 

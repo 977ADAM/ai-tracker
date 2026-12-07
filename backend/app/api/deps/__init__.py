@@ -12,13 +12,11 @@ from __future__ import annotations
 from app.api.deps.container import Container, build_container
 from app.api.deps.dependencies import (
     ConfigServiceDep,
-    ConnectionServiceDep,
     ContainerDep,
     ProviderSettingsServiceDep,
     SearchSettingsServiceDep,
     SeoSettingsServiceDep,
     get_config_service,
-    get_connection_service,
     get_container,
     get_provider_settings_service,
     get_search_settings_service,
@@ -27,7 +25,6 @@ from app.api.deps.dependencies import (
 
 __all__ = [
     "ConfigServiceDep",
-    "ConnectionServiceDep",
     "Container",
     "ContainerDep",
     "ProviderSettingsServiceDep",
@@ -35,7 +32,6 @@ __all__ = [
     "SeoSettingsServiceDep",
     "build_container",
     "get_config_service",
-    "get_connection_service",
     "get_container",
     "get_provider_settings_service",
     "get_search_settings_service",

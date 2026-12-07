@@ -7,15 +7,14 @@ and break the browser BFF. These tests pin both directions.
 
 from __future__ import annotations
 
-from app.api.schemas import ProviderResponse
+from app.api.schemas.provider_settings import CatalogProviderResponse
 from app.db.provider_catalog import CatalogEntry, CatalogRepository
 from tests.fakes import ProviderFactorySpy
 
 # Fields the browser reads through the BFF projection in frontend/src/lib/server/python-api.ts.
 BROWSER_PROVIDER_FIELDS = {
-    "id", "name", "kind", "endpoint", "model", "configured",
-    "editable_fields", "can_reset", "can_delete",
-    "status_label", "delete_label", "delete_prompt", "delete_success",
+    "id", "name", "configured", "connection_id", "model", "model_name",
+    "folder_id", "web_search", "search_mode", "search_reason", "requires_folder_id",
 }
 INVALID_PROJECT_BODY = {
     "brand": "Ромашка",
@@ -27,12 +26,12 @@ INVALID_PROJECT_BODY = {
 def test_a_provider_payload_carries_every_declared_key(client, settings, secrets):
     catalog = CatalogRepository(settings.config_dir, secrets, service_name=settings.service_name)
     catalog.save(CatalogEntry("mistral", "mistral-small-latest", "Mistral Small"), "key")
-    providers = client.get("/api/v1/providers").json()
+    providers = client.get("/api/v1/settings/providers").json()
 
-    assert len(providers) == 1
-    assert BROWSER_PROVIDER_FIELDS <= set(providers[0])
-    assert set(providers[0]) == set(ProviderResponse.model_fields)
-    assert providers[0]["id"] == "catalog:mistral"
+    [provider] = [item for item in providers if item["configured"]]
+    assert BROWSER_PROVIDER_FIELDS <= set(provider)
+    assert set(provider) == set(CatalogProviderResponse.model_fields)
+    assert provider["connection_id"] == "catalog:mistral"
 
 
 def test_a_wrong_typed_body_is_rejected_as_400_not_422(client):
@@ -112,7 +111,6 @@ def test_openapi_documents_every_operation(client):
         "/api/v1/projects/{id}/analytics/competitors", "/api/v1/projects/{id}/analytics/prompts",
         "/api/v1/projects/{id}/analytics/sources", "/api/v1/projects/{id}/analytics/search",
         "/api/v1/projects/{id}/analytics/export", "/api/v1/projects/{id}/analytics/dashboard",
-        "/api/v1/providers",
         "/api/v1/settings/providers", "/api/v1/settings/providers/{provider_id}",
         "/api/v1/settings/providers/{provider_id}/models", "/api/v1/settings/providers/{provider_id}/test",
         "/api/v1/settings/search", "/api/v1/settings/search/credentials",
@@ -133,7 +131,7 @@ def test_openapi_documents_every_operation(client):
             # Schema violations answer 400, so an advertised 422 would be a lie.
             assert "422" not in operation["responses"], (method, path)
 
-    for name in ("CatalogSelection", "CatalogProviderResponse", "ProviderResponse", "ErrorResponse",
+    for name in ("CatalogSelection", "CatalogProviderResponse", "ErrorResponse",
                  "SearchSettingsWriteRequest", "SearchSettingsResponse", "YandexSettingsResponse",
                  "SeoSettingsWriteRequest", "SeoSettingsResponse", "SeoSettingsTestResponse"):
         assert name in spec["components"]["schemas"]

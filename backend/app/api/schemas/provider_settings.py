@@ -43,3 +43,7 @@ class CatalogProviderResponse(BaseModel):
 
 class ConnectionTestResponse(BaseModel):
     ok: bool
+
+
+class DeletedResponse(BaseModel):
+    deleted: bool

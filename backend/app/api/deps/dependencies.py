@@ -14,7 +14,6 @@ from fastapi import Depends, Request
 
 from app.api.deps.container import Container
 from app.service.config import ConfigService
-from app.service.connections import ConnectionService
 from app.service.provider_settings import ProviderSettingsService
 from app.service.search_settings import SearchSettingsService
 from app.service.seo_settings import SeoSettingsService
@@ -22,10 +21,6 @@ from app.service.seo_settings import SeoSettingsService
 
 def get_container(request: Request) -> Container:
     return request.app.state.container
-
-
-def get_connection_service(container: ContainerDep) -> ConnectionService:
-    return container.connections
 
 
 def get_provider_settings_service(container: ContainerDep) -> ProviderSettingsService:
@@ -45,7 +40,6 @@ def get_seo_settings_service(container: ContainerDep) -> SeoSettingsService:
 
 
 ContainerDep = Annotated[Container, Depends(get_container)]
-ConnectionServiceDep = Annotated[ConnectionService, Depends(get_connection_service)]
 ProviderSettingsServiceDep = Annotated[ProviderSettingsService, Depends(get_provider_settings_service)]
 ConfigServiceDep = Annotated[ConfigService, Depends(get_config_service)]
 SearchSettingsServiceDep = Annotated[SearchSettingsService, Depends(get_search_settings_service)]

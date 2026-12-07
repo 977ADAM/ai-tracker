@@ -158,7 +158,7 @@ function validPath(path: ApiPath): boolean {
     path === '/api/v1/usage/report'
   )
     return true;
-  if (path === '/api/v1/providers' || path === '/api/v1/settings/providers') return true;
+  if (path === SETTINGS_PROVIDERS) return true;
   if (path === '/api/v1/settings/search' || path === '/api/v1/settings/search/credentials')
     return true;
   return path.startsWith(SETTINGS_PROVIDERS + '/') && providerSettingsRoute(path) !== null;
@@ -279,27 +279,6 @@ function providerError(status: number): string {
     default:
       return 'API провайдера недоступен. Повторите запрос позже.';
   }
-}
-
-export function publicProvider(value: unknown): Record<string, unknown> {
-  const item = record(value);
-  const allowed = [
-    'id',
-    'name',
-    'kind',
-    'endpoint',
-    'model',
-    'configured',
-    'answer_mode',
-    'editable_fields',
-    'can_reset',
-    'can_delete',
-    'status_label',
-    'delete_label',
-    'delete_prompt',
-    'delete_success',
-  ] as const;
-  return Object.fromEntries(allowed.filter((key) => key in item).map((key) => [key, item[key]]));
 }
 
 export function publicSearchSettings(value: unknown): { yandex: YandexSearchSettings } {
@@ -528,7 +507,7 @@ export async function proxyJson(
   const providerRoute = path.startsWith(SETTINGS_PROVIDERS + '/')
     ? providerSettingsRoute(path)
     : null;
-  if ((path === '/api/v1/providers' || path === SETTINGS_PROVIDERS) && method !== 'GET')
+  if (path === SETTINGS_PROVIDERS && method !== 'GET')
     return json({ detail: 'Недопустимый метод' }, 405);
   if (
     providerRoute &&
@@ -637,10 +616,6 @@ export async function proxyJson(
     if (path === '/api/v1/settings/seo/test')
       return json(publicSeoSettingsTest(value), upstream.status);
     if (searchSettingsPath) return json(publicSearchSettings(value), upstream.status);
-    if (path === '/api/v1/providers' && method === 'GET') {
-      if (!Array.isArray(value)) throw new Error('Invalid providers');
-      return json(value.map(publicProvider), upstream.status);
-    }
     if (path === SETTINGS_PROVIDERS) return json(publicSettingsCatalog(value), upstream.status);
     if (path === '/api/v1/config' && method === 'GET')
       return json(publicConfig(value), upstream.status);

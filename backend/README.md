@@ -339,7 +339,6 @@ API](https://docs.perplexity.ai/docs/agent-api/quickstart).
 
 | Метод | Путь | Назначение |
 | --- | --- | --- |
-| `GET` | `/api/v1/providers` | Список подключений для проектов |
 | `GET` | `/api/v1/settings/providers` | Каталог из десяти провайдеров и их сохранённые настройки |
 | `POST` | `/api/v1/settings/providers/{provider_id}/models` | Список моделей с ключом из формы или Keyring |
 | `POST` | `/api/v1/settings/providers/{provider_id}/test` | Проверить текущие данные формы запросом к модели |

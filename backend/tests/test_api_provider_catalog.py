@@ -31,7 +31,7 @@ def test_catalog_is_fixed_and_rejects_custom_fields(client):
         entry['id']: entry['name'] for entry in response.json() if entry['id'] in ('yandex', 'yandex-gensearch')
     } == {'yandex': 'Алиса AI в Чате', 'yandex-gensearch': 'Алиса AI в Поиске'}
     assert all(not entry['configured'] and 'api_key' not in entry for entry in response.json())
-    assert client.post('/api/v1/providers', json={'endpoint': 'https://other.example'}).status_code == 405
+    assert client.post('/api/v1/settings/providers', json={'endpoint': 'https://other.example'}).status_code == 405
     assert client.put('/api/v1/settings/providers/other', json={'model': 'text'}).status_code == 400
     for fields in ({'endpoint': 'https://other.example'}, {'models': ['one', 'two']}):
         assert client.put('/api/v1/settings/providers/openai', json={'model': 'text', **fields}).status_code == 400
@@ -60,11 +60,13 @@ def test_discovery_uses_form_or_saved_key_and_replacement_keeps_one_model(client
     assert client.put(base, json={'model': 'arbitrary'}).status_code == 400
     assert client.post(f'{base}/models', json={}).json() == models
     discover.assert_awaited_with('mistral', key, None)
-    connections = client.get('/api/v1/providers').json()
-    assert [(entry['id'], entry['model']) for entry in connections] == [('catalog:mistral', 'two')]
+    connections = client.get('/api/v1/settings/providers').json()
+    assert [(entry['connection_id'], entry['model']) for entry in connections if entry['configured']] == [
+        ('catalog:mistral', 'two'),
+    ]
     assert key not in client.get('/api/v1/config').text
     assert client.delete(base).json() == {'deleted': True}
-    assert client.get('/api/v1/providers').json() == []
+    assert not any(entry['configured'] for entry in client.get('/api/v1/settings/providers').json())
 
 
 def test_legacy_references_block_new_measurements_and_history_is_unchanged(client, database_dsn):
@@ -128,7 +130,7 @@ def test_connection_test_uses_unsaved_form_and_checks_search_evidence(client, mo
     assert client.post(path, json=credentials).json() == {'ok': True}
     factory.assert_called_with('openai', model, 'unsaved-key', None, False)
     assert answer_provider.close.call_count == 2
-    assert client.get('/api/v1/providers').json() == []
+    assert not any(entry['configured'] for entry in client.get('/api/v1/settings/providers').json())
 
 
 def test_google_ai_overviews_can_be_tested_and_saved_without_folder_id(client, monkeypatch):
@@ -152,7 +154,7 @@ def test_google_ai_overviews_can_be_tested_and_saved_without_folder_id(client, m
     selection = {**credentials, 'model': 'ai-overviews', 'web_search': True}
     assert client.post(f'{path}/test', json=selection).json() == {'ok': True}
     assert respond.call_args.args[0].url.params['q'] == 'how does a heat pump work'
-    assert client.get('/api/v1/providers').json() == []
+    assert not any(entry['configured'] for entry in client.get('/api/v1/settings/providers').json())
     saved = client.put(path, json=selection)
     assert saved.status_code == 200
     assert saved.json()['name'] == 'Google Search AI Overviews'

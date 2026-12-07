@@ -11,8 +11,8 @@ from app.api.schemas.provider_settings import (
     CatalogProviderResponse,
     CatalogSelection,
     ConnectionTestResponse,
+    DeletedResponse,
 )
-from app.api.schemas.providers import DeletedResponse
 from app.integrations.provider_catalog import CatalogModel
 
 router = APIRouter(prefix="/settings/providers", tags=["provider settings"])
