@@ -1,39 +1,47 @@
 import type { PageServerLoad } from './$types';
 import { error } from '@sveltejs/kit';
-import {
-  getProjectsResource,
-  loadAllMeasurements,
-  projectPath,
-  publicProject,
-} from '$lib/server/projects-api';
-import { aggregateMentions, mentionFilterOptions } from '$lib/project-prompts';
-import { parseAnalyticsQuery } from '$lib/analytics-filters';
-import type { AnalyticsQuery } from '$lib/analytics-types';
+import { getProjectsResource, projectPath, publicProject } from '$lib/server/projects-api';
+import { publicAnalytics } from '$lib/server/analytics-api';
+import { analyticsSearch, parseAnalyticsQuery } from '$lib/analytics-filters';
+import { projectVisibilityHistory } from '$lib/project-visibility';
+import { previousPeriodQuery, projectKpis } from '$lib/project-kpis';
+import type { AnalyticsDashboardReport, AnalyticsQuery } from '$lib/analytics-types';
 
 export const load: PageServerLoad = async ({ params, url }) => {
-  let filters: AnalyticsQuery = {};
+  const project = await getProjectsResource(projectPath(params.id), publicProject).catch(() => error(404, 'Проект не найден или API недоступен'));
+  let filters: AnalyticsQuery = { complete_only: false };
   let filterError = '';
+  let report: AnalyticsDashboardReport | null = null;
   try {
-    filters = parseAnalyticsQuery(url.search);
+    filters = { ...parseAnalyticsQuery(url.search), complete_only: false };
+    const path = `/api/v1/projects/${params.id}/analytics/dashboard`;
+    report = await getProjectsResource(path + analyticsSearch('', filters), (value) => publicAnalytics(path, value) as AnalyticsDashboardReport);
   } catch (e) {
-    filterError = e instanceof Error ? e.message : 'Некорректные фильтры';
+    filterError = e instanceof Error ? e.message : 'Не удалось загрузить аналитику';
   }
-  try {
-    const [project, measurements] = await Promise.all([
-      getProjectsResource(projectPath(params.id), publicProject),
-      loadAllMeasurements(params.id),
-    ]);
-    const { totals, measurementCount } = aggregateMentions(measurements, filters);
-    return {
-      project,
-      mentions: totals,
-      visibility: totals.successful > 0 ? totals.mentioned / totals.successful : null,
-      measurementCount,
-      filters,
-      filterError,
-      options: mentionFilterOptions(measurements, filters),
-    };
-  } catch {
-    error(404, 'Проект не найден или API недоступен');
+  let previous: AnalyticsDashboardReport | null = null;
+  let comparisonError = '';
+  if (report) {
+    const query = previousPeriodQuery(report, filters);
+    if (query) {
+      try {
+        const path = `/api/v1/projects/${params.id}/analytics/dashboard`;
+        previous = await getProjectsResource(path + analyticsSearch('', query), (value) => publicAnalytics(path, value) as AnalyticsDashboardReport);
+      } catch {
+        comparisonError = 'Не удалось загрузить предыдущий период. Текущие показатели доступны.';
+      }
+    }
   }
+  const metrics = report?.metrics;
+  return {
+    project, filters, filterError,
+    options: { series: report?.series ?? [], models: report?.option_models ?? [], prompts: report?.option_prompts ?? [], error: report?.option_error ?? '' },
+    reportLoaded: report !== null,
+    kpis: report ? projectKpis(report, previous) : [],
+    comparisonError,
+    visibilityHistory: report ? projectVisibilityHistory(report) : null,
+    mentions: metrics ? { mentioned: metrics.brand_mentions, successful: metrics.successful_answers, ...metrics.sentiment } : null,
+    visibility: metrics?.visibility ?? null,
+    measurementCount: report?.measurements.included ?? 0,
+  };
 };
