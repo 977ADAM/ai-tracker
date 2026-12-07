@@ -57,7 +57,13 @@ const competitor = (v: unknown) => {
 };
 const query = (v: unknown) => {
   const r = obj(v);
-  return { text: str(r.text), category: nullable(r.category), group: nullable(r.group) };
+  return {
+    text: str(r.text),
+    category: nullable(r.category),
+    group: nullable(r.group),
+    ...(r.id == null ? {} : { id: str(r.id) }),
+    ...(r.revision == null ? {} : { revision: num(r.revision) }),
+  };
 };
 function searchEngine(v: unknown): ProjectSearchEngine {
   const { provider, region, depth: rawDepth } = obj(v);
