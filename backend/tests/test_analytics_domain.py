@@ -249,3 +249,33 @@ def test_timeline_rollup_skips_only_unused_details():
     for key in ('models', 'competitors'):
         assert point.breakdowns(False, details=False)[key] == full.breakdowns(False)[key]
     assert not point.prompts and not point.groups and not point.search
+
+
+def test_multiple_models_and_groups_are_intersected_before_aggregation():
+    snap = snapshot()
+    snap['connections'].append({**snap['connections'][0], 'connection_id': 'c', 'model': 'c'})
+    snap['project']['connection_ids'].append('c')
+    snap['project']['queries'].append({'text': 'Third', 'group': 'other', 'category': 'commercial'})
+    rows = [row(i, c['connection_id'], 'Brand' if i == 0 else 'Other')
+            for i in range(3) for c in snap['connections']]
+    sample = SampleFilter(model_keys=tuple(connection_key(c) for c in snap['connections'][:2]),
+                          groups=('sales', 'Без группы'))
+    filtered, aggregates, selected = filtered_report(draft(snap=snap, rows=rows), sample, rows, [])
+    assert [q['text'] for q in filtered['project']['queries']] == ['First', 'Second']
+    assert filtered['project']['connection_ids'] == ['a', 'b']
+    assert len(selected) == 4
+    assert aggregates['planned'] == 4
+    rollup = Rollup()
+    rollup.add(filtered, aggregates)
+    assert rollup.metrics()['brand_mentions'] == 2
+    assert rollup.metrics()['visibility'] == .5
+
+
+def test_exact_mention_paragraph_totals_do_not_approximate_buckets():
+    from app.domain.analytics import mention_paragraph_totals
+
+    rows = [row(0, 'a', 'Brand'), row(1, 'a', 'Other\n\nAlias'),
+            row(0, 'b', 'One\n\nTwo\n\nThree\n\nFour\n\nhttps://brand.example.com'),
+            row(1, 'b', 'Other'), row(1, 'b', 'Brand', status='error')]
+    assert mention_paragraph_totals(snapshot(), rows) == (8, 3)
+    assert mention_paragraph_totals(snapshot(), []) == (0, 0)
