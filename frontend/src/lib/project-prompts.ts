@@ -20,7 +20,7 @@ export type MentionFilters = {
   complete_only?: boolean;
 };
 
-export type FilterOption = { value: string; label: string };
+export type FilterOption = { value: string; label: string; kind?: string };
 export type MentionFilterOptions = {
   series: FilterOption[];
   connections: FilterOption[];
@@ -141,7 +141,7 @@ export function mentionFilterOptions(
     { ...filters, connection_id: undefined, group: undefined, category: undefined },
     now,
   );
-  const connections = new Map<string, string>();
+  const connections = new Map<string, { label: string; kind?: string }>();
   const groups = new Set<string>();
   const categories = new Set<string>();
   for (const measurement of scope) {
@@ -149,7 +149,7 @@ export function mentionFilterOptions(
       if (!connections.has(connection.connection_id)) {
         connections.set(
           connection.connection_id,
-          `${connection.name} · ${connection.model} · ${connection.answer_mode}`,
+          { label: `${connection.name} · ${connection.model} · ${connection.answer_mode}`, ...(connection.provider_id || connection.kind ? { kind: connection.provider_id || connection.kind } : {}) },
         );
       }
     }
@@ -166,8 +166,8 @@ export function mentionFilterOptions(
         label: `${value.last.slice(0, 10)} · ${value.completed}/${value.total} завершено · ${key.slice(0, 8)}`,
       })),
     connections: [...connections.entries()]
-      .sort((a, b) => a[1].localeCompare(b[1], 'ru'))
-      .map(([value, label]) => ({ value, label })),
+      .sort((a, b) => a[1].label.localeCompare(b[1].label, 'ru'))
+      .map(([value, item]) => ({ value, ...item })),
     groups: [...groups].sort((a, b) => a.localeCompare(b, 'ru')),
     categories: [...categories].sort((a, b) => a.localeCompare(b, 'ru')),
   };
