@@ -239,3 +239,15 @@ def test_dashboard_options_include_measurements_excluded_by_sample():
     assert result['measurements']['included'] == 0
     assert result['measurements']['excluded_sample'] == 1
     assert len(result['option_models']) == 2 and len(result['option_prompts']) == 2
+
+
+def test_dashboard_exact_position_uses_filtered_evidence():
+    snap = snapshot()
+    rows = [row(0, 'a', 'Other\n\nBrand'), row(1, 'a', 'Brand'),
+            row(0, 'b', 'Brand'), row(1, 'b', 'Other')]
+    repo = FakeRepository([('s', draft('m', snap, rows))], evidence={'m': (rows, [])})
+    result = AnalyticsService(repo).dashboard('p', PERIOD, sample=SampleFilter(connection_id='a', group='sales'))
+    assert result['average_mention_paragraph'] == 2
+    assert result['mention_paragraph_count'] == 1
+    assert result['mention_paragraph_timeline'] == [2]
+    assert result['sample_signature']
