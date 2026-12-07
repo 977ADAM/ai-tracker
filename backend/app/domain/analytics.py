@@ -14,7 +14,7 @@ from hashlib import sha256
 from typing import TypedDict
 
 from app.core.errors import ValidationError
-from app.domain.answer_metrics import ModelRowValue, source_counts
+from app.domain.answer_metrics import ModelRowValue, brand_mention_paragraph, source_counts
 from app.domain.matching import normalize_text
 from app.domain.measurement_report import build_measurement_report
 from app.domain.project_types import (
@@ -84,27 +84,37 @@ class SampleFilter:
     model_key: str | None = None
     group: str | None = None
     category: str | None = None
+    model_keys: tuple[str, ...] = ()
+    groups: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         for value in (self.connection_id, self.model_key, self.group, self.category):
             if value is not None and (not isinstance(value, str) or not value.strip()):
                 raise ValidationError('Некорректный фильтр аналитики')
 
+        for singular, values in ((self.model_key, self.model_keys), (self.group, self.groups)):
+            if (not isinstance(values, tuple) or len(values) > 50
+                    or any(not isinstance(v, str) or not v.strip() for v in values)
+                    or len(set(values)) != len(values) or (singular is not None and values)):
+                raise ValidationError('Некорректный множественный фильтр аналитики')
+
     @property
     def active(self) -> bool:
-        return any(v is not None for v in (self.connection_id, self.model_key, self.group, self.category))
+        return bool(self.model_keys or self.groups or any(v is not None for v in (self.connection_id, self.model_key, self.group, self.category)))
 
     @property
     def model_filtered(self) -> bool:
-        return self.connection_id is not None or self.model_key is not None
+        return self.connection_id is not None or self.model_key is not None or bool(self.model_keys)
 
     def select(self, snapshot: MeasurementSnapshot) -> tuple[list[int], list[ConnectionSnapshot]]:
         indexes = [i for i, q in enumerate(snapshot['project']['queries'])
                    if (self.group is None or (q.get('group') or 'Без группы') == self.group)
+                   and (not self.groups or (q.get('group') or 'Без группы') in self.groups)
                    and (self.category is None or q.get('category') == self.category)]
         connections = [c for c in snapshot['connections']
                        if (self.connection_id is None or c['connection_id'] == self.connection_id)
-                       and (self.model_key is None or connection_key(c) == self.model_key)]
+                       and (self.model_key is None or connection_key(c) == self.model_key)
+                       and (not self.model_keys or connection_key(c) in self.model_keys)]
         return indexes, connections
 
 
@@ -149,6 +159,24 @@ def exact_sources(snapshot: MeasurementSnapshot, rows: Sequence[ModelReportRow])
     project = snapshot['project']
     return source_counts(values, canonical_host(project['site_url']),
                          project.get('include_subdomains', True), limit=None)
+
+
+def mention_paragraph_totals(snapshot: MeasurementSnapshot, rows: Sequence[ModelReportRow]) -> tuple[int, int]:
+    """Return exact sum and count for successful answers with a located mention."""
+    project = snapshot['project']
+    host = canonical_host(project['site_url'])
+    total = count = 0
+    for row in rows:
+        text = row.get('answer')
+        if row['status'] != 'success' or not isinstance(text, str) or not text.strip():
+            continue
+        position = brand_mention_paragraph(text, project['brand'], host,
+                                           project.get('brand_aliases', []),
+                                           project.get('include_subdomains', True))
+        if position is not None:
+            total += position
+            count += 1
+    return total, count
 
 
 @dataclass
