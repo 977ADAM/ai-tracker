@@ -121,6 +121,7 @@
     id = p.id;
     revision = p.revision;
     name = p.name;
+    queries = p.queries.map((q) => ({ ...q }));
   }
   async function pause() {
     if (busy || generating || importing) return;
