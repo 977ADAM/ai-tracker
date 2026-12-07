@@ -213,6 +213,7 @@ it('applies URL filters and ignores a late response from an aborted request', as
   vi.stubGlobal('fetch', fetcher);
   render(AnalyticsDashboard, { project });
   await waitFor(() => expect(finish).toBeDefined());
+  await fireEvent.click(screen.getByRole('button', { name: 'Выбрать период' }));
   await fireEvent.click(screen.getByRole('button', { name: '7 дней' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
   const cards = await screen.findByRole('region', { name: 'Ключевые показатели' });
@@ -236,6 +237,7 @@ it('restores a shared URL and handles navigation back to unfiltered analytics', 
   const result = render(AnalyticsDashboard, { project, search: '?group=A+%26+B', onSearch });
   await screen.findByRole('region', { name: 'Ключевые показатели' });
   expect(fetcher.mock.calls.some(([url]) => url.includes('/overview?group=A+%26+B'))).toBe(true);
+  await fireEvent.click(screen.getByRole('button', { name: 'Дополнительные фильтры' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
   expect(onSearch).toHaveBeenCalledWith('');
   await result.rerender({ project, search: '', onSearch });
@@ -251,6 +253,7 @@ it('does not request a report for an invalid URL, but allows reset', async () =>
   render(AnalyticsDashboard, { project, search: '?start_date=2026-11-01', onSearch });
   expect((await screen.findByRole('alert')).textContent).toContain('Укажите обе даты');
   expect(fetcher.mock.calls.some(([url]) => isReport(url))).toBe(false);
+  await fireEvent.click(screen.getByRole('button', { name: 'Дополнительные фильтры' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
   expect(onSearch).toHaveBeenCalledWith('');
 });
@@ -297,6 +300,7 @@ it('cancels the previous bundled request and never renders its late response', a
   vi.stubGlobal('fetch', fetcher);
   render(AnalyticsDashboard, { project });
   await waitFor(() => expect(finish).toBeDefined());
+  await fireEvent.click(screen.getByRole('button', { name: 'Выбрать период' }));
   await fireEvent.click(screen.getByRole('button', { name: '7 дней' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
   const cards = await screen.findByRole('region', { name: 'Ключевые показатели' });
@@ -305,4 +309,18 @@ it('cancels the previous bundled request and never renders its late response', a
   await screen.findByRole('img', { name: /График:/ });
   expect(within(cards).getByText(/^0\s*%$/)).toBeTruthy();
   expect(fetcher.mock.calls).toHaveLength(2);
+});
+
+it('toggles historical chart without removing competitors or refetching', async () => {
+  const fetcher = vi.fn(async () => json(dashboardFixture()));
+  vi.stubGlobal('fetch', fetcher);
+  render(AnalyticsDashboard, { project });
+  await screen.findByRole('region', { name: 'Историческая динамика' });
+  const calls = fetcher.mock.calls.length;
+  await fireEvent.click(screen.getByRole('button', { name: 'Скрыть график' }));
+  expect(screen.queryByRole('region', { name: 'Историческая динамика' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Конкуренты' })).toBeTruthy();
+  await fireEvent.click(screen.getByRole('button', { name: 'Показать график' }));
+  expect(screen.getByRole('region', { name: 'Историческая динамика' })).toBeTruthy();
+  expect(fetcher.mock.calls.length).toBe(calls);
 });
