@@ -134,6 +134,9 @@ def source_fingerprints(dsn: str) -> dict:
                 project = ProjectRepository(dsn).get(row["id"])
             else:
                 project = ProjectRepository.public(row)
+            # Prompt identity metadata did not exist in the source schema.
+            project["queries"] = [{k: v for k, v in q.items() if k not in ("id", "revision")}
+                                  for q in project["queries"]]
             projects.append(project)
         fingerprints["projects"] = {
             "rows": len(projects),
