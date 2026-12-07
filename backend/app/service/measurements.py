@@ -195,7 +195,7 @@ class MeasurementService:
 
     def prepare_start(self, project) -> tuple[MeasurementSnapshot, Estimate]:
         """Build the same validated snapshot for manual and scheduled starts."""
-        # Strip storage metadata without changing the historical snapshot shape.
+        # Strip project-level storage metadata; keep prompt identities and revisions in new snapshots.
         p = cast(
             ProjectSettings,
             {
