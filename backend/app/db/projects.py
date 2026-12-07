@@ -95,7 +95,7 @@ class ProjectRepository(ProjectStorage):
                     revision += 1
                 db.execute(
                     """UPDATE project_prompts SET position=?, text=?, category=?, group_name=?,
-                       revision=?, updated_at=CASE WHEN ? OR position IS DISTINCT FROM ?
+                       revision=?, updated_at=CASE WHEN ? <> 0 OR position IS DISTINCT FROM ?
                            THEN CURRENT_TIMESTAMP ELSE updated_at END WHERE id=CAST(? AS UUID)""",
                     (position, *content, revision, changed, position, id),
                 )
