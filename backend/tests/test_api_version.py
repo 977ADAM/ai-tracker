@@ -16,7 +16,7 @@ from app.version import application_version
 BACKEND = Path(__file__).resolve().parents[1]
 PROJECT = BACKEND / "pyproject.toml"
 RELEASE = "0.2.0-alpha.5"
-SCHEMA_HEAD = "0014_prompt_executions"
+SCHEMA_HEAD = "0015_import_prompt_history"
 
 
 def test_the_version_endpoint_reads_pyproject(client):
