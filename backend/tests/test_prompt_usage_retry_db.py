@@ -11,7 +11,7 @@ from app.domain.seo_answer import SeoAnswer
 from tests.test_prompt_batches import _prepare
 
 
-def test_linked_ledger_survives_deletion_and_prevents_duplicate_dispatch(database_dsn):
+def test_linked_ledger_cascades_and_prevents_duplicate_dispatch(database_dsn):
     repo, rev, snap = _prepare(database_dsn, search=True)
     batch = repo.enqueue_batch('p', rev, snap)
     model = repo.claim('model')
@@ -28,17 +28,17 @@ def test_linked_ledger_survives_deletion_and_prevents_duplicate_dispatch(databas
     ledger.begin('s', 'search_submit', 'searchapi.api.cloud.yandex.net', None, 'p', None, None,
                  None, search['execution_id'], None, search['id'])
     with database.connect(database_dsn) as db:
-        db.execute("DELETE FROM projects WHERE id='p'")
-        db.commit()
-    ledger.finish('m', 'model', 'success', 12, UsageStats(2, 3, 5))
-    with database.connect(database_dsn) as db:
         rows = {r['id']: r for r in db.execute('SELECT * FROM api_usage')}
         assert set(rows) == {'m','tone','s'}
         assert rows['m']['prompt_execution_id'] == UUID(model['execution_id'])
         assert rows['m']['prompt_model_result_id'] == UUID(model['id'])
         assert rows['s']['prompt_search_result_id'] == UUID(search['id'])
-        assert rows['m']['total_tokens'] == 5
         assert all(r['measurement_id'] is None for r in rows.values())
+        db.execute("DELETE FROM projects WHERE id='p'")
+        db.commit()
+    ledger.finish('m', 'model', 'success', 12, UsageStats(2, 3, 5))
+    with database.connect(database_dsn) as db:
+        assert db.execute('SELECT * FROM api_usage').fetchall() == []
 
 
 def test_retry_reopens_only_failed_target_and_preserves_attempts(database_dsn):

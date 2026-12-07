@@ -1,4 +1,4 @@
-"""Short, independent transactions for the append-only API attempt ledger."""
+"""Short, independent transactions for the API attempt ledger."""
 
 from app.core.errors import RunNotFound, ValidationError
 from app.db.budgets import lock_project
@@ -35,8 +35,8 @@ class ApiUsageRepository(ProjectStorage):
                     raise ValidationError('Некорректный тип расхода выполнения')
             if measurement_id is not None:
                 raise ValidationError("Исторические замеры доступны только для чтения")
-            if project_id is not None:
-                lock_project(db, project_id)
+            if project_id is not None and not lock_project(db, project_id):
+                raise RunNotFound('Проект не найден')
             tariff = current_tariff(db, provider, model) if model or operation == "search_submit" else None
             pricing_id = tariff["id"] if tariff else None
             db.execute("""INSERT INTO api_usage

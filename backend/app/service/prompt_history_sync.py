@@ -56,7 +56,7 @@ def synchronize(db):
     if not acquired:
         raise RuntimeError('Stop all application instances before synchronizing history')
     versions = db.execute(text('SELECT version_num FROM alembic_version')).scalars().all()
-    if versions == ['0019_drop_measurement_storage']:
+    if versions in (['0019_drop_measurement_storage'], ['0020_cascade_project_usage']):
         raise RuntimeError('History already retired by 0019; no source tables remain')
     if len(versions) != 1 or versions[0] not in _SUPPORTED_REVISIONS:
         raise RuntimeError(f'Expected Alembic revision {_REVISION}; upgrade first')

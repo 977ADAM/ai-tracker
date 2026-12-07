@@ -110,6 +110,7 @@ def test_current_budget_and_project_deletion_use_prompt_storage(database_dsn):
     with pytest.raises(RunConflict):
         projects.delete('p')
     ledger = ApiUsageRepository(database_dsn)
+    ledger.begin('global', 'connection_test', 'example.com', 'model', None, None, None, None)
     with pytest.raises(ValidationError):
         ledger.begin('old', 'model', 'example.com', 'model', 'p', 'old-measurement', 0, 'a')
     while job := repo.claim('model'):
@@ -121,4 +122,4 @@ def test_current_budget_and_project_deletion_use_prompt_storage(database_dsn):
     assert BudgetRepository(database_dsn).get('p')['last_measurement_cost_usd'] == Decimal('0.010')
     projects.delete('p')
     with database.connect(database_dsn) as db:
-        assert db.execute('SELECT count(*) FROM api_usage').fetchone()[0] == 2
+        assert db.execute('SELECT id FROM api_usage').fetchall() == [{'id': 'global'}]

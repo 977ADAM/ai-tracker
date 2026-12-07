@@ -26,13 +26,14 @@ def test_report_utc_boundaries_historical_cost_and_unassigned(client, database_d
     tariff = client.put('/api/v1/pricing', json=BASE).json()['id']
     with database.connect(database_dsn) as db:
         db.execute("INSERT INTO projects(id,brand,created_at,updated_at) VALUES(?,?,?,?)", ('p', 'Brand', 'now', 'now'))
+        db.execute("INSERT INTO projects(id,brand,created_at,updated_at) VALUES(?,?,?,?)", ('other', 'Other brand', 'now', 'now'))
         # A calculated model, a partial generation, an unpriced global probe,
-        # a started search for a deleted project and a calculated free call.
+        # a started search for another project and a calculated free call.
         rows = [
             ('a', 'p', 'm', 0, 'model', '2026-11-30T00:00:00Z', 'success', 'reported', tariff, 'calculated', '0.000000000001', 10, 4),
             ('b', 'p', None, None, 'generation', '2026-11-30T23:59:59Z', 'error', 'partial', tariff, 'unknown', None, 7, None),
             ('c', None, None, None, 'connection_test', '2026-12-01T00:00:00Z', 'error', 'unknown', None, 'unpriced', None, None, None),
-            ('d', 'deleted', 'old', 0, 'search_submit', '2026-12-01T23:59:59Z', 'started', 'unknown', None, 'unpriced', None, None, None),
+            ('d', 'other', 'old', 0, 'search_submit', '2026-12-01T23:59:59Z', 'started', 'unknown', None, 'unpriced', None, None, None),
             ('e', 'p', 'm', 1, 'model', '2026-12-01T12:00:00Z', 'success', 'reported', tariff, 'calculated', '0', 0, 0),
             ('outside1', None, None, None, 'connection_test', '2026-11-29T23:59:59Z', 'started', 'unknown', None, 'unpriced', None, None, None),
             ('outside2', None, None, None, 'connection_test', '2026-12-02T00:00:00Z', 'started', 'unknown', None, 'unpriced', None, None, None),
@@ -58,10 +59,10 @@ def test_report_utc_boundaries_historical_cost_and_unassigned(client, database_d
     assert [r['period'] for r in result['monthly']['items']] == ['2026-11-01', '2026-12-01']
     projects = {r['project_id']: r for r in result['projects']['items']}
     assert projects['p']['project_name'] == 'Brand'
-    assert projects['deleted']['project_name'] is None
+    assert projects['other']['project_name'] == 'Other brand'
     assert projects[None]['attempts'] == 1 and projects[None]['cost_usd'] is None
     assert report(client, scope='unassigned')['totals']['attempts'] == 1
-    assert report(client, scope='project', project_id='deleted')['totals']['attempts'] == 1
+    assert report(client, scope='project', project_id='other')['totals']['attempts'] == 1
     assert report(client, scope='project', project_id='p', measurement_id='m')['totals']['attempts'] == 2
     assert result['measurements']['total_groups'] == 2
     assert result['models']['total_groups'] == 2

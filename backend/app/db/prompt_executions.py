@@ -440,7 +440,8 @@ class PromptExecutionRepository(ProjectStorage):
         # Migration 0019 is online and transactional; its success is the proof
         # of reconciliation. Never run on a partially upgraded database.
         with self.connection() as db:
-            row = db.execute("""SELECT EXISTS (SELECT 1 FROM alembic_version WHERE version_num='0019_drop_measurement_storage')
+            row = db.execute("""SELECT EXISTS (SELECT 1 FROM alembic_version
+                    WHERE version_num IN ('0019_drop_measurement_storage', '0020_cascade_project_usage'))
                 AND to_regclass('project_measurements') IS NULL
                 AND to_regclass('project_model_rows') IS NULL
                 AND to_regclass('project_search_rows') IS NULL
