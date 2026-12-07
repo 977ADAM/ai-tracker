@@ -1,0 +1,424 @@
+diff --git a/backend/migrations/versions/0014_prompt_executions.py b/backend/migrations/versions/0014_prompt_executions.py
+new file mode 100644
+index 0000000..b150e98
+--- /dev/null
++++ b/backend/migrations/versions/0014_prompt_executions.py
+@@ -0,0 +1,184 @@
++"""Add prompt-centric storage without moving or executing legacy measurements.
++
++A batch is optional. Every execution belongs to one immutable prompt revision.
++A result row represents one attempt, not a mutable slot for all retries.
++Legacy imports may lack exact dispatch/completion times; do not invent them.
++"""
++
++from alembic import op
++
++revision = "0014_prompt_executions"
++down_revision = "0013_prompt_identity"
++branch_labels = None
++depends_on = None
++
++
++# Shared checks for job/attempt timestamps. A pre-dispatch failure or cancellation
++# may finish without starting. The engine will enforce state transitions and
++# aggregate child states transactionally; these are row-level invariants only.
++def _timing(active: str, initial: str, terminal: str) -> str:
++    return f"""
++        CHECK (isfinite(created_at)),
++        CHECK (started_at IS NULL OR (isfinite(started_at) AND started_at >= created_at)),
++        CHECK (finished_at IS NULL OR (isfinite(finished_at) AND finished_at >= created_at
++            AND (started_at IS NULL OR finished_at >= started_at))),
++        CHECK (status NOT IN ({initial}) OR (started_at IS NULL AND finished_at IS NULL)),
++        CHECK (status NOT IN ({active}) OR (started_at IS NOT NULL AND finished_at IS NULL)),
++        CHECK (status NOT IN ({terminal}) OR (finished_at IS NOT NULL OR legacy_imported)),
++        CHECK (NOT legacy_imported OR status IN ({terminal}))
++    """
++
++
++_PARENT_TIMING = _timing("'running'", "'queued'", "'completed','failed','cancelled','interrupted'")
++_MODEL_TIMING = _timing("'sent'", "'pending'", "'success','error','cancelled','interrupted'")
++_SEARCH_TIMING = _timing("'sent','waiting'", "'pending'", "'success','error','cancelled','interrupted'")
++
++
++def upgrade() -> None:
++    # The redundant unique key permits a composite FK that rejects mismatched
++    # project IDs without trusting application-side validation.
++    op.execute("""
++        ALTER TABLE project_prompts ADD CONSTRAINT project_prompt_project_identity
++        UNIQUE (project_id, id)
++    """)
++    op.execute(f"""
++        CREATE TABLE execution_batches (
++            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++            project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
++            trigger_type TEXT NOT NULL CHECK (trigger_type IN ('manual','scheduled','legacy')),
++            status TEXT NOT NULL DEFAULT 'queued'
++                CHECK (status IN ('queued','running','completed','failed','cancelled','interrupted')),
++            snapshot JSONB NOT NULL CHECK (jsonb_typeof(snapshot) = 'object'),
++            legacy_imported BOOLEAN NOT NULL DEFAULT FALSE,
++            legacy_measurement_id TEXT UNIQUE,
++            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
++            started_at TIMESTAMPTZ,
++            finished_at TIMESTAMPTZ,
++            UNIQUE (project_id, id, legacy_imported),
++            CHECK (legacy_imported = (trigger_type = 'legacy')),
++            CHECK (legacy_imported = (legacy_measurement_id IS NOT NULL)),
++            {_PARENT_TIMING}
++        )
++    """)
++    op.execute(f"""
++        CREATE TABLE prompt_executions (
++            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++            project_id TEXT NOT NULL,
++            prompt_id UUID NOT NULL,
++            prompt_revision INTEGER NOT NULL CHECK (prompt_revision >= 1),
++            batch_id UUID,
++            trigger_type TEXT NOT NULL CHECK (trigger_type IN ('manual','scheduled','legacy')),
++            status TEXT NOT NULL DEFAULT 'queued'
++                CHECK (status IN ('queued','running','completed','failed','cancelled','interrupted')),
++            snapshot JSONB NOT NULL CHECK (jsonb_typeof(snapshot) = 'object'),
++            legacy_imported BOOLEAN NOT NULL DEFAULT FALSE,
++            legacy_query_index INTEGER CHECK (legacy_query_index >= 0),
++            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
++            started_at TIMESTAMPTZ,
++            finished_at TIMESTAMPTZ,
++            FOREIGN KEY (project_id, prompt_id)
++                REFERENCES project_prompts(project_id, id) ON DELETE CASCADE,
++            FOREIGN KEY (prompt_id, prompt_revision)
++                REFERENCES prompt_revisions(prompt_id, revision),
++            FOREIGN KEY (project_id, batch_id, legacy_imported)
++                REFERENCES execution_batches(project_id, id, legacy_imported),
++            UNIQUE (batch_id, legacy_query_index),
++            CHECK (legacy_imported = (trigger_type = 'legacy')),
++            CHECK (legacy_imported = (legacy_query_index IS NOT NULL)),
++            CHECK (NOT legacy_imported OR batch_id IS NOT NULL),
++            {_PARENT_TIMING}
++        )
++    """)
++    # The connection configuration at execution time belongs in the execution
++    # snapshot, with no API secrets. The connection_id is not an FK: connections
++    # live in settings files and may subsequently be deleted or edited.
++    op.execute(f"""
++        CREATE TABLE prompt_model_results (
++            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++            execution_id UUID NOT NULL REFERENCES prompt_executions(id) ON DELETE CASCADE,
++            connection_id TEXT NOT NULL CHECK (length(btrim(connection_id)) > 0),
++            provider TEXT NOT NULL CHECK (length(btrim(provider)) > 0),
++            model TEXT NOT NULL CHECK (length(btrim(model)) > 0),
++            attempt INTEGER NOT NULL DEFAULT 1 CHECK (attempt >= 1),
++            status TEXT NOT NULL DEFAULT 'pending'
++                CHECK (status IN ('pending','sent','success','error','cancelled','interrupted')),
++            evidence JSONB CHECK (jsonb_typeof(evidence) = 'object'),
++            brand_mentioned BOOLEAN,
++            domain_mentioned BOOLEAN,
++            sentiment_status TEXT NOT NULL DEFAULT 'not_applicable' CHECK (sentiment_status IN (
++                'not_applicable','pending','sent','completed','unknown','cancelled','interrupted'
++            )),
++            sentiment JSONB CHECK (jsonb_typeof(sentiment) = 'object'),
++            error TEXT,
++            sentiment_error TEXT,
++            legacy_imported BOOLEAN NOT NULL DEFAULT FALSE,
++            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
++            started_at TIMESTAMPTZ,
++            finished_at TIMESTAMPTZ,
++            UNIQUE (execution_id, connection_id, attempt),
++            CHECK (status <> 'success' OR (evidence IS NOT NULL
++                AND brand_mentioned IS NOT NULL AND domain_mentioned IS NOT NULL)),
++            CHECK (sentiment_status <> 'completed' OR sentiment IS NOT NULL),
++            {_MODEL_TIMING}
++        )
++    """)
++    # search_key identifies one search configuration within the execution.
++    # Persist the operation ID to allow polling an already dispatched search.
++    op.execute(f"""
++        CREATE TABLE prompt_search_results (
++            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++            execution_id UUID NOT NULL REFERENCES prompt_executions(id) ON DELETE CASCADE,
++            search_key TEXT NOT NULL CHECK (length(btrim(search_key)) > 0),
++            provider TEXT NOT NULL CHECK (length(btrim(provider)) > 0),
++            attempt INTEGER NOT NULL DEFAULT 1 CHECK (attempt >= 1),
++            status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN (
++                'pending','sent','waiting','success','error','cancelled','interrupted'
++            )),
++            operation_id TEXT,
++            documents JSONB CHECK (jsonb_typeof(documents) = 'array'),
++            error TEXT,
++            legacy_imported BOOLEAN NOT NULL DEFAULT FALSE,
++            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
++            started_at TIMESTAMPTZ,
++            finished_at TIMESTAMPTZ,
++            UNIQUE (execution_id, search_key, attempt),
++            CHECK (status <> 'success' OR documents IS NOT NULL),
++            CHECK (status <> 'waiting' OR (operation_id IS NOT NULL AND length(btrim(operation_id)) > 0)),
++            {_SEARCH_TIMING}
++        )
++    """)
++    for statement in (
++        "CREATE INDEX execution_batches_history ON execution_batches(project_id, created_at DESC, id)",
++        "CREATE INDEX prompt_executions_history ON prompt_executions(prompt_id, created_at DESC, id)",
++        "CREATE INDEX prompt_executions_project_time ON prompt_executions(project_id, created_at DESC, id)",
++        "CREATE INDEX prompt_executions_batch ON prompt_executions(batch_id) WHERE batch_id IS NOT NULL",
++        "CREATE INDEX prompt_executions_revision ON prompt_executions(prompt_id, prompt_revision)",
++        "CREATE INDEX prompt_model_results_queue ON prompt_model_results(created_at, id) WHERE status = 'pending'",
++        "CREATE INDEX prompt_search_results_queue ON prompt_search_results(created_at, id) WHERE status = 'pending'",
++        "CREATE INDEX prompt_search_results_waiting ON prompt_search_results(created_at, id) WHERE status = 'waiting'",
++        "CREATE INDEX prompt_model_results_sentiment_queue ON prompt_model_results(created_at, id) WHERE sentiment_status = 'pending'",
++        "CREATE UNIQUE INDEX prompt_model_one_active_attempt ON prompt_model_results(execution_id, connection_id) WHERE status IN ('pending','sent')",
++        "CREATE UNIQUE INDEX prompt_search_one_active_attempt ON prompt_search_results(execution_id, search_key) WHERE status IN ('pending','sent','waiting')",
++    ):
++        op.execute(statement)
++
++
++def downgrade() -> None:
++    # Refuse to discard new history. Lock first to exclude concurrent inserts.
++    op.execute("""
++        LOCK TABLE execution_batches, prompt_executions, prompt_model_results,
++            prompt_search_results IN ACCESS EXCLUSIVE MODE
++    """)
++    op.execute("""
++        DO $$ BEGIN
++            IF EXISTS (SELECT 1 FROM execution_batches)
++                OR EXISTS (SELECT 1 FROM prompt_executions)
++                OR EXISTS (SELECT 1 FROM prompt_model_results)
++                OR EXISTS (SELECT 1 FROM prompt_search_results) THEN
++                RAISE EXCEPTION 'Cannot downgrade: prompt execution history is not empty';
++            END IF;
++        END $$
++    """)
++    for table in ("prompt_search_results", "prompt_model_results", "prompt_executions", "execution_batches"):
++        op.execute(f"DROP TABLE {table}")
++    op.execute("ALTER TABLE project_prompts DROP CONSTRAINT project_prompt_project_identity")
+diff --git a/backend/tests/conftest.py b/backend/tests/conftest.py
+index 1310075..4263975 100644
+--- a/backend/tests/conftest.py
++++ b/backend/tests/conftest.py
+@@ -52,6 +52,10 @@ ENV_KEY_VARIABLES = (
+ # Every table the application owns, in an order that satisfies foreign keys.
+ # `alembic_version` is deliberately absent: the schema must stay at head.
+ APPLICATION_TABLES = (
++    "prompt_search_results",
++    "prompt_model_results",
++    "prompt_executions",
++    "execution_batches",
+     "project_budgets",
+     "api_usage",
+     "model_pricing",
+diff --git a/backend/tests/test_api_version.py b/backend/tests/test_api_version.py
+index fa358df..dddb478 100644
+--- a/backend/tests/test_api_version.py
++++ b/backend/tests/test_api_version.py
+@@ -16,7 +16,7 @@ from app.version import application_version
+ BACKEND = Path(__file__).resolve().parents[1]
+ PROJECT = BACKEND / "pyproject.toml"
+ RELEASE = "0.2.0-alpha.5"
+-SCHEMA_HEAD = "0013_prompt_identity"
++SCHEMA_HEAD = "0014_prompt_executions"
+ 
+ 
+ def test_the_version_endpoint_reads_pyproject(client):
+diff --git a/backend/tests/test_prompt_executions_migration.py b/backend/tests/test_prompt_executions_migration.py
+new file mode 100644
+index 0000000..83f5803
+--- /dev/null
++++ b/backend/tests/test_prompt_executions_migration.py
+@@ -0,0 +1,200 @@
++"""Prompt-centric schema invariants on real PostgreSQL (no external API calls)."""
++
++import subprocess
++
++import pytest
++
++from app.core import database
++from tests.conftest import BASE_DSN
++from tests.foundation_benchmark import migrate, temporary_schema
++
++
++def _project_prompt(db, project_id):
++    db.execute(
++        "INSERT INTO projects(id,name,created_at,updated_at) VALUES (?,?,?,?)",
++        (project_id, project_id, "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"),
++    )
++    prompt_id = db.execute(
++        "INSERT INTO project_prompts(project_id,position,text) VALUES (?,0,'Prompt') RETURNING id",
++        (project_id,),
++    ).fetchone()[0]
++    db.execute(
++        "INSERT INTO prompt_revisions(prompt_id,revision,text) VALUES (?,1,'Prompt')",
++        (prompt_id,),
++    )
++    return prompt_id
++
++
++def _execution(db, project_id, prompt_id, batch_id=None, revision=1):
++    return db.execute(
++        """INSERT INTO prompt_executions(project_id,prompt_id,prompt_revision,batch_id,trigger_type,snapshot)
++           VALUES (?,?,?,?,'manual','{}') RETURNING id""",
++        (project_id, prompt_id, revision, batch_id),
++    ).fetchone()[0]
++
++
++def _batch(db, project_id):
++    return db.execute(
++        """INSERT INTO execution_batches(project_id,trigger_type,snapshot)
++           VALUES (?,'manual','{}') RETURNING id""", (project_id,),
++    ).fetchone()[0]
++
++
++def test_execution_is_independent_and_references_a_project_prompt_revision(database_dsn):
++    with database.connect(database_dsn) as db:
++        p = _project_prompt(db, "p")
++        q = _project_prompt(db, "q")
++        batch = _batch(db, "p")
++        other_batch = _batch(db, "q")
++        independent = _execution(db, "p", p)
++        grouped = _execution(db, "p", p, batch)
++        db.commit()
++        rows = db.execute("SELECT id,batch_id,status FROM prompt_executions").fetchall()
++        assert {r["id"]: (r["batch_id"], r["status"]) for r in rows} == {
++            independent: (None, "queued"), grouped: (batch, "queued"),
++        }
++    for project, prompt, batch_id, revision in (
++        ("p", q, None, 1), ("p", p, other_batch, 1), ("p", p, None, 99),
++    ):
++        with database.connect(database_dsn) as db, pytest.raises(database.ForeignKeyViolation):
++            _execution(db, project, prompt, batch_id, revision)
++    with database.connect(database_dsn) as db:
++        db.execute("UPDATE project_prompts SET archived_at=now(),position=NULL WHERE id=?", (p,))
++        assert db.execute("SELECT count(*) FROM prompt_executions WHERE prompt_id=?", (p,)).fetchone()[0] == 2
++        db.commit()
++    with database.connect(database_dsn) as db, pytest.raises(database.ForeignKeyViolation):
++        db.execute("DELETE FROM execution_batches WHERE id=?", (batch,))
++    with database.connect(database_dsn) as db:
++        db.execute("DELETE FROM projects WHERE id='p'")
++        db.commit()
++        assert db.execute("SELECT count(*) FROM prompt_executions").fetchone()[0] == 0
++        assert db.execute("SELECT count(*) FROM execution_batches").fetchone()[0] == 1
++
++
++def _model(db, execution_id, attempt=1):
++    return db.execute(
++        """INSERT INTO prompt_model_results(execution_id,connection_id,provider,model,attempt)
++           VALUES (?,'connection','openai','model',?) RETURNING id""", (execution_id, attempt),
++    ).fetchone()[0]
++
++
++def test_attempts_keep_failures_and_prevent_concurrent_duplicates(database_dsn):
++    with database.connect(database_dsn) as db:
++        p = _project_prompt(db, "p")
++        execution_id = _execution(db, "p", p)
++        first = _model(db, execution_id)
++        db.commit()
++    with database.connect(database_dsn) as db, pytest.raises(database.UniqueViolation):
++        _model(db, execution_id, 2)
++    with database.connect(database_dsn) as db:
++        db.execute("UPDATE prompt_model_results SET status='error',finished_at=now() WHERE id=?", (first,))
++        second = _model(db, execution_id, 2)
++        db.commit()
++    with database.connect(database_dsn) as db, pytest.raises(database.IntegrityError):
++        db.execute("UPDATE prompt_model_results SET status='success',finished_at=now() WHERE id=?", (second,))
++    with database.connect(database_dsn) as db:
++        db.execute("""UPDATE prompt_model_results SET status='success',finished_at=now(),
++                   evidence='{}',brand_mentioned=TRUE,domain_mentioned=FALSE WHERE id=?""", (second,))
++        db.commit()
++        rows = db.execute("SELECT attempt,status FROM prompt_model_results ORDER BY attempt").fetchall()
++        assert rows == [{"attempt": 1, "status": "error"}, {"attempt": 2, "status": "success"}]
++    with database.connect(database_dsn) as db, pytest.raises(database.UniqueViolation):
++        _model(db, execution_id, 2)
++    with database.connect(database_dsn) as db:
++        db.execute("DELETE FROM projects WHERE id='p'")
++        db.commit()
++        assert db.execute("SELECT count(*) FROM prompt_model_results").fetchone()[0] == 0
++
++
++def test_search_waiting_and_exact_timestamps(database_dsn):
++    with database.connect(database_dsn) as db:
++        p = _project_prompt(db, "p")
++        execution_id = _execution(db, "p", p)
++        search_id = db.execute(
++            """INSERT INTO prompt_search_results(execution_id,search_key,provider)
++               VALUES (?,'yandex-213','yandex') RETURNING id""", (execution_id,),
++        ).fetchone()[0]
++        db.commit()
++    for sql in (
++        "UPDATE prompt_search_results SET status='waiting',started_at=now() WHERE id=?",
++        "UPDATE prompt_search_results SET status='success',documents='[]' WHERE id=?",
++        "UPDATE prompt_search_results SET status='sent',started_at=created_at-interval '1 second' WHERE id=?",
++        "UPDATE prompt_search_results SET status='invented' WHERE id=?",
++    ):
++        with database.connect(database_dsn) as db, pytest.raises(database.IntegrityError):
++            db.execute(sql, (search_id,))
++    with database.connect(database_dsn) as db:
++        db.execute("""UPDATE prompt_search_results SET status='waiting',started_at=now(),
++                   operation_id='operation' WHERE id=?""", (search_id,))
++        db.commit()
++    with database.connect(database_dsn) as db, pytest.raises(database.UniqueViolation):
++        db.execute("""INSERT INTO prompt_search_results(execution_id,search_key,provider,attempt)
++                   VALUES (?,'yandex-213','yandex',2)""", (execution_id,))
++    with database.connect(database_dsn) as db:
++        db.execute("UPDATE prompt_search_results SET status='success',documents='[]',finished_at=now() WHERE id=?", (search_id,))
++        db.commit()
++        assert db.execute("SELECT documents FROM prompt_search_results WHERE id=?", (search_id,)).fetchone()[0] == []
++
++
++def test_legacy_import_can_leave_unknown_answer_timestamps_null(database_dsn):
++    with database.connect(database_dsn) as db:
++        p = _project_prompt(db, "p")
++        batch = db.execute(
++            """INSERT INTO execution_batches(project_id,trigger_type,status,snapshot,legacy_imported,legacy_measurement_id)
++               VALUES ('p','legacy','completed','{}',TRUE,'old-measurement') RETURNING id""",
++        ).fetchone()[0]
++        execution_id = db.execute(
++            """INSERT INTO prompt_executions(project_id,prompt_id,prompt_revision,batch_id,trigger_type,status,
++                       snapshot,legacy_imported,legacy_query_index)
++               VALUES ('p',?,1,?,'legacy','completed','{}',TRUE,0) RETURNING id""", (p, batch),
++        ).fetchone()[0]
++        row = db.execute(
++            """INSERT INTO prompt_model_results(execution_id,connection_id,provider,model,status,
++                       evidence,brand_mentioned,domain_mentioned,legacy_imported)
++               VALUES (?,'connection','openai','model','success','{}',TRUE,FALSE,TRUE)
++               RETURNING started_at,finished_at""", (execution_id,),
++        ).fetchone()
++        assert row == {"started_at": None, "finished_at": None}
++        db.commit()
++    with database.connect(database_dsn) as db, pytest.raises(database.UniqueViolation):
++        db.execute(
++            """INSERT INTO prompt_executions(project_id,prompt_id,prompt_revision,batch_id,trigger_type,status,
++                       snapshot,legacy_imported,legacy_query_index)
++               VALUES ('p',?,1,?,'legacy','completed','{}',TRUE,0)""", (p, batch),
++        )
++
++
++def test_upgrade_preserves_measurements_and_downgrade_refuses_new_history():
++    with temporary_schema(BASE_DSN) as dsn:
++        migrate(dsn, "upgrade", "0013_prompt_identity")
++        with database.connect(dsn) as db:
++            p = _project_prompt(db, "p")
++            db.execute("""INSERT INTO project_measurements(id,project_id,snapshot_json,comparison_key,
++                       estimate_json,status,created_at) VALUES ('old','p','{}','key','{}','completed','old-time')""")
++            db.execute("""INSERT INTO project_model_rows(measurement_id,query_index,connection_id,status,evidence_json)
++                       VALUES ('old',0,'model','success','{}')""")
++            db.execute("""INSERT INTO project_search_rows(measurement_id,query_index,status,documents_json)
++                       VALUES ('old',0,'success','[]')""")
++            db.commit()
++            original = {table: db.execute(f"SELECT * FROM {table}").fetchall() for table in (
++                "project_measurements", "project_model_rows", "project_search_rows",
++            )}
++        migrate(dsn, "upgrade", "head")
++        with database.connect(dsn) as db:
++            for table, rows in original.items():
++                assert db.execute(f"SELECT * FROM {table}").fetchall() == rows
++            assert db.execute("SELECT count(*) FROM prompt_executions").fetchone()[0] == 0
++        migrate(dsn, "downgrade", "0013_prompt_identity")
++        with database.connect(dsn) as db:
++            assert db.execute("SELECT to_regclass('prompt_executions')").fetchone()[0] is None
++            for table, rows in original.items():
++                assert db.execute(f"SELECT * FROM {table}").fetchall() == rows
++        migrate(dsn, "upgrade", "head")
++        with database.connect(dsn) as db:
++            _execution(db, "p", p)
++            db.commit()
++        with pytest.raises(subprocess.CalledProcessError):
++            migrate(dsn, "downgrade", "0013_prompt_identity")
++        with database.connect(dsn) as db:
++            assert db.execute("SELECT count(*) FROM prompt_executions").fetchone()[0] == 1
++            assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0014_prompt_executions"
