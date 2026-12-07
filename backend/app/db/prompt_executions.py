@@ -445,6 +445,10 @@ class PromptExecutionRepository(ProjectStorage):
                 LEFT JOIN execution_batches b ON b.legacy_measurement_id=m.id
                 WHERE b.id IS NULL LIMIT 1""").fetchone():
                 raise RunConflict('Сначала перенесите новые исторические замеры')
+            if db.execute("""SELECT 1 FROM execution_batches b
+                LEFT JOIN project_measurements m ON m.id=b.legacy_measurement_id
+                WHERE b.legacy_imported AND m.id IS NULL LIMIT 1""").fetchone():
+                raise RunConflict('Исходный замер перенесённой истории удалён; выполните сверку перед переключением')
 
     @staticmethod
     def _summary(row):

@@ -2,6 +2,8 @@
   import { base } from '$app/paths';
   import { enhance } from '$app/forms';
   import ProjectNavigation from '$lib/layout/ProjectNavigation.svelte';
+  import ProjectSchedule from '$lib/components/ProjectSchedule.svelte';
+  import ProjectBudget from '$lib/components/ProjectBudget.svelte';
   let { data, form } = $props();
   let root = $derived(`${base}/projects/${encodeURIComponent(data.project.id)}`);
   let selected = $state<string[]>([]);
@@ -15,7 +17,7 @@
 </script>
 <svelte:head><title>{data.project.name} · Промпты</title></svelte:head>
 <main class="mx-auto max-w-[1920px] space-y-4 px-4 py-5 sm:px-6">
-  <header class="rounded-lg border border-line bg-panel p-4"><a class="text-sm text-accent" href={root}>{data.project.name}</a><h1 class="mt-2 text-2xl font-semibold">Промпты</h1><ProjectNavigation projectId={data.project.id} promptMode current="prompts"/></header>
+  <header class="rounded-lg border border-line bg-panel p-4"><a class="text-sm text-accent" href={root}>{data.project.name}</a><h1 class="mt-2 text-2xl font-semibold">Промпты</h1><ProjectNavigation projectId={data.project.id} current="prompts"/></header>
   {#if form?.message}<p role="alert" class="text-sm text-danger">{form.message} Проверьте историю запусков перед повтором.</p>{/if}
   <form method="POST" action="?/start" use:enhance={() => { busy = true; return async ({update}) => { try { await update({reset:false}); } finally { busy = false; } }; }} class="space-y-4 rounded-lg border border-line bg-panel p-4">
     <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="font-semibold">Активные промпты ({data.project.queries.length})</h2><a href={`${root}/setup`} class="text-sm text-accent">Редактировать проект</a></div>
@@ -38,4 +40,6 @@
       <button class="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50" disabled={busy || !chosen.length || chosen.length > 500 || !data.project.connections.length}>{busy ? 'Запуск…' : `Выполнить выбранные (${chosen.length})`}</button>
     </fieldset>
   </form>
+  <ProjectSchedule projectId={data.project.id}/>
+  <ProjectBudget projectId={data.project.id}/>
 </main>

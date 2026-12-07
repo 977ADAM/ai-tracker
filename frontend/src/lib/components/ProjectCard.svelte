@@ -15,7 +15,6 @@
     onStart?: () => void;
     onDelete?: () => void;
   } = $props();
-  let active = $derived(project.active_measurement);
 </script>
 
 <article
@@ -34,7 +33,7 @@
           class="grid size-8 place-items-center rounded-lg text-danger hover:bg-danger-soft disabled:opacity-40"
           aria-label={`Удалить проект ${project.name}`}
           title="Удалить проект"
-          disabled={actionsDisabled || busy || !!project.active_measurement}
+          disabled={actionsDisabled || busy}
           onclick={onDelete}
         >
           <svg
@@ -86,24 +85,14 @@
     >
   </header>
   <footer class="mt-4 border-t border-line pt-3">
-    {#if active}
-      <p
-        class="rounded-lg bg-secondary-soft px-3 py-2 text-xs font-medium text-secondary"
-        role="status"
-      >
-        {active.status === 'queued' ? 'Замер в очереди' : 'Замер выполняется'}
-        · Получено {active.progress.model_done} из {active.progress.model_total} ответов
-      </p>
-    {:else}
-      <button
-        type="button"
-        onclick={onStart}
-        disabled={actionsDisabled || busy}
-        class="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-50"
-      >
-        {busy ? 'Запускаем…' : 'Запустить замер'}
-      </button>
-    {/if}
+    <button
+      type="button"
+      onclick={onStart}
+      disabled={actionsDisabled || busy}
+      class="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-50"
+    >
+      Выбрать промпты
+    </button>
   </footer>
 </article>
 

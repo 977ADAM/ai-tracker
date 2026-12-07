@@ -93,8 +93,8 @@ def test_legacy_references_block_new_measurements_and_history_is_unchanged(clien
     measurements.finish(measurement, 'completed')
 
     response = client.post(f"/api/v1/projects/{project['id']}/measurements")
-    assert response.status_code == 400
-    assert 'Выберите нейросети заново' in response.json()['detail']
+    assert response.status_code == 409
+    assert 'Запуск замеров отключён' in response.json()['detail']
     report = client.get(f'/api/v1/measurements/{measurement}').json()
     assert report['snapshot']['connections'][0]['model'] == 'old-model'
     assert report['aggregates']['successful'] == 1
@@ -163,7 +163,7 @@ def test_google_ai_overviews_can_be_tested_and_saved_without_folder_id(client, m
     assert 'mock-key' not in saved.text
 
 
-def test_alice_in_search_can_be_tested_saved_and_used_in_a_measurement(make_client, monkeypatch):
+def test_alice_in_search_can_be_tested_saved_and_used_in_an_execution(make_client, monkeypatch):
     endpoint = 'https://searchapi.api.cloud.yandex.net/v2/gen/search'
     source_url = 'https://pizza.example/menu'
     prompts = []
@@ -210,24 +210,26 @@ def test_alice_in_search_can_be_tested_saved_and_used_in_a_measurement(make_clie
             'queries': [{'text': query}], 'connections': [{'connection_id': saved.json()['connection_id']}],
         })
         assert created.status_code == 201
-        started = running.post(f"/api/v1/projects/{created.json()['id']}/measurements")
+        project = created.json()
+        started = running.post(f"/api/v1/projects/{project['id']}/prompts/{project['queries'][0]['id']}/executions", json={})
         assert started.status_code == 202
-        report_path = f"/api/v1/measurements/{started.json()['id']}"
+        report_path = f"/api/v1/executions/{started.json()['id']}"
         deadline = monotonic() + 5
         while monotonic() < deadline:
             report = running.get(report_path).json()
             if report['status'] == 'completed':
                 break
             sleep(0.01)
-        assert report['status'] == 'completed' and report['aggregates']['successful'] == 1
-        assert report['snapshot']['connections'][0]['provider_id'] == 'yandex-gensearch'
-        [answer] = running.get(f'{report_path}/rows?kind=model').json()['items']
-        assert answer['citations'][0]['url'] == source_url
+        assert report['status'] == 'completed'
+        [answer] = report['model_results']
+        assert answer['status'] == 'success'
+        assert answer['connection_id'] == 'catalog:yandex-gensearch'
+        assert answer['evidence']['citations'][0]['url'] == source_url
         assert answer['evidence']['search_queries'] == ['Пицца']
         assert len(prompts) == 2 and prompts[1] == query
 
 
-def test_catalog_measurement_uses_frozen_settings_and_records_search_cost(
+def test_catalog_execution_uses_frozen_settings_and_records_search_cost(
     make_client, settings, secrets, database_dsn, monkeypatch,
 ):
     model = 'gpt-5.4'
@@ -268,26 +270,29 @@ def test_catalog_measurement_uses_frozen_settings_and_records_search_cost(
             'queries': [{'text': 'Где заказать пиццу?'}], 'connections': [{'connection_id': 'catalog:openai'}],
         })
         assert created.status_code == 201
-        started = running.post(f"/api/v1/projects/{created.json()['id']}/measurements")
+        project = created.json()
+        started = running.post(f"/api/v1/projects/{project['id']}/prompts/{project['queries'][0]['id']}/executions", json={})
         assert started.status_code == 202
-        measurement = started.json()['id']
+        execution = started.json()['id']
         deadline = monotonic() + 5
         while monotonic() < deadline:
-            report = running.get(f'/api/v1/measurements/{measurement}').json()
+            report = running.get(f'/api/v1/executions/{execution}').json()
             if report['status'] == 'completed':
                 break
             sleep(0.01)
         assert report['status'] == 'completed'
-        assert report['aggregates']['successful'] == 1
-        saved = report['snapshot']['connections'][0]
+        [answer] = report['model_results']
+        assert answer['status'] == 'success'
+        with database.connect(database_dsn) as db:
+            saved = db.execute('SELECT snapshot FROM prompt_executions WHERE id=?', (execution,)).fetchone()['snapshot']['connections'][0]
         assert (saved['provider_id'], saved['model'], saved['answer_mode']) == ('openai', model, 'catalog_web')
         assert 'mock-key' not in json.dumps(report)
-        rows = running.get(f'/api/v1/measurements/{measurement}/rows?kind=model').json()['items']
-        assert rows[0]['citations'][0]['url'] == 'https://pizza.example/menu'
-        assert rows[0]['evidence']['search_queries'] == ['пицца']
+        assert answer['evidence']['citations'][0]['url'] == 'https://pizza.example/menu'
+        assert answer['evidence']['search_queries'] == ['пицца']
 
         catalog.save(CatalogEntry('openai', 'gpt-5.4-mini', 'Mini'), None)
-        assert running.get(f'/api/v1/measurements/{measurement}').json()['snapshot']['connections'][0] == saved
+        with database.connect(database_dsn) as db:
+            assert db.execute('SELECT snapshot FROM prompt_executions WHERE id=?', (execution,)).fetchone()['snapshot']['connections'][0] == saved
     with database.connect(database_dsn) as db:
-        row = db.execute("SELECT * FROM api_usage WHERE operation='model' AND measurement_id=?", (measurement,)).fetchone()
+        row = db.execute("SELECT * FROM api_usage WHERE operation='model' AND prompt_execution_id=?", (execution,)).fetchone()
     assert (row['total_tokens'], row['search_calls'], row['cost_usd']) == (15, 1, Decimal('0.01004'))

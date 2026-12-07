@@ -19,10 +19,10 @@
     'mt-1 block w-full rounded-md border border-line bg-panel px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-accent';
   const labels = {
     disabled: 'Лимит отключён',
-    available: 'Новый замер разрешён по бюджету',
+    available: 'Новый запуск разрешён по бюджету',
     warning: 'С учётом резерва достигнут порог 80%',
-    blocked: 'Новые замеры заблокированы: недостаточно бюджета',
-    unknown: 'Новые замеры заблокированы: неизвестная стоимость',
+    blocked: 'Новые запуски заблокированы: недостаточно бюджета',
+    unknown: 'Новые запуски заблокированы: неизвестная стоимость',
   };
 
   function apply(value: BudgetResponse) {
@@ -109,7 +109,7 @@
         </p>
       </div>
       <p class="mt-3 text-xs text-muted">
-        Учтённая стоимость последнего завершённого замера: {usd(saved.last_measurement_cost_usd)}.
+        Учтённая стоимость последнего завершённого исторического замера: {usd(saved.last_measurement_cost_usd)}.
         Это ориентир, а не прогноз.
       </p>
       <form class="mt-4 space-y-3" onsubmit={save}>
@@ -117,7 +117,7 @@
           <legend class="sr-only">Настройки бюджета</legend>
           <label class="flex items-center gap-2 text-sm"
             ><input type="checkbox" bind:checked={enabled} /> Ограничивать новые ручные и автоматические
-            замеры</label
+            запуски</label
           >
           {#if enabled}
             <div class="grid gap-3 sm:grid-cols-2">
@@ -133,7 +133,7 @@
                 />
               </label>
               <label class="text-sm"
-                >Резерв на один замер, USD
+                >Резерв на один запуск, USD
                 <input
                   class={field}
                   inputmode="decimal"
@@ -147,7 +147,7 @@
           {/if}
           <p class="text-xs text-muted">
             Резерв — ваша оценка, а не гарантированная цена. Неизвестные расходы текущего месяца
-            блокируют новые замеры при включённом лимите. Уже принятые замеры и генерация промптов
+            блокируют новые запуски при включённом лимите. Уже принятые выполнения и генерация промптов
             не останавливаются.
           </p>
           <button type="submit" class={button} disabled={busy || conflict}>Сохранить бюджет</button>

@@ -91,11 +91,10 @@ def measurement_history(
     return {"items": [public_measurement(report) for report in page["items"]], "cursor": page["cursor"]}
 
 
-@router.post("/{id}/measurements", status_code=202)
-async def start_measurement(id: str, container: ContainerDep) -> dict:
-    if container.settings.prompt_execution_enabled:
-        raise RunConflict("Запуск старых замеров отключён в режиме промптов")
-    return await container.measurements.start(id)
+@router.post("/{id}/measurements", deprecated=True, responses={409: {"model": ErrorResponse}})
+async def start_measurement(id: str) -> dict:
+    # Keep a clear error for old clients until the legacy routes are removed.
+    raise RunConflict("Запуск замеров отключён. Используйте выполнения промптов или групповые запуски")
 
 
 class GenerationRequest(BaseModel):

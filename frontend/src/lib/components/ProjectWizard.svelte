@@ -217,14 +217,10 @@
     busy = true;
     try {
       await save();
-      const result = await projectRequest<{ status: string }>(
-        `/api/v1/projects/${id}/measurements`,
-        'POST',
-      );
-      notify(result.status === 'queued' ? 'Замер добавлен в очередь' : 'Замер запущен');
-      await goto(resolve('/projects/[id]/measurements', { id }));
+      notify('Настройки проекта сохранены');
+      await goto(resolve('/projects/[id]/prompts', { id }));
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Не удалось запустить замер';
+      error = e instanceof Error ? e.message : 'Не удалось открыть выполнение промптов';
     } finally {
       busy = false;
     }
@@ -519,14 +515,14 @@
       <ProjectSearchSystems settings={searchSettings} bind:yandex bind:depth disabled={locked} />
       <p class="mt-3 text-xs text-muted">
         Выбрано систем: {yandex ? 1 : 0} из 3.
-        {#if yandex}До {queries.length * depth} результатов за замер ({queries.length} поисковых запросов).{/if}
+        {#if yandex}До {queries.length * depth} результатов за групповой запуск ({queries.length} поисковых запросов).{/if}
       </p>
     {:else}<p class="mt-4 text-sm text-muted">
-        Проверьте настройки проекта и запустите первую проверку.
+        Проверьте настройки проекта и перейдите к выбору промптов для первой проверки.
       </p>
       {#if providerLoadError || unavailable.length || !ids.length}
         <p role="status" class="mt-3 rounded-lg bg-warning-soft p-3 text-sm text-warning">
-          {providerLoadError || 'Проверьте подключения на шаге «Нейросети», чтобы запустить замер.'}
+          {providerLoadError || 'Проверьте подключения на шаге «Нейросети», чтобы выполнить промпты.'}
         </p>
       {/if}
       <div class="mt-5 rounded-lg border border-line bg-panel p-4">
@@ -556,7 +552,7 @@
           <p class="mt-1 text-2xl font-semibold tabular-nums">{queries.length}</p>
         </div>
         <div class="rounded-lg border border-line bg-accent-soft p-4">
-          <p class="text-xs text-accent">Запросы к моделям за замер</p>
+          <p class="text-xs text-accent">Запросы к моделям за групповой запуск</p>
           <p class="mt-1 text-2xl font-semibold text-accent tabular-nums">{estimate}</p>
           <p class="mt-1 text-xs text-muted">{queries.length} × {ids.length}</p>
         </div>
@@ -589,7 +585,7 @@
           variant="primary"
           disabled={locked || !!providerLoadError || unavailable.length > 0 || !ids.length}
           onclick={start}
-          >↻ {initial ? 'Сохранить и запустить проверку' : 'Создать и запустить проверку'}</Button
+          >↻ {initial ? 'Сохранить и выбрать промпты' : 'Создать и выбрать промпты'}</Button
         >
       {/if}
     </div>

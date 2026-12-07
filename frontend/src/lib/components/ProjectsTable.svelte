@@ -1,8 +1,6 @@
 <script lang="ts">
   import { base } from '$app/paths';
-  import { measurementLabels } from '$lib/project-client';
   import type { ProjectSummary } from '$lib/project-types';
-  import Badge from '$lib/ui/Badge.svelte';
   import Button from '$lib/ui/Button.svelte';
 
   let {
@@ -31,13 +29,12 @@
       <tr>
         <th scope="col" class="px-4 py-3 font-medium">Проект</th>
         <th scope="col" class="px-3 py-3 text-right font-medium">Модели</th>
-        <th scope="col" class="px-3 py-3 font-medium">Статус</th>
+        <th scope="col" class="px-3 py-3 font-medium">Выполнения</th>
         <th scope="col" class="px-4 py-3 text-right font-medium">Действия</th>
       </tr>
     </thead>
     <tbody class="divide-y divide-line">
       {#each projects as project (project.id)}
-        {@const active = project.active_measurement}
         <tr data-project-row class="hover:bg-subtle">
           <th scope="row" class="max-w-[260px] px-4 py-3 font-normal">
             <a
@@ -65,28 +62,21 @@
             </span>
           </td>
           <td class="px-3 py-3 whitespace-nowrap">
-            {#if active}
-              <Badge tone="info">{measurementLabels[active.status] ?? active.status}</Badge>
-              <div class="mt-1 text-xs text-muted" role="status">
-                {active.progress.model_done} / {active.progress.model_total} ответов
-              </div>
-            {:else}
-              <Badge>Нет активного замера</Badge>
-            {/if}
+            <a class="text-accent hover:underline" href={`${base}/projects/${encodeURIComponent(project.id)}/executions`}>История</a>
           </td>
           <td class="px-4 py-3">
             <div class="flex justify-end gap-1 whitespace-nowrap">
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={busy !== null || !!active}
+                disabled={busy !== null}
                 onclick={() => onStart(project)}
-                aria-label={`Запустить замер ${project.name}`}>Запустить</Button
+                aria-label={`Выбрать промпты ${project.name}`}>Промпты</Button
               >
               <Button
                 size="sm"
                 variant="ghost"
-                disabled={busy !== null || !!active}
+                disabled={busy !== null}
                 onclick={() => onDelete(project)}
                 aria-label={`Удалить проект ${project.name}`}>Удалить</Button
               >

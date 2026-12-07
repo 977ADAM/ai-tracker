@@ -4,7 +4,6 @@ import type { PromptDashboardReport, PromptDetailsReport } from '../prompt-analy
 import { getProjectsResource, projectPath } from './projects-api';
 import { publicPromptDashboard, publicPromptDetails } from './prompt-analytics-api';
 
-export const promptModeEnabled = () => ['1', 'true'].includes((process.env.AI_TRACKER_PROMPT_EXECUTION_ENABLED ?? '').trim().toLowerCase());
 export async function loadPromptAnalytics(id: string, search: string, detailed = false) {
   let filters: AnalyticsQuery = promptFilters('');
   let dashboard: PromptDashboardReport | null = null;

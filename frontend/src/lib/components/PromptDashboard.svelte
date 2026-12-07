@@ -38,7 +38,7 @@
     <a class="text-xs text-muted hover:text-accent" href={`${base}/`}>Проекты</a>
     <h1 class="mt-2 text-2xl font-semibold text-ink">{project.name}{detailed?' — аналитика':''}</h1>
     {#if detailed}<a class="text-sm text-accent" href={`${root}${filterSearch}`}>К обзору проекта</a>{/if}
-    <ProjectNavigation promptMode projectId={project.id} filterSearch={filterSearch} current={detailed?'analytics':undefined}/>
+    <ProjectNavigation projectId={project.id} filterSearch={filterSearch} current={detailed?'analytics':undefined}/>
   </header>
   {#if seriesRemoved}<p role="status" class="text-sm text-muted">Фильтр старой серии замеров не применяется к аналитике промптов.</p>{/if}
   {#if navigationError}<p role="alert" class="text-sm text-danger">{navigationError}</p>{/if}

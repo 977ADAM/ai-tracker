@@ -718,6 +718,12 @@ class MeasurementRepository(ProjectStorage):
 
     def delete(self, id: str) -> None:
         with self.connection(True) as db:
+            # The history importer locks this table in SHARE ROW EXCLUSIVE mode.
+            # Serialize the check and deletion against import, so a newly copied
+            # measurement cannot lose its source before cutover verification.
+            db.execute("LOCK TABLE project_measurements IN ROW EXCLUSIVE MODE")
             if self.require(db, id)["status"] in ("running", "queued"):
                 raise RunConflict("Сначала отмените или завершите замер")
+            if db.execute("SELECT 1 FROM execution_batches WHERE legacy_measurement_id=?", (id,)).fetchone():
+                raise RunConflict("Замер уже перенесён в историю промптов; удаление недоступно до завершения перехода")
             db.execute("DELETE FROM project_measurements WHERE id=?", (id,))

@@ -191,6 +191,7 @@ export interface ScheduleRun {
     | 'skipped_disabled'
     | 'failed';
   measurement_id: string | null;
+  batch_id: string | null;
 }
 
 export type BudgetResponse = {

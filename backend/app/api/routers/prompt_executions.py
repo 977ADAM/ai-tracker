@@ -1,4 +1,4 @@
-"""Independent prompt executions. Legacy history remains readable in both modes."""
+"""Independent prompt executions."""
 
 from typing import Literal
 from uuid import UUID

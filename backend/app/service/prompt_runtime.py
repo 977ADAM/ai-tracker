@@ -1,4 +1,4 @@
-"""Explicit, mutually exclusive lifetime for the prompt dispatcher."""
+"""Application lifetime for the prompt dispatcher; admission requires readiness."""
 
 import asyncio
 
@@ -6,16 +6,13 @@ from app.core.errors import RunConflict
 
 
 class PromptRuntime:
-    def __init__(self, worker, *, enabled=False):
+    def __init__(self, worker):
         self.worker = worker
-        self.enabled = enabled
         self.task = None
         self.stop = None
         self.ready = None
 
     async def startup(self):
-        if not self.enabled:
-            return
         if self.task is not None:
             raise RuntimeError('Prompt runtime already started')
         self.stop = asyncio.Event()
@@ -36,7 +33,7 @@ class PromptRuntime:
             await asyncio.gather(waiter, return_exceptions=True)
 
     def require_running(self):
-        if not (self.enabled and self.task is not None and not self.task.done()
+        if not (self.task is not None and not self.task.done()
                 and self.ready.is_set() and not self.stop.is_set()):
             raise RunConflict('Движок выполнения промптов не запущен')
 

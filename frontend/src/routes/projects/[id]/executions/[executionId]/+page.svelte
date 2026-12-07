@@ -14,7 +14,7 @@
 </script>
 <svelte:head><title>Результаты выполнения</title></svelte:head>
 <main class="mx-auto max-w-[1920px] space-y-4 px-4 py-5 sm:px-6">
-  <header class="rounded-lg border border-line bg-panel p-4"><a href={`${root}/executions`} class="text-sm text-accent">Все выполнения</a><h1 class="mt-2 text-xl font-semibold break-words">{run.text}</h1><p class="mt-1 text-sm text-muted">Версия {run.prompt_revision} · {executionLabel(run.status)} · {utcTime(run.created_at)}</p><a class="text-sm text-accent" href={`${root}/prompts/${run.prompt_id}`}>История промпта</a><ProjectNavigation projectId={data.projectId} promptMode current="executions"/></header>
+  <header class="rounded-lg border border-line bg-panel p-4"><a href={`${root}/executions`} class="text-sm text-accent">Все выполнения</a><h1 class="mt-2 text-xl font-semibold break-words">{run.text}</h1><p class="mt-1 text-sm text-muted">Версия {run.prompt_revision} · {executionLabel(run.status)} · {utcTime(run.created_at)}</p><a class="text-sm text-accent" href={`${root}/prompts/${run.prompt_id}`}>История промпта</a><ProjectNavigation projectId={data.projectId} current="executions"/></header>
   <ExecutionPolling {active} paused={busy}/>
   <p class="text-sm text-muted">Учтённые расходы: {costLabel(run.cost)}. Неизвестные и ещё не записанные расходы не включены.</p>
   {#if run.legacy_imported}<p class="text-sm text-muted">Импортированная история. Точные даты отдельных ответов могут быть неизвестны.</p>{/if}

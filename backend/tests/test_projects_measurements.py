@@ -432,7 +432,7 @@ def test_project_api_keeps_history_and_refuses_unconfigured_start(client, settin
     legacy = client.put(f"/api/v1/projects/{id}", json={**payload, "connection_ids": ["catalog:mistral"]})
     assert legacy.status_code == 400
     assert client.get(f"/api/v1/projects/{id}/measurements").json()["items"] == []
-    assert client.post(f"/api/v1/projects/{id}/measurements").status_code == 400
+    assert client.post(f"/api/v1/projects/{id}/measurements").status_code == 409
     assert client.get(f"/api/v1/projects/{id}/measurements").json()["items"] == []
     assert client.delete(f"/api/v1/projects/{id}").status_code == 204
 
@@ -446,7 +446,7 @@ def test_create_brand_and_site_only(client):
     assert p["name"] == "Додопицца"
     assert p["queries"] == [] and p["connections"] == []
     assert "connection_ids" not in p
-    assert client.post(f"/api/v1/projects/{p['id']}/measurements").status_code == 400
+    assert client.post(f"/api/v1/projects/{p['id']}/measurements").status_code == 409
 
 
 def test_cancelled_deleted_measurement_closes_unstarted_clients(database_dsn):

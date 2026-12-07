@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { base } from '$app/paths';
   import { projectRequest, ProjectRequestError } from '$lib/project-client';
   import { notify } from '$lib/notifications';
   import {
@@ -180,14 +181,14 @@
 
 <section
   class="mt-4 rounded-lg border border-line bg-panel p-4 sm:p-5"
-  aria-label="Расписание замеров"
+  aria-label="Расписание выполнений"
 >
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h2 class="font-semibold">Расписание замеров</h2>
+      <h2 class="font-semibold">Расписание выполнений</h2>
       {#if saved}
         <p class="mt-1 text-sm text-muted">
-          {saved.schedule?.enabled ? 'Автоматические замеры включены' : 'Только ручные замеры'}
+          {saved.schedule?.enabled ? 'Автоматические запуски включены' : 'Только ручные запуски'}
           {#if !saved.scheduler_enabled}
             · Планировщик выключен на сервере{/if}
         </p>
@@ -222,7 +223,7 @@
   {#if expanded && saved}
     {#if !saved.scheduler_enabled}
       <p class="mt-4 rounded-lg bg-canvas p-3 text-sm text-muted">
-        Общий планировщик отключён. Настройки можно сохранить, но автоматические замеры не будут
+        Общий планировщик отключён. Настройки можно сохранить, но автоматические запуски не будут
         создаваться, пока он выключен.
       </p>
     {/if}
@@ -230,7 +231,7 @@
       <fieldset disabled={busy} class="min-w-0 space-y-4">
         <legend class="sr-only">Настройки расписания</legend>
         <label class="flex items-center gap-2 text-sm font-medium">
-          <input type="checkbox" bind:checked={draft.enabled} />Автоматические замеры
+          <input type="checkbox" bind:checked={draft.enabled} />Автоматические запуски
         </label>
         <div class="grid gap-4 sm:grid-cols-3">
           <label class="text-sm font-medium"
@@ -323,7 +324,7 @@
         {/if}
         <p class="text-xs text-muted">
           Пропущенные во время простоя запуски не выполняются задним числом. Отключение расписания
-          не отменяет уже созданные замеры.
+          не отменяет уже созданные выполнения.
         </p>
         <div class="flex flex-wrap items-center gap-2">
           <button
@@ -353,7 +354,7 @@
       <div class="mt-4 rounded-lg border border-line p-3">
         <h3 class="text-sm font-semibold">Ближайшие запланированные даты</h3>
         <p class="mt-1 text-xs text-muted">
-          Предпросмотр настроек · {payload.timezone}. Не создаёт замеры.
+          Предпросмотр настроек · {payload.timezone}. Не создаёт выполнения.
         </p>
         <ol class="mt-2 space-y-1 text-sm">
           {#each preview.dates as date (date)}<li>{scheduleDate(date, payload.timezone)}</li>{/each}
@@ -382,6 +383,7 @@
               <div>
                 {scheduleOutcomes[run.outcome]}
                 <p class="text-xs text-muted">Версия расписания: {run.schedule_revision}</p>
+                {#if run.batch_id}<a class="text-xs text-accent" href={`${base}/projects/${encodeURIComponent(projectId)}/batches/${encodeURIComponent(run.batch_id)}`}>Открыть запуск</a>{/if}
               </div>
               <div class="text-xs text-muted">{scheduleDate(run.scheduled_for, 'UTC')} UTC</div>
             </li>

@@ -15,20 +15,19 @@
     type ProjectSort,
     type ProjectView,
   } from '$lib/projects-workspace';
-  import { projectRequest, isActiveMeasurement } from '$lib/project-client';
-  import type { ProjectSummary, Page, MeasurementProgress } from '$lib/project-types';
+  import { projectRequest } from '$lib/project-client';
+  import { goto } from '$app/navigation';
+  import type { ProjectSummary, Page } from '$lib/project-types';
   let { data }: { data: { projects: Page<ProjectSummary>; projectsError: string } } = $props();
   let projects = $state<ProjectSummary[]>(untrack(() => data.projects.items));
   let cursor = $state<string | null>(untrack(() => data.projects.cursor));
   let error = $state(untrack(() => data.projectsError));
   let busy = $state<string | null>(null);
   let deleteId = $state<string | null>(null);
-  let pollingError = $state('');
   let view = $state<ProjectView>('table');
   let term = $state('');
   let sort = $state<ProjectSort>('server');
   let visibleProjects = $derived(selectProjects(projects, term, sort));
-  let activeCount = $derived(projects.filter((project) => project.active_measurement).length);
 
   function changeView(next: ProjectView) {
     view = next;
@@ -39,7 +38,6 @@
     }
   }
   let disposed = false;
-  let pending = false;
   let generation = 0;
   $effect(() => {
     generation++;
@@ -61,74 +59,18 @@
       if (!disposed && ticket === generation) {
         projects = page.items;
         cursor = page.cursor;
-        pollingError = '';
       }
     } catch (e) {
       if (!disposed && ticket === generation)
-        pollingError = String(e instanceof Error ? e.message : e);
-    }
-  }
-  async function poll() {
-    if (disposed || pending || busy) return;
-    const ids = projects.flatMap((p) => (p.active_measurement ? [p.active_measurement.id] : []));
-    if (!ids.length) return;
-    pending = true;
-    const ticket = generation;
-    try {
-      const updates = new Map<string, MeasurementProgress>();
-      for (let i = 0; i < ids.length; i += 5) {
-        const batch = await Promise.allSettled(
-          ids
-            .slice(i, i + 5)
-            .map((id) =>
-              projectRequest<MeasurementProgress>(`/api/v1/measurements/${id}/progress`),
-            ),
-        );
-        if (disposed || ticket !== generation) return;
-        for (const result of batch) {
-          if (result.status === 'rejected') throw result.reason;
-          updates.set(result.value.id, result.value);
-        }
-      }
-      if ([...updates.values()].some((m) => !isActiveMeasurement(m.status))) {
-        // Refresh the list so a terminal measurement is no longer shown as active.
-        await refresh(ticket);
-        return;
-      }
-      projects = projects.map((p) => {
-        const active = p.active_measurement;
-        const update = active && updates.get(active.id);
-        return active && update
-          ? {
-              ...p,
-              active_measurement: { ...active, status: update.status, progress: update.progress },
-            }
-          : p;
-      });
-      pollingError = '';
-    } catch {
-      // A run might have been deleted in another session. Reconcile the list.
-      if (!disposed && ticket === generation) await refresh(ticket);
-    } finally {
-      pending = false;
+        error = String(e instanceof Error ? e.message : e);
     }
   }
   async function start(p: ProjectSummary) {
-    if (busy || p.active_measurement) return;
-    generation++;
-    busy = p.id;
-    error = '';
+    if (busy) return;
     try {
-      const r = await projectRequest<{ status: string }>(
-        `/api/v1/projects/${p.id}/measurements`,
-        'POST',
-      );
-      notify(r.status === 'queued' ? 'Замер добавлен в очередь' : 'Замер запущен');
-      await refresh();
+      await goto(`${base}/projects/${encodeURIComponent(p.id)}/prompts`);
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Ошибка запуска';
-    } finally {
-      busy = null;
+      error = e instanceof Error ? e.message : 'Не удалось открыть промпты';
     }
   }
   async function remove() {
@@ -168,12 +110,8 @@
     } catch {
       // The default table view also works without storage.
     }
-    const timer = setInterval(() => {
-      void poll();
-    }, 5000);
     return () => {
       disposed = true;
-      clearInterval(timer);
     };
   });
 </script>
@@ -195,7 +133,6 @@
   {#if error}<p role="alert" class="mb-5 rounded-xl bg-danger-soft p-4 text-sm text-danger">
       {error}
     </p>{/if}
-  {#if pollingError}<p role="status" class="mb-5 text-sm text-danger">{pollingError}</p>{/if}
   {#if projects.length}
     <div class="mb-4 space-y-3 rounded-lg border border-line bg-panel p-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -282,7 +219,7 @@
           >
           <h3 class="text-sm font-semibold text-ink">Получите первый отчёт</h3>
           <p class="mt-2 text-sm leading-5 text-muted">
-            Выберите модели и запустите замер видимости и тональности.
+            Выберите модели и выполните промпты для проверки видимости и тональности.
           </p>
         </li>
       </ol>
@@ -300,7 +237,7 @@
   {/if}
   {#if deleteId}<ConfirmDialog
       title="Удалить проект?"
-      description="Проект и все его замеры будут удалены."
+      description="Проект, промпты и история выполнений будут удалены. Финансовый журнал сохранится."
       busy={!!busy}
       onConfirm={remove}
       onClose={() => (deleteId = null)}

@@ -47,10 +47,7 @@ async def lifespan(application: FastAPI):
     settings: Settings = application.state.settings
     container = application.state.container
     try:
-        if settings.prompt_execution_enabled:
-            await container.prompt_runtime.startup()
-        else:
-            await container.measurements.startup()
+        await container.prompt_runtime.startup()
         await container.scheduler.startup()
         log.info("ИИ-трекинг API запущен: настройки подключений в %s", settings.config_dir)
         yield
@@ -59,10 +56,7 @@ async def lifespan(application: FastAPI):
             try:
                 await container.scheduler.close()
             finally:
-                if settings.prompt_execution_enabled:
-                    await container.prompt_runtime.close()
-                else:
-                    await container.measurements.close()
+                await container.prompt_runtime.close()
         finally:
             await container.search.close()
             if container.search_client is not None:

@@ -15,49 +15,29 @@ const emptyProject: ProjectSummary = {
   active_measurement: null,
 };
 
-it('offers one launch action when no measurement is active', async () => {
+it('offers selection of prompts rather than a legacy launch', async () => {
   const onStart = vi.fn();
   render(ProjectCard, { project: emptyProject, onStart });
   expect(screen.queryByText('Всего упоминаний')).toBeNull();
-  expect(screen.getAllByRole('button', { name: 'Запустить замер' })).toHaveLength(1);
-  await fireEvent.click(screen.getByRole('button', { name: 'Запустить замер' }));
+  expect(screen.getAllByRole('button', { name: 'Выбрать промпты' })).toHaveLength(1);
+  await fireEvent.click(screen.getByRole('button', { name: 'Выбрать промпты' }));
   expect(onStart).toHaveBeenCalledTimes(1);
 });
 
 it('prevents another launch while the request is pending', () => {
   render(ProjectCard, { project: emptyProject, busy: true });
-  expect((screen.getByRole('button', { name: 'Запускаем…' }) as HTMLButtonElement).disabled).toBe(
+  expect((screen.getByRole('button', { name: 'Выбрать промпты' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
 });
 
-it.each(['running', 'queued'])(
-  'shows active measurement progress without offering a duplicate launch (%s)',
-  (status) => {
-    render(ProjectCard, {
-      project: {
-        ...emptyProject,
-        active_measurement: {
-          id: 'running',
-          status,
-          progress: {
-            model_done: 2,
-            model_total: 10,
-            sentiment_done: 0,
-            sentiment_total: 0,
-            search_done: 0,
-            search_total: 0,
-          },
-        },
-      },
-    });
-    expect(screen.getByRole('status').textContent).toContain(
-      status === 'queued' ? 'Замер в очереди' : 'Замер выполняется',
-    );
-    expect(screen.getByRole('status').textContent).toContain('Получено 2 из 10 ответов');
-    expect(screen.queryByRole('button', { name: 'Запустить замер' })).toBeNull();
-  },
-);
+it('does not present legacy measurement progress as the status of prompt executions', () => {
+  render(ProjectCard, { project: { ...emptyProject, active_measurement: {
+    id: 'legacy', status: 'running', progress: { model_done: 2, model_total: 10, sentiment_done: 0, sentiment_total: 0, search_done: 0, search_total: 0 },
+  } } });
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Выбрать промпты' })).toBeTruthy();
+});
 
 it('loads a local provider logo and retains the full connection name', () => {
   const { container } = render(ProjectCard, {

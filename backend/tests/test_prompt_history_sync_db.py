@@ -78,3 +78,38 @@ def test_final_sync_refuses_live_engine_and_active_legacy_measurements():
                 assert db.execute('SELECT count(*) FROM execution_batches').fetchone()[0] == 0
         finally:
             engine.dispose()
+
+
+def test_imported_measurement_cannot_be_deleted_through_legacy_repository():
+    from app.core.errors import RunConflict
+    from app.db.measurements import MeasurementRepository
+    from app.db.prompt_executions import PromptExecutionRepository
+
+    with temporary_schema(BASE_DSN) as dsn:
+        migrate(dsn, 'upgrade', 'head')
+        with database.connect(dsn) as db:
+            _project(db)
+            _measurement(db, 'imported', [{'text': 'Existing'}])
+            db.commit()
+        engine = create_engine(_sqlalchemy_url(dsn))
+        try:
+            run_sync(engine, apply=True)
+            legacy = MeasurementRepository(dsn)
+            with pytest.raises(RunConflict, match='уже перенесён'):
+                legacy.delete('imported')
+            with database.connect(dsn) as db:
+                assert db.execute("SELECT 1 FROM project_measurements WHERE id='imported'").fetchone()
+                _measurement(db, 'not-imported', [{'text': 'Existing'}])
+                db.commit()
+            legacy.delete('not-imported')
+            PromptExecutionRepository(dsn).require_legacy_drained()
+            assert run_sync(engine, apply=False)['history']['batches'] == 1
+
+            # Detect corruption caused by a previous version or direct SQL.
+            with database.connect(dsn) as db:
+                db.execute("DELETE FROM project_measurements WHERE id='imported'")
+                db.commit()
+            with pytest.raises(RunConflict, match='Исходный замер'):
+                PromptExecutionRepository(dsn).require_legacy_drained()
+        finally:
+            engine.dispose()

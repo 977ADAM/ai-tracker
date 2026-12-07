@@ -9,7 +9,7 @@
 </script>
 <svelte:head><title>{data.project.name} · История промпта</title></svelte:head>
 <main class="mx-auto max-w-[1920px] space-y-4 px-4 py-5 sm:px-6">
-  <header class="rounded-lg border border-line bg-panel p-4"><a href={`${root}/prompts`} class="text-sm text-accent">Все промпты</a><h1 class="mt-2 text-xl font-semibold break-words">{data.prompt?.text ?? 'Архивный промпт'}</h1><ProjectNavigation projectId={data.project.id} promptMode current="prompts"/></header>
+  <header class="rounded-lg border border-line bg-panel p-4"><a href={`${root}/prompts`} class="text-sm text-accent">Все промпты</a><h1 class="mt-2 text-xl font-semibold break-words">{data.prompt?.text ?? 'Архивный промпт'}</h1><ProjectNavigation projectId={data.project.id} current="prompts"/></header>
   {#if data.prompt}
     <form method="POST" action="?/start" use:enhance={() => { busy = true; return async ({update}) => { try { await update(); } finally { busy = false; } }; }} class="space-y-3 rounded-lg border border-line bg-panel p-4">
       <h2 class="font-semibold">Выполнить промпт · версия {data.prompt.revision}</h2>

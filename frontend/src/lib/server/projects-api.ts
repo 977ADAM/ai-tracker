@@ -441,6 +441,7 @@ function publicScheduleRun(v: unknown): ScheduleRun {
     decided_at: str(r.decided_at),
     outcome: outcome as ScheduleRun['outcome'],
     measurement_id: nullable(r.measurement_id),
+    batch_id: nullable(r.batch_id),
   };
 }
 function publicSchedulePreview(v: unknown): SchedulePreviewResponse {

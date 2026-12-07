@@ -1,12 +1,12 @@
 import type { ScheduleInput, ScheduleRun } from './project-types';
 
 export const scheduleOutcomes: Record<ScheduleRun['outcome'], string> = {
-  enqueued: 'Замер поставлен в очередь',
-  skipped_active: 'Пропущен: уже есть активный замер',
+  enqueued: 'Запуск поставлен в очередь',
+  skipped_active: 'Пропущен: уже есть активное выполнение',
   skipped_missed: 'Пропущен: время запуска прошло',
   skipped_budget: 'Пропущен: ограничение бюджета',
   skipped_disabled: 'Пропущен: автоматический запуск отключён',
-  failed: 'Ошибка создания замера',
+  failed: 'Ошибка создания запуска',
 };
 
 export function localDate(now: Date, timezone: string): string {

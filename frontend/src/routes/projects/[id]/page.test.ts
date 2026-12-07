@@ -2,8 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, expect, it } from 'vitest';
 import Page from './+page.svelte';
-import { projectKpis } from '$lib/project-kpis';
-import { dashboardFixture } from '$lib/analytics-test-fixture';
+import type { PromptDashboardReport, PromptMetrics } from '$lib/prompt-analytics-types';
 import type { Project } from '$lib/project-types';
 
 afterEach(cleanup);
@@ -22,45 +21,26 @@ const project: Project = {
   updated_at: '',
 };
 
-it('renders filters, mentions and visibility blocks', async () => {
-  render(Page, {
-    data: {
-      version: '0.2.0-alpha.5',
-      settingsProviders: [],
-      searchSettings: null,
-      searchSettingsError: '',
-      seoSettings: null,
-      seoSettingsError: '',
-      loadError: '',
-      project,
-      prompt: null,
-      mentions: { mentioned: 0, successful: 0, positive: 0, neutral: 0, negative: 0, unknown: 0 },
-      visibility: null,
-      reportLoaded: true,
-      comparisonError: '',
-      visibilityHistory: { measurements: [], series: [] },
-      kpis: projectKpis({ ...dashboardFixture(), timeline: [], metrics: { ...dashboardFixture().metrics, visibility: null, successful_answers: 0, brand_mentions: 0 } }, null),
-      measurementCount: 0,
-      filters: {},
-      filterError: '',
-      options: { series: [], models: [], prompts: [], error: '' },
-    },
-  });
+const metrics: PromptMetrics = {terminal_results:0,executed_prompts:0,executions:0,successful_answers:0,brand_mentions:0,visibility:null,raw_visibility:null,citation_rate:null,citation_eligible_answers:0,cited_answers:0,average_mention_paragraph:null,mention_paragraph_count:0,coverage:null,legacy_results:0};
+const absent = {value:null,reason:'no_eligible_results' as const};
+const dashboard: PromptDashboardReport = {
+  project_id:'p1',analytics_version:'prompt-analytics-v1',complete_only:false,
+  period:{start_date:'2026-12-01',end_date:'2026-12-01',timezone:'UTC'},previous_period:{start_date:'2026-11-30',end_date:'2026-11-30',timezone:'UTC'},
+  metrics,previous_metrics:metrics,comparison:{visibility_delta_pp:absent,citation_delta_pp:absent,mentions_delta:absent,mention_paragraph_delta:absent},
+  models:[],timeline:[{date:'2026-12-01',metrics,models:[]}],options:{models:[],groups:[],categories:[]},warnings:['no_terminal_results'],
+};
+it('renders the prompt dashboard and keeps the graph toggle', async () => {
+  render(Page, { data: {
+    version:'0.2.0-alpha.5',settingsProviders:[],searchSettings:null,searchSettingsError:'',seoSettings:null,seoSettingsError:'',loadError:'',project,
+    prompt:{filters:{complete_only:false},dashboard,details:null,filterError:'',detailsError:'',seriesRemoved:false},
+  } });
   expect(screen.getByRole('heading', { level: 1, name: 'Pizza' })).toBeTruthy();
   const nav = screen.getByRole('navigation', { name: 'Разделы проекта' });
-  const tabs = within(nav).getAllByRole('link');
-  expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual([
-    '/projects/p1/measurements',
-    '/projects/p1/analytics',
+  expect(within(nav).getAllByRole('link').map(tab => tab.getAttribute('href'))).toEqual([
+    '/projects/p1/prompts','/projects/p1/executions','/projects/p1/batches','/projects/p1/analytics?complete_only=false',
   ]);
-  expect(tabs.some((tab) => tab.getAttribute('aria-current') === 'page')).toBe(false);
   expect(screen.getByRole('form', { name: 'Фильтры главного экрана' })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: 'Упоминаний по промптам' })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: 'Видимость бренда' })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: 'Упоминания бренда' })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: 'Цитирование сайта' })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: 'Средняя позиция упоминания' })).toBeTruthy();
-  expect(screen.getByText('За выбранный период нет подходящих замеров.')).toBeTruthy();
+  expect(screen.getByText('Нет завершённых результатов за выбранный период.')).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Динамика видимости' })).toBeTruthy();
   await fireEvent.click(screen.getByRole('button', { name: 'Скрыть график' }));
   expect(screen.queryByRole('heading', { name: 'Динамика видимости' })).toBeNull();

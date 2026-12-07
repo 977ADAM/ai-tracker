@@ -14,7 +14,7 @@
 </script>
 <svelte:head><title>Групповой запуск</title></svelte:head>
 <main class="mx-auto max-w-[1920px] space-y-4 px-4 py-5 sm:px-6">
-  <header class="rounded-lg border border-line bg-panel p-4"><a href={`${root}/batches`} class="text-sm text-accent">Все групповые запуски</a><h1 class="mt-2 text-xl font-semibold">Групповой запуск</h1><p class="text-sm text-muted">{utcTime(batch.created_at)} · {executionLabel(batch.status)}{batch.legacy_imported ? ' · Импортировано' : ''}</p><ProjectNavigation projectId={data.projectId} promptMode current="batches"/></header>
+  <header class="rounded-lg border border-line bg-panel p-4"><a href={`${root}/batches`} class="text-sm text-accent">Все групповые запуски</a><h1 class="mt-2 text-xl font-semibold">Групповой запуск</h1><p class="text-sm text-muted">{utcTime(batch.created_at)} · {executionLabel(batch.status)}{batch.legacy_imported ? ' · Импортировано' : ''}</p><ProjectNavigation projectId={data.projectId} current="batches"/></header>
   <section class="space-y-3 rounded-lg border border-line bg-panel p-4">
     <div class="flex justify-between gap-2"><h2 class="font-semibold">Прогресс</h2><button type="button" disabled={busy} onclick={() => { void invalidateAll(); }} class="text-sm text-accent">Обновить</button></div>
     <ExecutionPolling {active} paused={busy}/>

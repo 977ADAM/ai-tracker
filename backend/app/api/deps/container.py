@@ -167,8 +167,7 @@ def build_container(
     schedule_repository = ScheduleRepository(settings.database_url)
     prompt_repository = PromptExecutionRepository(settings.database_url)
     prompt_service = PromptExecutionService(prompt_repository, project_repository, measurements.prepare_start)
-    prompt_runtime = PromptRuntime(PromptExecutionWorker.from_measurements(prompt_repository, measurements),
-                                   enabled=settings.prompt_execution_enabled)
+    prompt_runtime = PromptRuntime(PromptExecutionWorker.from_measurements(prompt_repository, measurements))
     return Container(
         settings=settings,
         repository=repository,
@@ -184,7 +183,7 @@ def build_container(
         measurements=measurements,
         scheduler=Scheduler(schedule_repository, measurements,
                             enabled=settings.scheduler_enabled,
-                            prompt_runtime=prompt_runtime if settings.prompt_execution_enabled else None),
+                            prompt_runtime=prompt_runtime),
         pricing=PricingRepository(settings.database_url),
         usage_reports=UsageReportRepository(settings.database_url),
         budgets=BudgetRepository(settings.database_url),

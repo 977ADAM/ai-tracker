@@ -26,24 +26,15 @@ class Worker:
         self.closed = True
 
 
-def test_runtime_off_by_default():
-    async def run():
-        worker = Worker()
-        runtime = PromptRuntime(worker)
-        await runtime.startup()
-        assert not worker.started
-        with pytest.raises(RunConflict):
-            runtime.require_running()
-        await runtime.close()
-    asyncio.run(run())
-    assert not Settings.from_env({}).prompt_execution_enabled
-    assert Settings.from_env({'AI_TRACKER_PROMPT_EXECUTION_ENABLED': 'true'}).prompt_execution_enabled
+def test_old_environment_flag_does_not_select_an_engine():
+    assert Settings.from_env({}) == Settings.from_env({'AI_TRACKER_PROMPT_EXECUTION_ENABLED': 'false'})
+    assert Settings.from_env({}) == Settings.from_env({'AI_TRACKER_PROMPT_EXECUTION_ENABLED': 'true'})
 
 
 def test_runtime_waits_for_readiness_and_drains():
     async def run():
         worker = Worker()
-        runtime = PromptRuntime(worker, enabled=True)
+        runtime = PromptRuntime(worker)
         with pytest.raises(RunConflict):
             runtime.require_running()
         await runtime.startup()
@@ -58,7 +49,7 @@ def test_runtime_waits_for_readiness_and_drains():
 
 def test_failed_start_never_admits_work():
     async def run():
-        runtime = PromptRuntime(Worker(fail=True), enabled=True)
+        runtime = PromptRuntime(Worker(fail=True))
         with pytest.raises(RunConflict, match='legacy active'):
             await runtime.startup()
         with pytest.raises(RunConflict):
@@ -75,7 +66,7 @@ def test_runtime_failure_blocks_admission():
             raise RuntimeError('failed')
 
     async def run():
-        runtime = PromptRuntime(FailingWorker(), enabled=True)
+        runtime = PromptRuntime(FailingWorker())
         await runtime.startup()
         fail.set()
         await asyncio.sleep(0)

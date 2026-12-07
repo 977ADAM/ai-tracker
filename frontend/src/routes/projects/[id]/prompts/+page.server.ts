@@ -1,16 +1,13 @@
-import { error, fail, redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { base } from '$app/paths';
 import type { Actions, PageServerLoad } from './$types';
 import { getProjectsResource, projectPath, publicProject } from '$lib/server/projects-api';
-import { promptModeEnabled } from '$lib/server/prompt-dashboard-load';
 import { startBatch, uuid } from '$lib/server/prompt-executions-api';
 export const load: PageServerLoad = async ({ params }) => {
-  if (!promptModeEnabled()) error(404, 'Режим выполнений выключен');
   return { project: await getProjectsResource(projectPath(params.id), publicProject) };
 };
 export const actions: Actions = {
   start: async ({ params, request }) => {
-    if (!promptModeEnabled()) return fail(409, { message: 'Режим выполнений выключен' });
     let id: string;
     try {
       const form = await request.formData();

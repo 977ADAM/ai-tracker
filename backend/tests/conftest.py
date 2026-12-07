@@ -200,6 +200,7 @@ def repository(settings: Settings, secrets: MemorySecrets) -> ConnectionReposito
 def make_client(
     settings: Settings,
     secrets: MemorySecrets,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[Callable[..., TestClient]]:
     def build(
         *,
@@ -210,6 +211,8 @@ def make_client(
         # it at import, so every request of one client reaches the same services.
         container = build_container(settings, secrets=secrets, **overrides)
         application.dependency_overrides[get_container] = lambda: container
+        monkeypatch.setattr(application.state, "container", container)
+        monkeypatch.setattr(application.state, "settings", settings)
         return TestClient(application, base_url=TEST_BASE_URL, **(client_options or {}))
 
     yield build

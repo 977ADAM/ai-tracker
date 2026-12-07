@@ -27,7 +27,7 @@ function respond(value: unknown, status = 200) {
 }
 async function open() {
   render(ProjectSchedule, { projectId: 'p1' });
-  await screen.findByText(/Только ручные замеры/);
+  await screen.findByText(/Только ручные запуски/);
   await fireEvent.click(screen.getByRole('button', { name: 'Настроить расписание' }));
 }
 
@@ -49,14 +49,14 @@ it('loads a saved rule, previews only the active frequency, and saves the pinned
   });
   await open();
   expect(screen.getByText(/Общий планировщик отключён/)).toBeTruthy();
-  await fireEvent.click(screen.getByLabelText('Автоматические замеры'));
+  await fireEvent.click(screen.getByLabelText('Автоматические запуски'));
   await fireEvent.change(screen.getByLabelText('Периодичность'), { target: { value: 'daily' } });
   await fireEvent.click(screen.getByRole('button', { name: 'Предпросмотр 5 запусков' }));
   await screen.findByText('Ближайшие запланированные даты');
   const schedule = { enabled: true, frequency: 'daily', timezone: 'UTC', time: '09:00' };
   expect(requests.find((r) => r.path.endsWith('/preview'))?.body).toEqual({ schedule, count: 5 });
   await fireEvent.click(screen.getByRole('button', { name: 'Сохранить расписание' }));
-  await screen.findByText(/Автоматические замеры включены/);
+  await screen.findByText(/Автоматические запуски включены/);
   expect(requests.find((r) => r.method === 'PUT')).toEqual({
     path: endpoint,
     method: 'PUT',
@@ -96,6 +96,7 @@ it('paginates automatic run history and labels skipped events', async () => {
     schedule_revision: 1,
     outcome: 'skipped_missed',
     measurement_id: null,
+    batch_id: null,
   };
   const fetcher = vi.fn(async (path: string) => {
     if (path.includes('cursor='))
@@ -110,7 +111,7 @@ it('paginates automatic run history and labels skipped events', async () => {
   await open();
   await screen.findByText('Пропущен: время запуска прошло');
   await fireEvent.click(screen.getByRole('button', { name: 'Показать ещё запуски' }));
-  await screen.findByText('Пропущен: уже есть активный замер');
+  await screen.findByText('Пропущен: уже есть активное выполнение');
   expect(fetcher.mock.calls.some(([path]) => path.includes('cursor=next%2Bpage'))).toBe(true);
   expect(screen.queryByRole('button', { name: 'Показать ещё запуски' })).toBeNull();
 });
@@ -123,7 +124,7 @@ it('creates the first rule with revision zero and keeps automatic runs off initi
   });
   vi.stubGlobal('fetch', fetcher);
   await open();
-  expect((screen.getByLabelText('Автоматические замеры') as HTMLInputElement).checked).toBe(false);
+  expect((screen.getByLabelText('Автоматические запуски') as HTMLInputElement).checked).toBe(false);
   await fireEvent.click(screen.getByRole('button', { name: 'Сохранить расписание' }));
   await waitFor(() =>
     expect(fetcher.mock.calls.some(([, init]) => init.method === 'PUT')).toBe(true),

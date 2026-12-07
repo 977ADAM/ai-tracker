@@ -83,6 +83,7 @@ describe('schedule BFF', () => {
       schedule_revision: 1,
       outcome: 'skipped_missed',
       measurement_id: null,
+      batch_id: null,
     };
     upstream({ items: [{ ...run, secret: 'private' }], cursor: 'next', secret: 'private' });
     const suffix = '/runs?limit=1&cursor=abc';

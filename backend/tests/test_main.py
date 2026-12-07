@@ -24,24 +24,25 @@ def test_the_lifespan_closes_every_background_worker():
         async def close(self) -> None:
             self.closed += 1
 
-    measurements, search, scheduler = Closer(), Closer(), Closer()
+    prompt, measurements, search, scheduler = Closer(), Closer(), Closer(), Closer()
     application = SimpleNamespace(
         state=SimpleNamespace(
-            settings=SimpleNamespace(config_dir="/tmp/ai-tracker-test", prompt_execution_enabled=False),
+            settings=SimpleNamespace(config_dir="/tmp/ai-tracker-test"),
             container=SimpleNamespace(
-                measurements=measurements, search=search, scheduler=scheduler, search_client=None,
+                measurements=measurements, prompt_runtime=prompt, search=search, scheduler=scheduler, search_client=None,
             ),
         ),
     )
 
     async def run() -> None:
         async with lifespan(application):
-            assert measurements.started == 1
+            assert prompt.started == 1
+            assert measurements.started == 0
             assert measurements.closed == 0
             assert scheduler.started == 1 and scheduler.closed == 0
 
     asyncio.run(run())
-    assert (measurements.closed, search.closed, scheduler.closed) == (1, 1, 1)
+    assert (prompt.closed, measurements.closed, search.closed, scheduler.closed) == (1, 0, 1, 1)
 
 
 def test_the_module_level_app_is_ready_for_uvicorn():
@@ -125,7 +126,7 @@ def test_an_unexpected_error_stays_json_shaped_and_silent(make_client):
     assert len(response.headers["X-Request-ID"]) == 32
 
 
-def test_prompt_mode_does_not_start_legacy_workers():
+def test_prompt_runtime_is_the_only_worker_started():
     calls = []
 
     def closer(name):
@@ -136,7 +137,7 @@ def test_prompt_mode_does_not_start_legacy_workers():
         return SimpleNamespace(startup=startup, close=close)
 
     application = SimpleNamespace(state=SimpleNamespace(
-        settings=SimpleNamespace(config_dir='/tmp/ai-tracker-test', prompt_execution_enabled=True),
+        settings=SimpleNamespace(config_dir='/tmp/ai-tracker-test'),
         container=SimpleNamespace(measurements=closer('legacy'), scheduler=closer('scheduler'),
                                   prompt_runtime=closer('prompt'), search=closer('search'), search_client=None),
     ))
@@ -147,3 +148,34 @@ def test_prompt_mode_does_not_start_legacy_workers():
 
     asyncio.run(run())
     assert calls == ['prompt:start', 'scheduler:start', 'scheduler:close', 'prompt:close', 'search:close']
+
+
+def test_failed_cutover_never_starts_scheduler():
+    calls = []
+
+    async def fail_start():
+        calls.append("prompt:start")
+        raise RuntimeError("history not synchronized")
+
+    async def scheduler_start():
+        calls.append("scheduler:start")
+
+    async def close():
+        pass
+
+    application = SimpleNamespace(state=SimpleNamespace(
+        settings=SimpleNamespace(config_dir="/tmp/ai-tracker-test"),
+        container=SimpleNamespace(
+            prompt_runtime=SimpleNamespace(startup=fail_start, close=close),
+            scheduler=SimpleNamespace(startup=scheduler_start, close=close),
+            search=SimpleNamespace(close=close), search_client=None,
+        ),
+    ))
+
+    async def run():
+        with pytest.raises(RuntimeError, match="history not synchronized"):
+            async with lifespan(application):
+                pytest.fail("Unsafe startup")
+
+    asyncio.run(run())
+    assert calls == ["prompt:start"]
