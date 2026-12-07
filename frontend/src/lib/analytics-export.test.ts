@@ -79,3 +79,13 @@ it('rejects unexpected media types, empty files and oversized responses', async 
   );
   await expect(getAnalyticsExport(overviewFixture(), 'csv')).rejects.toThrow('слишком большой');
 });
+
+
+it('serializes each selected model and group separately for export', () => {
+  const overview = overviewFixture();
+  overview.filters.model_keys = ['a'.repeat(64), 'b'.repeat(64)];
+  overview.filters.groups = ['A, B', 'Без группы'];
+  const url = new URL(analyticsExportPath(overview, 'csv'), 'http://local');
+  expect(url.searchParams.getAll('model_keys')).toEqual(overview.filters.model_keys);
+  expect(url.searchParams.getAll('groups')).toEqual(overview.filters.groups);
+});
