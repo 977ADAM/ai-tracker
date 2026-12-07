@@ -16,3 +16,11 @@ it('keeps imported metadata when the text of a row is edited', () => {
   expect(row.group).toBe('Пицца');
   expect(row.category).toBe('commercial');
 });
+it('keeps stable identities on reorder, never guesses an identity from position', () => {
+  const existing = [
+    { text: 'A?', category: null, id: 'a', revision: 1 },
+    { text: 'B?', category: null, id: 'b', revision: 2 },
+  ];
+  expect(parseQueryList('B?\nA?', existing).map((q) => q.id)).toEqual(['b', 'a']);
+  expect(parseQueryList('New?\nA?', existing).map((q) => q.id)).toEqual([undefined, 'a']);
+});
