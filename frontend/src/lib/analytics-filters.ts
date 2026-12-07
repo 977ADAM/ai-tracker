@@ -4,7 +4,9 @@ export const periodPresets = [7, 30, 90, 365] as const;
 export type PeriodPreset = (typeof periodPresets)[number];
 const textKeys = ['series_key', 'connection_id', 'model_key', 'group', 'category'] as const;
 const dateKeys = ['start_date', 'end_date'] as const;
-const knownKeys = [...dateKeys, 'complete_only', ...textKeys] as const;
+const listKeys = ['model_keys', 'groups'] as const;
+const knownKeys = [...dateKeys, 'complete_only', ...textKeys, ...listKeys] as const;
+export const sameSelection = (a?: string[], b?: string[]) => JSON.stringify([...(a ?? [])].sort()) === JSON.stringify([...(b ?? [])].sort());
 const dayMs = 86_400_000;
 
 function dateMillis(value: string): number {
@@ -18,7 +20,9 @@ export function hasAnalyticsDraftChanges(applied: AnalyticsQuery, draft: Analyti
   return knownKeys.some((key) =>
     key === 'complete_only'
       ? (applied.complete_only ?? true) !== (draft.complete_only ?? true)
-      : applied[key] !== draft[key],
+      : key === 'model_keys' || key === 'groups'
+        ? !sameSelection(applied[key], draft[key])
+        : applied[key] !== draft[key],
   );
 }
 
@@ -38,6 +42,13 @@ export function validateAnalyticsQuery(query: AnalyticsQuery): void {
   }
   if (query.model_key !== undefined && !/^[0-9a-f]{64}$/.test(query.model_key))
     throw new Error('Некорректный идентификатор модели.');
+  for (const [key, single] of [['model_keys', 'model_key'], ['groups', 'group']] as const) {
+    const values = query[key];
+    if (values === undefined) continue;
+    if (query[single] !== undefined || !Array.isArray(values) || !values.length || values.length > 50 || new Set(values).size !== values.length ||
+      values.some((value) => !value.trim() || Array.from(value).length > 512 || (key === 'model_keys' && !/^[0-9a-f]{64}$/.test(value))))
+      throw new Error(`Некорректный фильтр: ${key}.`);
+  }
   if (query.complete_only !== undefined && typeof query.complete_only !== 'boolean')
     throw new Error('Некорректный фильтр полноты замеров.');
 }
@@ -47,6 +58,7 @@ export function parseAnalyticsQuery(search: string): AnalyticsQuery {
   const query: AnalyticsQuery = {};
   for (const key of knownKeys) {
     const values = params.getAll(key);
+    if (key === 'model_keys' || key === 'groups') { if (values.length) query[key] = values; continue; }
     if (values.length > 1) throw new Error(`Повторяющийся фильтр: ${key}.`);
     if (!values.length) continue;
     const value = values[0];
@@ -67,7 +79,8 @@ export function analyticsSearch(search: string, query: AnalyticsQuery): string {
   for (const key of knownKeys) {
     params.delete(key);
     const value = query[key];
-    if (value !== undefined) params.set(key, String(value));
+    if (Array.isArray(value)) for (const item of value) params.append(key, item);
+    else if (value !== undefined) params.set(key, String(value));
   }
   const result = params.toString();
   return result ? `?${result}` : '';
@@ -128,13 +141,13 @@ export function modelOptions(models: AnalyticsModel[]): FilterOption[] {
 export function promptOptions(
   prompts: AnalyticsPrompt[],
   field: 'group' | 'category',
-  other?: string,
+  other?: string | string[],
 ): FilterOption[] {
   const otherField = field === 'group' ? 'category' : 'group';
   const valueFor = (prompt: AnalyticsPrompt, key: 'group' | 'category') =>
     key === 'group' ? prompt.group || 'Без группы' : prompt.category;
   const values = prompts
-    .filter((prompt) => !other || valueFor(prompt, otherField) === other)
+    .filter((prompt) => !other || (Array.isArray(other) ? other.includes(valueFor(prompt, otherField) ?? '') : valueFor(prompt, otherField) === other))
     .map((prompt) => valueFor(prompt, field));
   return [...new Set(values.filter((value): value is string => value !== null && !!value.trim()))]
     .sort((a, b) => a.localeCompare(b, 'ru'))
