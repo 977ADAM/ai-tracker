@@ -20,7 +20,8 @@ export async function getAnalyticsCompetitors(
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) throw new Error('Некорректный ID проекта');
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(timelineQuery(overview))) {
-    if (value !== undefined) params.set(key, String(value));
+    if (Array.isArray(value)) for (const item of value) params.append(key, item);
+    else if (value !== undefined) params.set(key, String(value));
   }
   const result = await projectRequest<AnalyticsCompetitors>(
     `/api/v1/projects/${id}/analytics/competitors?${params}`,
