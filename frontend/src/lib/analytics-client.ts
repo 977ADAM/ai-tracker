@@ -20,7 +20,8 @@ function analyticsPath(
 function queryString(filters: AnalyticsQuery): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
-    if (value !== undefined) params.set(key, String(value));
+    if (Array.isArray(value)) for (const item of value) params.append(key, item);
+    else if (value !== undefined) params.set(key, String(value));
   }
   const query = params.toString();
   return query ? `?${query}` : '';
