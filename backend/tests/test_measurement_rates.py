@@ -8,7 +8,7 @@ import pytest
 from app.core.config import Settings
 from app.core.measurement_rate_config import MeasurementRateConfig, RatePolicy
 from app.service.measurement_limits import MeasurementLimits, RateWindow
-from app.service.measurement_worker import MeasurementWorker
+from tests.legacy.measurement_worker import MeasurementWorker
 from tests.test_parallel_measurements import Classifier, Repository
 
 

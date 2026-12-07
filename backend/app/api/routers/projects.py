@@ -1,4 +1,4 @@
-"""Projects and their repeatable measurement collection."""
+"""Projects and prompt configuration."""
 
 import base64
 import binascii
@@ -8,16 +8,15 @@ from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, ConfigDict
 
 from app.api.deps.dependencies import ContainerDep
-from app.api.project_views import public_measurement, public_project
+from app.api.project_views import public_project
 from app.api.schemas.common import ErrorResponse
 from app.api.schemas.projects import (
-    MeasurementHistoryResponse,
     ProjectListResponse,
     ProjectRequest,
     ProjectResponse,
     ProjectUpdateRequest,
 )
-from app.core.errors import RunConflict, ValidationError
+from app.core.errors import ValidationError
 from app.domain.project_types import Page, ProjectSummary
 from app.domain.prompt_import import parse_prompt_file
 
@@ -78,23 +77,6 @@ def update_project(id: str, payload: ProjectUpdateRequest, container: ContainerD
 def delete_project(id: str, container: ContainerDep):
     container.projects.delete(id)
     return Response(status_code=204)
-
-
-@router.get("/{id}/measurements", responses={200: {"model": MeasurementHistoryResponse}})
-def measurement_history(
-    id: str,
-    container: ContainerDep,
-    cursor: str | None = None,
-    limit: int = Query(20, ge=1, le=100),
-) -> dict:
-    page = container.measurements.list_page(id, cursor, limit)
-    return {"items": [public_measurement(report) for report in page["items"]], "cursor": page["cursor"]}
-
-
-@router.post("/{id}/measurements", deprecated=True, responses={409: {"model": ErrorResponse}})
-async def start_measurement(id: str) -> dict:
-    # Keep a clear error for old clients until the legacy routes are removed.
-    raise RunConflict("Запуск замеров отключён. Используйте выполнения промптов или групповые запуски")
 
 
 class GenerationRequest(BaseModel):

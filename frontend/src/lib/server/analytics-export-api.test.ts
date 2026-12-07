@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { proxyProjects } from './projects-api';
 import { exportMaxBytes, exportMediaTypes } from '$lib/analytics-export-types';
 
-const path = '/api/v1/projects/p/analytics/export';
+const path = '/api/v1/projects/p/analytics/prompt-export';
 const request = (suffix: string, method = 'GET') =>
   new Request('http://localhost' + path + suffix, { method });
 const proxy = (suffix: string, method = 'GET') =>
@@ -22,7 +22,7 @@ it('proxies binary bytes without JSON parsing or unsafe upstream headers', async
       }),
   );
   vi.stubGlobal('fetch', fetcher);
-  const suffix = '?format=xlsx&series_key=s&group=sales';
+  const suffix = '?format=xlsx&group=sales';
   const response = await proxy(suffix);
   expect(response.status).toBe(200);
   expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
@@ -68,11 +68,12 @@ it('rejects invalid format, repeated filters, non-GET and format on JSON routes 
     '?format=csv&format=xlsx',
     '?format=csv&group=a&group=b',
     '?format=csv&include_sources=true',
+    '?format=csv&series_key=s',
   ]) {
     expect((await proxy(suffix)).status).toBe(400);
   }
   expect((await proxy('?format=csv', 'POST')).status).toBe(400);
-  const overview = '/api/v1/projects/p/analytics/overview?format=csv';
+  const overview = '/api/v1/projects/p/analytics/prompt-details?format=csv';
   expect(
     (await proxyProjects(new Request('http://localhost' + overview), overview, 'GET')).status,
   ).toBe(400);

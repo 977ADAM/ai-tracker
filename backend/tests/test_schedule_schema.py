@@ -90,8 +90,8 @@ def test_invalid_schedules(database_dsn, fields):
             schedule(db, **fields)
 
 
-def test_due_index_and_occurrence_identity(database_dsn):
-    with database.connect(database_dsn) as db:
+def test_due_index_and_occurrence_identity(legacy_database_dsn):
+    with database.connect(legacy_database_dsn) as db:
         project(db)
         schedule(db, enabled=1, next_run_at=NEXT)
         measurement(db)
@@ -110,8 +110,8 @@ def test_due_index_and_occurrence_identity(database_dsn):
     ("enqueued", "p", "missing"),
     ("invalid", "p", None),
 ])
-def test_invalid_run_links(database_dsn, outcome, project_id, measurement_id):
-    with database.connect(database_dsn) as db:
+def test_invalid_run_links(legacy_database_dsn, outcome, project_id, measurement_id):
+    with database.connect(legacy_database_dsn) as db:
         project(db)
         project(db, "other")
         measurement(db)
@@ -119,8 +119,8 @@ def test_invalid_run_links(database_dsn, outcome, project_id, measurement_id):
             occurrence(db, project_id=project_id, outcome=outcome, measurement_id=measurement_id)
 
 
-def test_measurement_can_only_link_to_one_occurrence(database_dsn):
-    with database.connect(database_dsn) as db:
+def test_measurement_can_only_link_to_one_occurrence(legacy_database_dsn):
+    with database.connect(legacy_database_dsn) as db:
         project(db)
         measurement(db)
         occurrence(db, measurement_id="m")
@@ -128,8 +128,8 @@ def test_measurement_can_only_link_to_one_occurrence(database_dsn):
             occurrence(db, scheduled_for=NEXT, measurement_id="m")
 
 
-def test_measurement_deletion_retains_occurrence_project_deletion_cascades(database_dsn):
-    with database.connect(database_dsn) as db:
+def test_measurement_deletion_retains_occurrence_project_deletion_cascades(legacy_database_dsn):
+    with database.connect(legacy_database_dsn) as db:
         project(db)
         schedule(db)
         measurement(db)

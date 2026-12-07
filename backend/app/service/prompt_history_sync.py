@@ -56,6 +56,8 @@ def synchronize(db):
     if not acquired:
         raise RuntimeError('Stop all application instances before synchronizing history')
     versions = db.execute(text('SELECT version_num FROM alembic_version')).scalars().all()
+    if versions == ['0019_drop_measurement_storage']:
+        raise RuntimeError('History already retired by 0019; no source tables remain')
     if len(versions) != 1 or versions[0] not in _SUPPORTED_REVISIONS:
         raise RuntimeError(f'Expected Alembic revision {_REVISION}; upgrade first')
     importer = import_module('migrations.versions.0015_import_prompt_history')

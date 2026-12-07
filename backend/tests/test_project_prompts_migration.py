@@ -21,7 +21,7 @@ def test_project_prompts_replaces_queries_column_and_preserves_order():
                 ("p", "Проект", json.dumps(prompts), "created", "updated"),
             )
             db.commit()
-        migrate(dsn, "upgrade", "head")
+        migrate(dsn, "upgrade", "0018_prompt_schedule")
         with database.connect(dsn) as db:
             project = db.execute("SELECT * FROM projects WHERE id=?", ("p",)).fetchone()
             assert "queries" not in project

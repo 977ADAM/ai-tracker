@@ -6,14 +6,16 @@ from app.domain.api_usage import UsageStats
 from tests.test_schedule_schema import measurement, project
 
 
-def test_attempt_attribution_late_finish_and_retention(database_dsn):
-    with database.connect(database_dsn) as db:
+def test_attempt_attribution_late_finish_and_retention(legacy_database_dsn):
+    with database.connect(legacy_database_dsn) as db:
         project(db)
         measurement(db)
         db.commit()
-    repo = ApiUsageRepository(database_dsn)
+    from tests.legacy.usage_repository import ApiUsageRepository as LegacyUsageRepository
+
+    repo = LegacyUsageRepository(legacy_database_dsn)
     repo.begin("a", "model", "example.com", "model", None, "m", 0, "c")
-    with database.connect(database_dsn) as db:
+    with database.connect(legacy_database_dsn) as db:
         row = db.execute("SELECT * FROM api_usage WHERE id='a'").fetchone()
         assert row["project_id"] == "p" and row["measurement_id"] == "m"
         assert row["outcome"] == "started" and row["usage_status"] == "unknown"
@@ -22,7 +24,7 @@ def test_attempt_attribution_late_finish_and_retention(database_dsn):
         db.commit()
     repo.finish("a", "model", "success", 20, UsageStats(12, 3, 15, 5))
     repo.finish("a", "model", "error", 40, UsageStats())
-    with database.connect(database_dsn) as db:
+    with database.connect(legacy_database_dsn) as db:
         row = db.execute("SELECT * FROM api_usage WHERE id='a'").fetchone()
         assert row["project_id"] == "p" and row["outcome"] == "success"
         assert row["usage_status"] == "reported" and row["total_tokens"] == 15

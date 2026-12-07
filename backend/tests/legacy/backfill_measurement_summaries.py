@@ -2,7 +2,7 @@
 
 from app.core import database
 from app.core.config import Settings, load_env_file
-from app.db.measurements import MeasurementRepository
+from tests.legacy.measurement_repository import MeasurementRepository
 
 
 def main() -> None:

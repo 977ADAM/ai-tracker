@@ -14,11 +14,11 @@ from time import perf_counter
 import pytest
 
 from app.core import database
-from app.db.analytics import AnalyticsFilter, AnalyticsRepository, _page_query
-from app.db.measurements import SUMMARY_METRIC_VERSION
+from tests.legacy.analytics_repository import AnalyticsFilter, AnalyticsRepository, _page_query
+from tests.legacy.measurement_repository import SUMMARY_METRIC_VERSION
 from app.db.project_storage import encode
 from app.domain.analytics import SampleFilter
-from app.service.analytics import AnalyticsService
+from tests.legacy.analytics import AnalyticsService
 from tests.test_analytics_domain import draft, ledger, row, snapshot
 
 pytestmark = pytest.mark.skipif(os.environ.get('AI_TRACKER_ANALYTICS_LOAD') != '1',
@@ -93,10 +93,10 @@ def test_300k_service_load():
     print(f'300,000 answers, in-memory service: {perf_counter() - started:.2f}s')
 
 
-def test_300k_postgresql_load(database_dsn):
+def test_300k_postgresql_load(legacy_database_dsn):
     snap, rows, saved = workload()
     created = saved['created_at']
-    with database.connect(database_dsn) as db:
+    with database.connect(legacy_database_dsn) as db:
         db.execute('INSERT INTO projects(id,created_at,updated_at) VALUES(?,?,?)', ('p', created, created))
         db.execute('''INSERT INTO project_measurements
             (id, project_id, snapshot_json, comparison_key, estimate_json, status, created_at, finished_at)
@@ -123,13 +123,13 @@ def test_300k_postgresql_load(database_dsn):
             FROM project_model_rows r JOIN project_measurements m ON m.id=r.measurement_id
             WHERE m.project_id='p' ''')
         db.commit()
-    repo = AnalyticsRepository(database_dsn)
+    repo = AnalyticsRepository(legacy_database_dsn)
     started = perf_counter()
     result = AnalyticsService(repo).dashboard('p', PERIOD, sample=SampleFilter())
     check_report(result)
     print(f'300,000 answers, PostgreSQL service: {perf_counter() - started:.2f}s')
     sql, params = _page_query('p', PERIOD, None, 100)
-    with database.connect(database_dsn) as db:
+    with database.connect(legacy_database_dsn) as db:
         plan = db.execute('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ' + sql, params).fetchone()[0][0]
     assert plan['Plan']['Actual Rows'] == 101
     print('Page plan:', plan)

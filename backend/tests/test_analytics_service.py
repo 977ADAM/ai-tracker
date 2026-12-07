@@ -7,9 +7,9 @@ from decimal import Decimal
 import pytest
 
 from app.core.errors import ValidationError
-from app.db.analytics import AnalyticsFilter
+from tests.legacy.analytics_repository import AnalyticsFilter
 from app.domain.analytics import SampleFilter, connection_key
-from app.service.analytics import AnalyticsService
+from tests.legacy.analytics import AnalyticsService
 from tests.test_analytics_domain import draft, ledger, row, snapshot
 
 DAY = date(2026, 11, 30)
@@ -182,7 +182,7 @@ def test_cost_query_uses_bound_project_and_ids_and_checks_all_requested_ids(monk
     from types import SimpleNamespace
 
     from app.core.errors import RunNotFound
-    from app.db.analytics import AnalyticsRepository
+    from tests.legacy.analytics_repository import AnalyticsRepository
 
     calls = []
     repo = AnalyticsRepository('fake')

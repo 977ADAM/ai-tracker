@@ -34,10 +34,7 @@ class ApiUsageRepository(ProjectStorage):
                 else:
                     raise ValidationError('Некорректный тип расхода выполнения')
             if measurement_id is not None:
-                row = db.execute("SELECT project_id FROM project_measurements WHERE id=?", (measurement_id,)).fetchone()
-                if row is None:
-                    raise RunNotFound("Замер не найден")
-                project_id = row["project_id"]
+                raise ValidationError("Исторические замеры доступны только для чтения")
             if project_id is not None:
                 lock_project(db, project_id)
             tariff = current_tariff(db, provider, model) if model or operation == "search_submit" else None

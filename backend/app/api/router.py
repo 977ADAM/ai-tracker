@@ -9,7 +9,6 @@ from app.api.routers import (
     budgets,
     config,
     health,
-    measurements,
     pricing,
     projects,
     prompt_executions,
@@ -32,7 +31,6 @@ api_router.include_router(projects.router)
 api_router.include_router(prompt_executions.router)
 api_router.include_router(budgets.router)
 api_router.include_router(schedules.router)
-api_router.include_router(measurements.router)
 api_router.include_router(analytics.router)
 api_router.include_router(health.router)
 api_router.include_router(version.router)

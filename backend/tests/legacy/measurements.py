@@ -5,20 +5,17 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable
-from dataclasses import asdict
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from app.core.errors import ConfigurationError
 from app.domain.measurement_recovery import RecoveryPlan
 from app.domain.project_types import (
-    ConnectionSnapshot,
     Estimate,
     MeasurementProgress,
     MeasurementReport,
     MeasurementSnapshot,
     MeasurementStarted,
     Page,
-    ProjectSettings,
     RowsPage,
 )
 from app.domain.sentiment import PROMPT_VERSION
@@ -27,11 +24,12 @@ from app.integrations.sentiment import LlmSentimentClassifier
 from app.service.api_usage import UsageTracker
 from app.service.async_database import run_db
 from app.service.measurement_limits import MeasurementLimits
-from app.service.measurement_worker import MeasurementWorker, close_provider
+from app.service.prompt_preparation import PromptPreparation
+from tests.legacy.measurement_worker import MeasurementWorker, close_provider
 
 if TYPE_CHECKING:
     from app.core.database import Connection
-    from app.db.measurements import MeasurementRepository
+    from tests.legacy.measurement_repository import MeasurementRepository
     from app.db.projects import ProjectRepository
     from app.service.connections import ConnectionService
     from app.service.search_settings import SearchSettingsService
@@ -193,73 +191,7 @@ class MeasurementService:
         self._schedule(id, providers, classifier, gateway, recovery=plan)
         log.info("Восстановлен незавершённый замер: measurement_id=%s", id)
 
-    def prepare_start(self, project) -> tuple[MeasurementSnapshot, Estimate]:
-        """Build the same validated snapshot for manual and scheduled starts."""
-        # Strip project-level storage metadata; keep prompt identities and revisions in new snapshots.
-        p = cast(
-            ProjectSettings,
-            {
-                k: v
-                for k, v in project.items()
-                if k not in ("id", "created_at", "updated_at", "revision")
-            },
-        )
-        if not p["queries"] or not p["connection_ids"]:
-            raise ConfigurationError("Добавьте запросы и выберите модели в проекте")
-        snapshots: list[SeoConnectionSnapshot] = []
-        for id in p["connection_ids"]:
-            c, key = self.connections.resolve(id)
-            if not key:
-                raise ConfigurationError(f"Добавьте API-ключ модели «{c.name}»")
-            snapshots.append(
-                SeoConnectionSnapshot(
-                    c.id,
-                    c.name,
-                    c.kind,
-                    c.endpoint or "",
-                    c.model,
-                    c.answer_mode,
-                    c.thinking_disabled,
-                    c.provider_id,
-                    c.folder_id,
-                )
-            )
-        client = self.seo_settings.build_client()
-        if client is None:
-            raise ConfigurationError(
-                "Настройте служебную LLM для определения тональности"
-            )
-        gateway = None
-        if p["yandex_enabled"]:
-            self.search_settings.public()  # Resolve current credentials before capturing gateway.
-            gateway = self.search_settings.gateway_snapshot()
-            if not self.search_settings.enabled() or gateway is None:
-                raise ConfigurationError("Настройте и включите поиск Яндекса")
-        snapshot: MeasurementSnapshot = {
-            "project": p,
-            "connections": [
-                cast(ConnectionSnapshot, {k: v for k, v in asdict(c).items() if v is not None})
-                for c in snapshots
-            ],
-            "classifier": {
-                "endpoint": client.endpoint,
-                "model": client.model,
-                "prompt_version": PROMPT_VERSION,
-            },
-            "yandex": {"region": p["yandex_region"], "mode": "async",
-                       "depth": p.get("yandex_depth", 10)}
-            if gateway
-            else None,
-            "metric_version": "project-metrics-v2",
-        }
-        count = len(p["queries"]) * len(snapshots)
-        estimate: Estimate = {
-            "model_calls": count,
-            "sentiment_calls": count,
-            "search_calls": len(p["queries"]) if gateway else 0,
-        }
-
-        return snapshot, estimate
+    prepare_start = PromptPreparation.prepare_start
 
     def wake_queue(self) -> None:
         self._queue_wakeup.set()

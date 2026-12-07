@@ -21,14 +21,16 @@ TARIFF = {
 }
 
 
-def test_budgets_and_ledger_account_for_reported_cost_exactly_once(database_dsn):
-    with database.connect(database_dsn) as db:
+def test_budgets_and_ledger_account_for_reported_cost_exactly_once(legacy_database_dsn):
+    with database.connect(legacy_database_dsn) as db:
         project(db)
         measurement(db)
         db.commit()
 
-    repo = ApiUsageRepository(database_dsn)
-    tariff = PricingRepository(database_dsn).save("api.perplexity.ai", "perplexity/sonar", 0, TARIFF)
+    from tests.legacy.usage_repository import ApiUsageRepository as LegacyUsageRepository
+
+    repo = LegacyUsageRepository(legacy_database_dsn)
+    tariff = PricingRepository(legacy_database_dsn).save("api.perplexity.ai", "perplexity/sonar", 0, TARIFF)
     repo.begin("perplexity", "model", "api.perplexity.ai", "perplexity/sonar", "p", "m", 0, "perplexity")
     repo.begin("grok", "model", "api.x.ai", "grok-4", "p", "m", 0, "xai")
     repo.finish("perplexity", "model", "success", 20, UsageStats(
@@ -40,7 +42,7 @@ def test_budgets_and_ledger_account_for_reported_cost_exactly_once(database_dsn)
     ))
     repo.finish("grok", "model", "success", 20, UsageStats(reported_cost_usd=Decimal(5)))
 
-    with database.connect(database_dsn) as db:
+    with database.connect(legacy_database_dsn) as db:
         rows = {r["id"]: r for r in db.execute("SELECT * FROM api_usage").fetchall()}
     assert rows["perplexity"]["pricing_id"] == tariff["id"]
     assert rows["perplexity"]["cost_usd"] == Decimal("0.007250000001")
@@ -49,7 +51,7 @@ def test_budgets_and_ledger_account_for_reported_cost_exactly_once(database_dsn)
     assert rows["grok"]["cost_status"] == "calculated"
     assert rows["grok"]["cost_usd"] == Decimal("0.0033456789")
     assert rows["grok"]["search_cost_usd"] is None
-    budget = BudgetRepository(database_dsn).get("p")
+    budget = BudgetRepository(legacy_database_dsn).get("p")
     assert budget["spent_usd"] == Decimal("0.010595678901")
     assert budget["unknown_calls"] == 0
 
@@ -87,8 +89,8 @@ def test_cost_migration_preserves_old_totals_and_guards_against_data_loss():
             """, (tariff["id"],))
             db.commit()
 
-        migrate(dsn, "upgrade", "head")
-        migrate(dsn, "upgrade", "head")
+        migrate(dsn, "upgrade", "0018_prompt_schedule")
+        migrate(dsn, "upgrade", "0018_prompt_schedule")
         with database.connect(dsn) as db:
             row = db.execute("SELECT * FROM api_usage WHERE id='old'").fetchone()
         assert row["pricing_id"] == tariff["id"] and row["cost_usd"] == Decimal("0.000123")

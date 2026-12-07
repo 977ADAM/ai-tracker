@@ -21,13 +21,13 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
 from app.core import database
-from app.db.explain_read_queries import collect_plans
-from app.db.measurements import SUMMARY_METRIC_VERSION, MeasurementRepository
+from tests.legacy.explain_read_queries import collect_plans
+from tests.legacy.measurement_repository import SUMMARY_METRIC_VERSION, MeasurementRepository
 from app.db.project_storage import encode
 from app.db.projects import ProjectRepository
 from app.domain.projects import comparison_key, normalize_project
 from app.domain.seo_answer import SeoAnswer
-from app.service.projects import ProjectService
+from tests.legacy.project_service import ProjectService
 
 ROOT = Path(__file__).resolve().parents[1]
 OLD_REVISION = "0002_drop_legacy_runs"
@@ -194,7 +194,7 @@ def run(dsn: str, projects: int, measurements: int, prompts: int, models: int, u
     migrate(dsn, "upgrade", OLD_REVISION)
     seed(dsn, projects, measurements, prompts, models)
     before = source_fingerprints(dsn)
-    migrate(dsn, "upgrade", "head")
+    migrate(dsn, "upgrade", "0018_prompt_schedule")
     verify(before == source_fingerprints(dsn), "Migration changed source rows")
     repo = MeasurementRepository(dsn)
     mid = f"p1-{measurements}"

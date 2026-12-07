@@ -10,7 +10,7 @@ from app.domain.measurement_recovery import RecoveryPlan
 from app.domain.seo_answer import SeoConnectionSnapshot
 from app.integrations.sentiment import LlmSentimentClassifier
 from app.service.measurement_limits import MeasurementLimits
-from app.service.measurement_worker import MeasurementWorker
+from tests.legacy.measurement_worker import MeasurementWorker
 from tests.engine_benchmark import Synthetic, answer_text, seed, snapshot
 from tests.test_parallel_measurements import Repository
 

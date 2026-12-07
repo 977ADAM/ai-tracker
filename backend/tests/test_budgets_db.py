@@ -9,7 +9,9 @@ from app.core import database
 from app.core.errors import BudgetExceeded
 from app.db.api_usage import ApiUsageRepository
 from app.db.budgets import BudgetRepository
-from app.db.measurements import MeasurementRepository
+from tests.legacy.budget_repository import BudgetRepository as LegacyBudgetRepository
+from tests.legacy.usage_repository import ApiUsageRepository as LegacyUsageRepository
+from tests.legacy.measurement_repository import MeasurementRepository
 from app.db.projects import ProjectRepository
 from app.domain.api_usage import UsageStats
 from app.domain.budget import month_bounds
@@ -21,6 +23,17 @@ from tests.test_scheduler_db import decide, setup, state
 
 def add_project(dsn):
     return ProjectRepository(dsn).create(normalize_project(project()))
+
+
+def _legacy_tariff(dsn):
+    from app.db.pricing import PricingRepository
+
+    values = {k: Decimal(v) if v is not None else None for k, v in TARIFF.items()
+              if k in ('input_per_million','output_per_million','cached_per_million',
+                       'creation_per_million','search_per_thousand')}
+    for field in ('cached_per_million', 'creation_per_million', 'search_per_thousand'):
+        values.setdefault(field, None)
+    PricingRepository(dsn).save(TARIFF['provider'], TARIFF['model'], 0, values)
 
 
 def test_budget_api_and_revisions(client, database_dsn):
@@ -38,13 +51,13 @@ def test_budget_api_and_revisions(client, database_dsn):
     assert client.get('/api/v1/projects/no-such-project/budget').status_code == 404
 
 
-def test_manual_budget_and_unknown_cost(client, database_dsn):
-    p = add_project(database_dsn)
+def test_manual_budget_and_unknown_cost(legacy_database_dsn):
+    p = add_project(legacy_database_dsn)
     id = p['id']
-    budgets = BudgetRepository(database_dsn)
-    measurements = MeasurementRepository(database_dsn)
-    ledger = ApiUsageRepository(database_dsn)
-    assert client.put('/api/v1/pricing', json=TARIFF).status_code == 200
+    budgets = LegacyBudgetRepository(legacy_database_dsn)
+    measurements = MeasurementRepository(legacy_database_dsn)
+    ledger = LegacyUsageRepository(legacy_database_dsn)
+    _legacy_tariff(legacy_database_dsn)
     budgets.save(id, 0, Decimal(10), Decimal(9))
     ledger.begin('g', 'generation', TARIFF['provider'], TARIFF['model'], id, None, None, None)
     with pytest.raises(BudgetExceeded, match='неизвестной'):
@@ -75,40 +88,40 @@ def test_month_boundary_and_project_isolation(client, database_dsn):
     assert budgets.get(second['id'])['status'] == 'unknown'
 
 
-def test_scheduler_skips_budget_and_advances(database_dsn):
+def test_scheduler_skips_budget_and_advances(legacy_database_dsn):
     from tests.test_schedule_schema import NOW
 
-    p, repo = setup(database_dsn)
-    BudgetRepository(database_dsn).save(p['id'], 0, Decimal(10), Decimal(1))
-    ApiUsageRepository(database_dsn).begin('unknown', 'generation', 'example.com', 'm', p['id'], None, None, None)
-    with database.connect(database_dsn) as db:
+    p, repo = setup(legacy_database_dsn)
+    LegacyBudgetRepository(legacy_database_dsn).save(p['id'], 0, Decimal(10), Decimal(1))
+    LegacyUsageRepository(legacy_database_dsn).begin('unknown', 'generation', 'example.com', 'm', p['id'], None, None, None)
+    with database.connect(legacy_database_dsn) as db:
         db.execute("UPDATE api_usage SET started_at=? WHERE id='unknown'", (NOW,))
         db.commit()
     row = repo.due(NOW)[0]
     assert decide(repo, row, p) == 'skipped_budget'
     assert decide(repo, row, p) is None
-    logs, jobs, schedule = state(database_dsn)
+    logs, jobs, schedule = state(legacy_database_dsn)
     assert len(logs) == 1 and not jobs
     assert logs[0]['outcome'] == 'skipped_budget' and logs[0]['measurement_id'] is None
     assert schedule['next_run_at'] == NOW + timedelta(days=1)
 
 
-def test_concurrent_manual_and_scheduled_admission(database_dsn):
+def test_concurrent_manual_and_scheduled_admission(legacy_database_dsn):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
 
     from app.core.errors import RunConflict
     from tests.test_schedule_schema import NOW
 
-    p, repo = setup(database_dsn)
-    BudgetRepository(database_dsn).save(p['id'], 0, Decimal(10), Decimal(10))
+    p, repo = setup(legacy_database_dsn)
+    LegacyBudgetRepository(legacy_database_dsn).save(p['id'], 0, Decimal(10), Decimal(10))
     row = repo.due(NOW)[0]
     barrier = Barrier(2)
 
     def manual():
         barrier.wait(timeout=5)
         try:
-            MeasurementRepository(database_dsn).create(p['id'], snapshot(), {}, 'queued')
+            MeasurementRepository(legacy_database_dsn).create(p['id'], snapshot(), {}, 'queued')
             return 'manual'
         except RunConflict:
             return 'conflict'
@@ -120,17 +133,17 @@ def test_concurrent_manual_and_scheduled_admission(database_dsn):
     with ThreadPoolExecutor(max_workers=2) as pool:
         a, b = pool.submit(manual), pool.submit(scheduled)
         assert (a.result(timeout=10), b.result(timeout=10)) in (('manual', 'skipped_active'), ('conflict', 'enqueued'))
-    logs, jobs, _ = state(database_dsn)
+    logs, jobs, _ = state(legacy_database_dsn)
     assert len(logs) == len(jobs) == 1
 
 
-def test_historical_reference_does_not_replace_reserve(client, database_dsn):
-    p = add_project(database_dsn)
+def test_historical_reference_does_not_replace_reserve(legacy_database_dsn):
+    p = add_project(legacy_database_dsn)
     id = p['id']
-    budgets = BudgetRepository(database_dsn)
-    ledger = ApiUsageRepository(database_dsn)
-    measurements = MeasurementRepository(database_dsn)
-    assert client.put('/api/v1/pricing', json=TARIFF).status_code == 200
+    budgets = LegacyBudgetRepository(legacy_database_dsn)
+    ledger = LegacyUsageRepository(legacy_database_dsn)
+    measurements = MeasurementRepository(legacy_database_dsn)
+    _legacy_tariff(legacy_database_dsn)
     job = measurements.create(id, snapshot(), {})
     ledger.begin('answer', 'model', TARIFF['provider'], TARIFF['model'], id, job, 0, 'm1')
     ledger.finish('answer', 'model', 'success', 1, UsageStats(1000000, 0, 1000000))
@@ -149,17 +162,17 @@ def test_database_budget_constraints(database_dsn):
             db.execute('INSERT INTO project_budgets(project_id, monthly_limit_usd, measurement_reserve_usd) VALUES(?,?,?)', (p['id'], limit, reserve))
 
 
-def test_manual_admission_rechecks_ledger_after_project_lock(database_dsn):
+def test_manual_admission_rechecks_ledger_after_project_lock(legacy_database_dsn):
     from concurrent.futures import ThreadPoolExecutor
 
     from tests.test_measurement_concurrency import waits_for_lock
 
-    p = add_project(database_dsn)
+    p = add_project(legacy_database_dsn)
     id = p['id']
-    BudgetRepository(database_dsn).save(id, 0, Decimal(10), Decimal(1))
-    runs = MeasurementRepository(database_dsn)
+    LegacyBudgetRepository(legacy_database_dsn).save(id, 0, Decimal(10), Decimal(1))
+    runs = MeasurementRepository(legacy_database_dsn)
     with ThreadPoolExecutor(max_workers=1) as pool:
-        with database.connect(database_dsn) as db:
+        with database.connect(legacy_database_dsn) as db:
             db.execute('SELECT id FROM projects WHERE id=? FOR UPDATE', (id,))
             future = pool.submit(runs.create, id, snapshot(), {}, 'queued')
             try:
@@ -190,7 +203,9 @@ def test_budget_migration_preserves_history_and_guards_downgrade():
         assert source_fingerprints(dsn) == before
         with database.connect(dsn) as db:
             assert db.execute('SELECT count(*) FROM project_budgets').fetchone()[0] == 0
-        BudgetRepository(dsn).save('p1', 0, Decimal(10), Decimal(1))
+        with database.connect(dsn) as db:
+            db.execute("INSERT INTO project_budgets(project_id,monthly_limit_usd,measurement_reserve_usd) VALUES ('p1',10,1)")
+            db.commit()
         result = run_alembic(dsn, 'downgrade', '0007_model_pricing')
         assert result.returncode != 0 and 'Export and explicitly clear budget settings' in result.stderr + result.stdout
         with database.connect(dsn) as db:

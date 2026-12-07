@@ -126,13 +126,13 @@ def test_subdomain_switch_applies_to_citations_and_yandex():
     assert report["sources"][0]["domain"] == "shop.example.ru"
 
 
-def test_comparison_links_measurements_with_the_same_comparison_key(database_dsn):
-    from app.db.measurements import MeasurementRepository
+def test_comparison_links_measurements_with_the_same_comparison_key(legacy_database_dsn):
+    from tests.legacy.measurement_repository import MeasurementRepository
     from app.db.projects import ProjectRepository
     from app.domain.seo_answer import SeoAnswer
 
-    projects = ProjectRepository(database_dsn)
-    runs = MeasurementRepository(database_dsn)
+    projects = ProjectRepository(legacy_database_dsn)
+    runs = MeasurementRepository(legacy_database_dsn)
     p = projects.create(normalize_project(project()))
     first = runs.create(p["id"], snapshot(), {})
     runs.save_answer(

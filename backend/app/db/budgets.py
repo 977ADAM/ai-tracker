@@ -32,12 +32,18 @@ def read_budget(db, project_id, now):
 def budget_view(db, project_id, now):
     result = read_budget(db, project_id, now)
     # Historical reference only; never use partial data as a prospective cap.
-    last = db.execute("""SELECT CASE WHEN COUNT(*)=COUNT(cost_usd) AND COUNT(*)>0
-            THEN SUM(cost_usd) ELSE NULL END AS cost
-        FROM api_usage WHERE measurement_id=(
-            SELECT id FROM project_measurements WHERE project_id=? AND status='completed'
-            ORDER BY created_at DESC,id DESC LIMIT 1
-        ) AND project_id=?""", (project_id, project_id)).fetchone()
+    last = db.execute("""WITH latest AS (
+        SELECT id,legacy_measurement_id FROM execution_batches
+        WHERE project_id=? AND status='completed' ORDER BY created_at DESC,id DESC LIMIT 1
+    ), charges AS (
+        SELECT u.cost_usd FROM api_usage u JOIN latest b ON u.measurement_id=b.legacy_measurement_id
+        WHERE u.project_id=?
+        UNION ALL
+        SELECT u.cost_usd FROM api_usage u JOIN prompt_executions e ON e.id=u.prompt_execution_id
+        JOIN latest b ON b.id=e.batch_id WHERE u.project_id=? AND u.measurement_id IS NULL
+    ) SELECT CASE WHEN COUNT(*)=COUNT(cost_usd) AND COUNT(*)>0
+            THEN SUM(cost_usd) ELSE NULL END AS cost FROM charges""",
+        (project_id, project_id, project_id)).fetchone()
     return result | {"last_measurement_cost_usd": last["cost"]}
 
 
@@ -50,7 +56,7 @@ def require_budget(db, project_id, now=None):
     if state == "unknown":
         raise BudgetExceeded("Запуск заблокирован: есть операции с неизвестной стоимостью за текущий месяц")
     if state == "blocked":
-        raise BudgetExceeded("Запуск заблокирован: недостаточно месячного бюджета с учётом резерва на замер")
+        raise BudgetExceeded("Запуск заблокирован: недостаточно месячного бюджета с учётом резерва на запуск")
 
 
 class BudgetRepository(ProjectStorage):

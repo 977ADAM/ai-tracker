@@ -1,7 +1,6 @@
-"""Atomic occurrence decisions and admission into either execution queue."""
+"""Atomic occurrence decisions and admission into the prompt queue."""
 
 from datetime import UTC, datetime
-from uuid import uuid4
 
 from app.core.errors import (
     BudgetExceeded,
@@ -10,7 +9,6 @@ from app.core.errors import (
     ValidationError,
 )
 from app.db.budgets import require_budget
-from app.db.measurements import MeasurementRepository
 from app.db.prompt_executions import PromptExecutionRepository
 from app.db.project_storage import ProjectStorage, cursor_decode, cursor_encode
 from app.domain.schedule_calendar import next_occurrence
@@ -65,7 +63,7 @@ class ScheduleRepository(ProjectStorage):
         if type(limit) is not int or not 1 <= limit <= 100:
             raise ValidationError("Некорректный размер страницы")
         args = [project_id]
-        where = "project_id=?"
+        where = "s.project_id=?"
         if cursor is not None:
             value = cursor_decode(cursor)
             try:
@@ -77,13 +75,13 @@ class ScheduleRepository(ProjectStorage):
                 instant = instant.astimezone(UTC)
             except (ValueError, TypeError, OverflowError):
                 raise ValidationError("Некорректная страница истории запусков") from None
-            where += " AND scheduled_for<?"
+            where += " AND s.scheduled_for<?"
             args.append(instant)
         with self.connection() as db:
             self._require_project(db, project_id)
             rows = db.execute(
-                f"SELECT scheduled_for,schedule_revision,decided_at,outcome,measurement_id,batch_id::text AS batch_id "
-                f"FROM schedule_runs WHERE {where} ORDER BY scheduled_for DESC LIMIT ?",
+                f"SELECT s.scheduled_for,s.schedule_revision,s.decided_at,s.outcome,b.legacy_measurement_id AS measurement_id,s.batch_id::text AS batch_id "
+                f"FROM schedule_runs s LEFT JOIN execution_batches b ON b.id=s.batch_id WHERE {where} ORDER BY s.scheduled_for DESC LIMIT ?",
                 (*args, limit + 1),
             ).fetchall()
         items = rows[:limit]
@@ -97,8 +95,8 @@ class ScheduleRepository(ProjectStorage):
                 "ORDER BY next_run_at,project_id", (now,)
             ).fetchall()
 
-    def decide(self, candidate, started_at: datetime, project_revision: int | None,
-               prepared, *, clock=lambda: datetime.now(UTC), prompt_mode=False) -> str | None:
+    def decide_prompt(self, candidate, started_at: datetime, project_revision: int | None,
+               prepared, *, clock=lambda: datetime.now(UTC)) -> str | None:
         """Commit queue rows, occurrence and cursor together; stale candidates do nothing.
 
         prepared is (snapshot, estimate), or None for a configuration failure.
@@ -109,8 +107,7 @@ class ScheduleRepository(ProjectStorage):
         scheduled_for = candidate["next_run_at"]
         with self.connection(True) as db:
             # Prompt admission/retry always takes the queue lock before the project lock.
-            if prompt_mode:
-                PromptExecutionRepository._lock(db)
+            PromptExecutionRepository._lock(db)
             # Same lock order as manual admission and project deletion.
             project = db.execute("SELECT revision FROM projects WHERE id=? FOR UPDATE",
                                  (project_id,)).fetchone()
@@ -133,11 +130,6 @@ class ScheduleRepository(ProjectStorage):
                 # Skip all occurrences already in the past, including after downtime.
                 outcome = "skipped_missed"
             elif db.execute(
-                "SELECT 1 FROM project_measurements WHERE project_id=? AND status IN ('queued','running')",
-                (project_id,),
-            ).fetchone():
-                outcome = "skipped_active"
-            elif prompt_mode and db.execute(
                 "SELECT 1 FROM prompt_executions WHERE project_id=? AND status IN ('queued','running')",
                 (project_id,),
             ).fetchone():
@@ -159,24 +151,16 @@ class ScheduleRepository(ProjectStorage):
             if existing:
                 outcome = None
             else:
-                measurement_id = batch_id = None
+                batch_id = None
                 if outcome == "enqueued":
-                    snapshot, estimate = prepared
-                    if prompt_mode:
-                        batch_id = PromptExecutionRepository.insert_batch_rows(
-                            db, project_id, snapshot, trigger_type="scheduled")
-                    else:
-                        measurement_id = str(uuid4())
-                        MeasurementRepository.insert_rows(db, measurement_id, project_id,
-                                                          snapshot, estimate, "queued")
+                    snapshot, _estimate = prepared
+                    batch_id = PromptExecutionRepository.insert_batch_rows(
+                        db, project_id, snapshot, trigger_type="scheduled")
                 db.execute(
-                    "INSERT INTO schedule_runs(project_id,scheduled_for,schedule_revision,outcome,measurement_id,batch_id) "
-                    "VALUES(?,?,?,?,?,CAST(? AS UUID))",
-                    (project_id, scheduled_for, current["revision"], outcome, measurement_id, batch_id),
+                    "INSERT INTO schedule_runs(project_id,scheduled_for,schedule_revision,outcome,batch_id) "
+                    "VALUES(?,?,?,?,CAST(? AS UUID))",
+                    (project_id, scheduled_for, current["revision"], outcome, batch_id),
                 )
             db.execute("UPDATE project_schedules SET next_run_at=?,updated_at=? WHERE project_id=?",
                        (next_run, now, project_id))
             return outcome
-
-    def decide_prompt(self, candidate, started_at, project_revision, prepared, *, clock=lambda: datetime.now(UTC)):
-        return self.decide(candidate, started_at, project_revision, prepared, clock=clock, prompt_mode=True)

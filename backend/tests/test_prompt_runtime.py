@@ -16,8 +16,8 @@ class Worker:
         self.fail = fail
         self.started = self.closed = False
 
-    async def run(self, stop, *, ready, require_legacy_drained):
-        assert require_legacy_drained
+    async def run(self, stop, *, ready, require_prompt_schema):
+        assert require_prompt_schema
         if self.fail:
             raise RunConflict('legacy active')
         self.started = True
@@ -60,7 +60,7 @@ def test_failed_start_never_admits_work():
 
 def test_runtime_failure_blocks_admission():
     class FailingWorker:
-        async def run(self, stop, *, ready, require_legacy_drained):
+        async def run(self, stop, *, ready, require_prompt_schema):
             ready.set()
             await fail.wait()
             raise RuntimeError('failed')

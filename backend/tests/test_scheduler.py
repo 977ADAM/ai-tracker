@@ -11,6 +11,7 @@ from app.core.errors import ConfigurationError
 from app.domain.schedule_calendar import next_occurrence
 from app.domain.schedule_policy import missed
 from app.service.scheduler import Scheduler
+from tests.legacy.scheduler import Scheduler as LegacyScheduler
 
 NOW = datetime(2026, 11, 30, 9, tzinfo=UTC)
 
@@ -90,7 +91,7 @@ def candidate(id, when=NOW):
 def test_disabled_scheduler_never_reads_or_starts():
     async def scenario():
         repo, measurements = Repo([candidate("p")]), Measurements()
-        scheduler = Scheduler(repo, measurements)
+        scheduler = LegacyScheduler(repo, measurements)
         await scheduler.startup()
         await scheduler.tick()
         await scheduler.close()
@@ -102,7 +103,7 @@ def test_tick_missed_and_configuration_failure_do_not_prevent_other_project():
     async def scenario():
         repo = Repo([candidate("old", NOW - timedelta(seconds=1)), candidate("bad"), candidate("ok")])
         measurements = Measurements()
-        scheduler = Scheduler(repo, measurements, enabled=True, clock=lambda: NOW)
+        scheduler = LegacyScheduler(repo, measurements, enabled=True, clock=lambda: NOW)
         scheduler.started_at = NOW
         await scheduler.tick()
         assert measurements.reads == ["bad", "ok"]
@@ -115,7 +116,7 @@ def test_tick_missed_and_configuration_failure_do_not_prevent_other_project():
 def test_startup_and_shutdown_loop():
     async def scenario():
         repo, measurements = Repo([candidate("p")]), Measurements()
-        scheduler = Scheduler(repo, measurements, enabled=True, clock=lambda: NOW, poll_seconds=.01)
+        scheduler = LegacyScheduler(repo, measurements, enabled=True, clock=lambda: NOW, poll_seconds=.01)
         await scheduler.startup()
         async with asyncio.timeout(2):
             while not repo.decisions:

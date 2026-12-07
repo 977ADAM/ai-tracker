@@ -61,10 +61,6 @@ APPLICATION_TABLES = (
     "model_pricing",
     "schedule_runs",
     "project_schedules",
-    "measurement_summaries",
-    "project_search_rows",
-    "project_model_rows",
-    "project_measurements",
     "prompt_revisions",
     "project_prompts",
     "projects",
@@ -147,6 +143,26 @@ def session_database() -> Iterator[str]:
 def database_dsn(session_database: str) -> str:
     """The connection URL of the test schema addressed by every fixture."""
     return session_database
+
+
+@pytest.fixture(scope="session")
+def legacy_schema() -> Iterator[str]:
+    """Historical SQL regressions use a separate pre-retirement schema."""
+    from tests.foundation_benchmark import migrate, temporary_schema
+
+    with temporary_schema(BASE_DSN) as dsn:
+        migrate(dsn, "upgrade", "0018_prompt_schedule")
+        yield dsn
+
+
+@pytest.fixture
+def legacy_database_dsn(legacy_schema: str) -> Iterator[str]:
+    tables = APPLICATION_TABLES + ("measurement_summaries", "project_search_rows",
+                                   "project_model_rows", "project_measurements")
+    with database.connect(legacy_schema) as db:
+        db.execute("TRUNCATE " + ", ".join(tables) + " RESTART IDENTITY CASCADE")
+        db.commit()
+    yield legacy_schema
 
 
 @pytest.fixture(autouse=True)

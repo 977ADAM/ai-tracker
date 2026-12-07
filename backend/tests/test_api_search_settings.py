@@ -80,7 +80,7 @@ def _assert_model_configuration_and_project_storage_work(client, database_dsn):
     project = ProjectRepository(database_dsn).create(
         {"site_url": "https://example.ru", "brand": "Ромашка"}
     )
-    history = client.get(f"/api/v1/projects/{project['id']}/measurements")
+    history = client.get(f"/api/v1/projects/{project['id']}/executions")
     assert history.status_code == 200
     assert history.json()["items"] == []
 

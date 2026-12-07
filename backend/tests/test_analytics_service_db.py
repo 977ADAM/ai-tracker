@@ -7,9 +7,9 @@ import pytest
 
 from app.core import database
 from app.core.errors import RunNotFound
-from app.db.analytics import AnalyticsFilter
+from tests.legacy.analytics_repository import AnalyticsFilter
 from app.domain.analytics import SampleFilter
-from app.service.analytics import AnalyticsService
+from tests.legacy.analytics import AnalyticsService
 from tests.test_analytics_repository import (
     history as history_fixture,  # noqa: F401 (named fixture)
 )
@@ -17,8 +17,8 @@ from tests.test_analytics_repository import (
 DAY = date(2026, 11, 30)
 
 
-def test_costs_are_project_scoped_and_not_limited_by_attempt_date(history, database_dsn):
-    with database.connect(database_dsn) as db:
+def test_costs_are_project_scoped_and_not_limited_by_attempt_date(history, legacy_database_dsn):
+    with database.connect(legacy_database_dsn) as db:
         db.execute("""INSERT INTO model_pricing(id,provider,model,revision,input_per_million,output_per_million)
                     VALUES('tariff','openai','a',1,1,1)""")
         # Attempt time differs from measurement creation date.

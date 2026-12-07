@@ -6,8 +6,8 @@ import pytest
 
 from app.core import database
 from app.core.errors import RunNotFound, ValidationError
-from app.db.analytics import AnalyticsFilter, AnalyticsRepository, _page_query
-from app.db.measurements import SUMMARY_METRIC_VERSION, MeasurementRepository
+from tests.legacy.analytics_repository import AnalyticsFilter, AnalyticsRepository, _page_query
+from tests.legacy.measurement_repository import SUMMARY_METRIC_VERSION, MeasurementRepository
 from app.db.project_storage import cursor_encode, encode
 
 DAY = date(2026, 11, 30)
@@ -89,8 +89,8 @@ def seed(db, id, *, project='p', series='s', status='completed',
 
 
 @pytest.fixture(name="history")
-def history(database_dsn):
-    with database.connect(database_dsn) as db:
+def history(legacy_database_dsn):
+    with database.connect(legacy_database_dsn) as db:
         for id in ('p', 'other', 'empty'):
             db.execute('INSERT INTO projects(id,created_at,updated_at) VALUES(?,?,?)', (id, '2026-01-01', '2026-01-01'))
         seed(db, 'a', created='2026-11-30T00:00:00+00:00')
@@ -106,32 +106,32 @@ def history(database_dsn):
         seed(db, 'after', created='2026-12-01T00:00:00+00:00')
         seed(db, 'foreign', project='other')
         # Use the actual report writer for valid persisted aggregates.
-        repo = MeasurementRepository(database_dsn)
+        repo = MeasurementRepository(legacy_database_dsn)
         for id in ('b', 'incomplete'):
             repo._store_summary(db, db.execute('SELECT * FROM project_measurements WHERE id=?', (id,)).fetchone())
         db.execute('''INSERT INTO measurement_summaries(measurement_id,metric_version,aggregates)
                       VALUES(?,?,CAST(? AS jsonb))''', ('stale', 'obsolete', '{}'))
         db.commit()
-    return AnalyticsRepository(database_dsn)
+    return AnalyticsRepository(legacy_database_dsn)
 
 
 def ids(page):
     return [item['report']['id'] for item in page['items']]
 
 
-def test_complete_period_pagination_cache_and_compatibility(history, database_dsn):
+def test_complete_period_pagination_cache_and_compatibility(history, legacy_database_dsn):
     first = history.read_page('p', FILTER, limit=2)
     assert ids(first) == ['stale', 'c'] and first['cursor']
     second = history.read_page('p', FILTER, first['cursor'], limit=2)
     assert ids(second) == ['b', 'a'] and second['cursor'] is None
     assert not first['items'][0]['summary_cached'] and second['items'][0]['summary_cached']
-    legacy = MeasurementRepository(database_dsn)
+    legacy = MeasurementRepository(legacy_database_dsn)
     for item in first['items'] + second['items']:
         draft = item['report']
         assert draft['aggregates'] == legacy.get(draft['id'])['aggregates']
         assert not draft['incomplete']
     # Read-only fallback: stale and missing caches were not mutated.
-    with database.connect(database_dsn) as db:
+    with database.connect(legacy_database_dsn) as db:
         stored = {r['measurement_id']: r['metric_version'] for r in db.execute('SELECT * FROM measurement_summaries')}
     assert stored == {'b': SUMMARY_METRIC_VERSION, 'incomplete': SUMMARY_METRIC_VERSION, 'stale': 'obsolete'}
 
@@ -159,9 +159,9 @@ def test_combined_snapshot_filters_and_isolation(history):
     assert history.read_evidence('p', []) == {'models': {}, 'searches': {}}
 
 
-def test_page_plan_on_real_postgres(history, database_dsn):
+def test_page_plan_on_real_postgres(history, legacy_database_dsn):
     sql, params = _page_query('p', FILTER, None, 20)
-    with database.connect(database_dsn) as db:
+    with database.connect(legacy_database_dsn) as db:
         db.execute('SET TRANSACTION READ ONLY')
         plan = db.execute('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ' + sql, params).fetchone()[0][0]
     assert plan['Plan']['Actual Rows'] == 4
@@ -249,12 +249,12 @@ def test_unit_source_read_skips_yandex_query():
     assert len(calls) == 1 and 'project_model_rows' in calls[0][0]
 
 
-def test_snapshot_is_stable_across_committed_changes(history, database_dsn):
+def test_snapshot_is_stable_across_committed_changes(history, legacy_database_dsn):
     with history.snapshot('p') as reader:
         before = reader.list_series('p')
         page = reader.read_page('p', FILTER, limit=1)
         costs = reader.read_costs('p', ['b'])
-        with database.connect(database_dsn) as writer:
+        with database.connect(legacy_database_dsn) as writer:
             seed(writer, 'new-after-snapshot', created='2026-11-30T23:59:59.999999+00:00')
             writer.execute('DELETE FROM project_model_rows WHERE measurement_id=?', ('b',))
             writer.execute("""INSERT INTO api_usage(id,project_id,measurement_id,query_index,connection_id,

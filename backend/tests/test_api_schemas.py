@@ -79,9 +79,8 @@ def test_openapi_documents_the_project_list_response():
     assert set(fields) == {"id", "name", "brand", "site_url", "connections", "active_measurement"}
     assert {"$ref": "#/components/schemas/MeasurementProgress"} in fields["active_measurement"]["anyOf"]
     assert {"type": "null"} in fields["active_measurement"]["anyOf"]
-    measurement = models["MeasurementReportResponse"]["properties"]
-    assert {"snapshot", "aggregates", "comparison"} <= measurement.keys()
-    assert "search_engines" in models["MeasurementSnapshotResponse"]["properties"]
+    assert "MeasurementReportResponse" not in models
+    assert "MeasurementSnapshotResponse" not in models
 
 
 def test_openapi_documents_search_engines_for_project_writes():
@@ -102,20 +101,15 @@ def test_openapi_documents_every_operation(client):
     spec = client.get("/openapi.json").json()
 
     assert set(spec["paths"]) == {
-        "/api/v1/projects", "/api/v1/projects/{id}", "/api/v1/projects/{id}/measurements", "/api/v1/projects/{id}/generate", "/api/v1/projects/import-prompts",
-        "/api/v1/measurements/{id}", "/api/v1/measurements/{id}/progress", "/api/v1/measurements/{id}/rows", "/api/v1/measurements/{id}/cancel",
+        "/api/v1/projects", "/api/v1/projects/{id}", "/api/v1/projects/{id}/generate", "/api/v1/projects/import-prompts",
         "/api/v1/config", "/api/v1/health", "/api/v1/version", "/api/v1/pricing", "/api/v1/usage/report",
         "/api/v1/projects/{id}/budget", "/api/v1/projects/{id}/schedule", "/api/v1/projects/{id}/schedule/preview", "/api/v1/projects/{id}/schedule/runs",
-        "/api/v1/projects/{id}/analytics/series", "/api/v1/projects/{id}/analytics/overview",
-        "/api/v1/projects/{id}/analytics/timeline", "/api/v1/projects/{id}/analytics/models",
-        "/api/v1/projects/{id}/analytics/competitors", "/api/v1/projects/{id}/analytics/prompts",
-        "/api/v1/projects/{id}/analytics/sources", "/api/v1/projects/{id}/analytics/search",
-        "/api/v1/projects/{id}/analytics/export", "/api/v1/projects/{id}/analytics/dashboard",
         "/api/v1/projects/{id}/analytics/prompt-dashboard",
         "/api/v1/projects/{id}/analytics/prompt-details", "/api/v1/projects/{id}/analytics/prompt-export",
         "/api/v1/projects/{project_id}/prompts/{prompt_id}/executions",
         "/api/v1/executions/{execution_id}", "/api/v1/executions/{execution_id}/cancel", "/api/v1/executions/{execution_id}/rerun",
         "/api/v1/executions/{execution_id}/attempts/{kind}/{attempt_id}/retry",
+        "/api/v1/projects/{project_id}/executions",
         "/api/v1/projects/{project_id}/batches", "/api/v1/batches/{batch_id}", "/api/v1/batches/{batch_id}/cancel",
         "/api/v1/settings/providers", "/api/v1/settings/providers/{provider_id}",
         "/api/v1/settings/providers/{provider_id}/models", "/api/v1/settings/providers/{provider_id}/test",

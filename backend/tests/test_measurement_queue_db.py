@@ -3,15 +3,15 @@
 import pytest
 
 from app.core.errors import RunConflict
-from app.db.measurements import MeasurementRepository
+from tests.legacy.measurement_repository import MeasurementRepository
 from app.db.projects import ProjectRepository
 from app.domain.projects import normalize_project
 from tests.test_projects_measurements import project, snapshot
 
 
-def test_queued_is_active_and_can_be_cancelled_before_any_send(database_dsn):
-    projects = ProjectRepository(database_dsn)
-    repo = MeasurementRepository(database_dsn)
+def test_queued_is_active_and_can_be_cancelled_before_any_send(legacy_database_dsn):
+    projects = ProjectRepository(legacy_database_dsn)
+    repo = MeasurementRepository(legacy_database_dsn)
     p = projects.create(normalize_project(project()))
     id = repo.create(p["id"], snapshot(), {}, "queued")
     assert repo.progress(id)["status"] == "queued"
@@ -30,9 +30,9 @@ def test_queued_is_active_and_can_be_cancelled_before_any_send(database_dsn):
     projects.delete(p["id"])
 
 
-def test_requeue_keeps_sent_markers_and_claim_preserves_fifo(database_dsn):
-    projects = ProjectRepository(database_dsn)
-    repo = MeasurementRepository(database_dsn)
+def test_requeue_keeps_sent_markers_and_claim_preserves_fifo(legacy_database_dsn):
+    projects = ProjectRepository(legacy_database_dsn)
+    repo = MeasurementRepository(legacy_database_dsn)
     ids = [repo.create(projects.create(normalize_project(project()))["id"], snapshot(), {}, status)
            for status in ("running", "queued", "queued")]
     assert repo.mark_sent(ids[0], "model", (0, "m1"))

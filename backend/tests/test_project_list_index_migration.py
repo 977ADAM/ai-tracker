@@ -10,7 +10,7 @@ INDEX_NAME = "projects_created_at_id_idx"
 def test_project_list_ordering_index_upgrade_and_downgrade():
     with temporary_schema(BASE_DSN) as dsn:
         migrate(dsn, "upgrade", "0011_project_prompts")
-        migrate(dsn, "upgrade", "head")
+        migrate(dsn, "upgrade", "0012_project_list_ordering")
         with database.connect(dsn) as db:
             row = db.execute(
                 """SELECT indexrelid::regclass::text, pg_get_indexdef(indexrelid)

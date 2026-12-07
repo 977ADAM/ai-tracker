@@ -9,8 +9,8 @@ import pytest
 from app.core import diagnostics
 from app.domain.models import Connection
 from app.service.async_database import run_db
-from app.service.measurement_worker import MeasurementWorker
-from app.service.measurements import MeasurementService
+from tests.legacy.measurement_worker import MeasurementWorker
+from tests.legacy.measurements import MeasurementService
 
 
 async def wait_thread(event):

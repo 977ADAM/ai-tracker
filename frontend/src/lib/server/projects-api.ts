@@ -345,7 +345,7 @@ export function projectPath(id?: string): string {
   return '/api/v1/projects' + (id ? '/' + id : '');
 }
 const pathPattern =
-  /^\/api\/v1\/(?:projects(?:\/[a-zA-Z0-9_-]{1,100}(?:\/(?:measurements|generate|budget|schedule(?:\/(?:preview|runs))?))?)?|measurements\/[a-zA-Z0-9_-]{1,100}(?:\/rows|\/cancel|\/progress)?)(?:\?[^#]*)?$/;
+  /^\/api\/v1\/(?:projects(?:\/[a-zA-Z0-9_-]{1,100}(?:\/(?:generate|budget|schedule(?:\/(?:preview|runs))?))?)?)(?:\?[^#]*)?$/;
 function validatePath(path: string, method: string) {
   // Match the raw path before URL normalization (no traversal or fragments).
   if (analyticsExportRoute.test(path.split('?')[0])) {

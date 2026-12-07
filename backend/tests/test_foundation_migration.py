@@ -1,6 +1,6 @@
 """Regression: upgrade and downgrade only derived data in a separate schema."""
 
-from app.db.measurements import MeasurementRepository
+from tests.legacy.measurement_repository import MeasurementRepository
 from tests.conftest import BASE_DSN
 from tests.foundation_benchmark import (
     OLD_REVISION,

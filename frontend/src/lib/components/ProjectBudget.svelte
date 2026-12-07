@@ -109,7 +109,7 @@
         </p>
       </div>
       <p class="mt-3 text-xs text-muted">
-        Учтённая стоимость последнего завершённого исторического замера: {usd(saved.last_measurement_cost_usd)}.
+        Учтённая стоимость последнего завершённого группового запуска: {usd(saved.last_measurement_cost_usd)}.
         Это ориентир, а не прогноз.
       </p>
       <form class="mt-4 space-y-3" onsubmit={save}>

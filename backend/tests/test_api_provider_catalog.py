@@ -10,7 +10,7 @@ import pytest
 
 from app.core import database
 from app.core.errors import ProviderError
-from app.db.measurements import MeasurementRepository
+from tests.legacy.measurement_repository import MeasurementRepository
 from app.db.pricing import PricingRepository
 from app.db.projects import ProjectRepository
 from app.db.provider_catalog import CatalogEntry, CatalogRepository
@@ -69,9 +69,9 @@ def test_discovery_uses_form_or_saved_key_and_replacement_keeps_one_model(client
     assert not any(entry['configured'] for entry in client.get('/api/v1/settings/providers').json())
 
 
-def test_legacy_references_block_new_measurements_and_history_is_unchanged(client, database_dsn):
-    projects = ProjectRepository(database_dsn)
-    measurements = MeasurementRepository(database_dsn)
+def test_legacy_references_block_new_measurements_and_history_is_unchanged(client, legacy_database_dsn):
+    projects = ProjectRepository(legacy_database_dsn)
+    measurements = MeasurementRepository(legacy_database_dsn)
     settings = normalize_project({
         'name': 'Пиццерия', 'brand': 'Пиццерия', 'site_url': 'https://pizza.example',
         'queries': [{'text': 'Где заказать пиццу?'}], 'connection_ids': ['legacy-id'],
@@ -93,9 +93,9 @@ def test_legacy_references_block_new_measurements_and_history_is_unchanged(clien
     measurements.finish(measurement, 'completed')
 
     response = client.post(f"/api/v1/projects/{project['id']}/measurements")
-    assert response.status_code == 409
-    assert 'Запуск замеров отключён' in response.json()['detail']
-    report = client.get(f'/api/v1/measurements/{measurement}').json()
+    assert response.status_code == 404
+    assert client.get(f'/api/v1/measurements/{measurement}').status_code == 404
+    report = measurements.get(measurement)
     assert report['snapshot']['connections'][0]['model'] == 'old-model'
     assert report['aggregates']['successful'] == 1
 

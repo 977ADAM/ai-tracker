@@ -18,7 +18,7 @@ class PromptRuntime:
         self.stop = asyncio.Event()
         self.ready = asyncio.Event()
         self.task = asyncio.create_task(self.worker.run(self.stop, ready=self.ready,
-                                                        require_legacy_drained=True))
+                                                        require_prompt_schema=True))
         waiter = asyncio.create_task(self.ready.wait())
         try:
             await asyncio.wait((self.task, waiter), return_when=asyncio.FIRST_COMPLETED)

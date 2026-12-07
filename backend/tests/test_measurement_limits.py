@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.config import Settings
-from app.service import measurement_worker
+from tests.legacy import measurement_worker
 from app.service.measurement_limits import MeasurementLimits
-from app.service.measurement_worker import MeasurementWorker
+from tests.legacy.measurement_worker import MeasurementWorker
 from tests.test_parallel_measurements import Classifier, Repository, wait_thread
 
 

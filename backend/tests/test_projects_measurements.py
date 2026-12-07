@@ -8,14 +8,13 @@ import pytest
 
 from app.core import database
 from app.core.errors import RunConflict, ValidationError
-from app.db.measurements import MeasurementRepository
+from tests.legacy.measurement_repository import MeasurementRepository
 from app.db.projects import ProjectRepository
 from app.domain.measurement_report import build_measurement_report, compare_measurements
 from app.domain.projects import comparison_key, normalize_project
 from app.domain.search import SearchDocument
 from app.domain.seo_answer import SeoAnswer
-from app.service.measurement_worker import MeasurementWorker
-from app.service.projects import ProjectService
+from tests.legacy.measurement_worker import MeasurementWorker
 
 
 def project(**changes):
@@ -78,9 +77,11 @@ def test_validation_and_comparison_identity():
     assert comparison_key(left) != comparison_key(right)
 
 
-def test_storage_snapshot_cancel_and_measurement_isolation(database_dsn):
-    projects = ProjectRepository(database_dsn)
-    runs = MeasurementRepository(database_dsn)
+def test_storage_snapshot_cancel_and_measurement_isolation(legacy_database_dsn):
+    from tests.legacy.project_repository import ProjectRepository as LegacyProjectRepository
+
+    projects = LegacyProjectRepository(legacy_database_dsn)
+    runs = MeasurementRepository(legacy_database_dsn)
     p = projects.create(normalize_project(project()))
     run = runs.create(
         p["id"], snapshot(), {"model_calls": 1, "sentiment_calls": 1, "search_calls": 0}
@@ -101,16 +102,16 @@ def test_storage_snapshot_cancel_and_measurement_isolation(database_dsn):
     assert runs.get(run)["status"] == "cancelled"
 
     # A second repository object over the same database reads the same rows.
-    second = MeasurementRepository(database_dsn)
+    second = MeasurementRepository(legacy_database_dsn)
     stored = second.get(run)
     assert stored["status"] == "cancelled"
     assert stored["project_id"] == p["id"]
 
 
-def test_the_history_page_reads_a_whole_page_on_one_connection(database_dsn):
+def test_the_history_page_reads_a_whole_page_on_one_connection(legacy_database_dsn):
     """A page of measurements must not borrow one connection per row."""
-    projects = ProjectRepository(database_dsn)
-    runs = MeasurementRepository(database_dsn)
+    projects = ProjectRepository(legacy_database_dsn)
+    runs = MeasurementRepository(legacy_database_dsn)
     p = projects.create(normalize_project(project()))
     created = []
     for _ in range(3):
@@ -118,7 +119,7 @@ def test_the_history_page_reads_a_whole_page_on_one_connection(database_dsn):
         runs.finish(run, "completed")
         created.append(run)
 
-    pool = database.pool(database_dsn)
+    pool = database.pool(legacy_database_dsn)
     before = pool.get_stats()["requests_num"]
     page = runs.list_page(p["id"])
     borrowed = pool.get_stats()["requests_num"] - before
@@ -127,9 +128,9 @@ def test_the_history_page_reads_a_whole_page_on_one_connection(database_dsn):
     assert borrowed == 1
 
 
-def test_history_batches_cached_reports_and_preserves_cursor(database_dsn, monkeypatch):
-    runs = MeasurementRepository(database_dsn)
-    p = ProjectRepository(database_dsn).create(normalize_project(project()))
+def test_history_batches_cached_reports_and_preserves_cursor(legacy_database_dsn, monkeypatch):
+    runs = MeasurementRepository(legacy_database_dsn)
+    p = ProjectRepository(legacy_database_dsn).create(normalize_project(project()))
     created = []
     for i in range(5):
         run = runs.create(p["id"], snapshot(), {})
@@ -181,9 +182,9 @@ def test_history_batches_cached_reports_and_preserves_cursor(database_dsn, monke
     assert len(statements) == 1
 
 
-def test_history_batches_cache_misses_and_incompatible_measurements(database_dsn, monkeypatch):
-    runs = MeasurementRepository(database_dsn)
-    p = ProjectRepository(database_dsn).create(normalize_project(project()))
+def test_history_batches_cache_misses_and_incompatible_measurements(legacy_database_dsn, monkeypatch):
+    runs = MeasurementRepository(legacy_database_dsn)
+    p = ProjectRepository(legacy_database_dsn).create(normalize_project(project()))
 
     def create(saved_snapshot, status, day):
         run = runs.create(p["id"], saved_snapshot, {})
@@ -244,9 +245,9 @@ def test_history_batches_cache_misses_and_incompatible_measurements(database_dsn
     assert "previous_id" not in runs.get(last)["comparison"]
 
 
-def test_project_list_batches_active_progress_without_reading_reports(database_dsn, monkeypatch):
-    projects = ProjectRepository(database_dsn)
-    runs = MeasurementRepository(database_dsn)
+def test_project_list_batches_active_progress_without_reading_reports(legacy_database_dsn, monkeypatch):
+    projects = ProjectRepository(legacy_database_dsn)
+    runs = MeasurementRepository(legacy_database_dsn)
     settings = project(yandex_enabled=True)
     p = projects.create(normalize_project(settings))
     other = projects.create(normalize_project(project()))
@@ -284,7 +285,9 @@ def test_project_list_batches_active_progress_without_reading_reports(database_d
             return [SimpleNamespace(id="m1", name="Текущая модель")]
 
     connections = Connections()
-    service = ProjectService(projects, runs, connections)
+    from tests.legacy.project_service import ProjectService as LegacyProjectService
+
+    service = LegacyProjectService(projects, runs, connections)
     statements = []
     execute = database.Connection.execute
 
@@ -319,9 +322,9 @@ def test_project_list_batches_active_progress_without_reading_reports(database_d
     assert statements == []
 
 
-def test_history_skips_incompatible_comparisons(database_dsn):
-    projects = ProjectRepository(database_dsn)
-    runs = MeasurementRepository(database_dsn)
+def test_history_skips_incompatible_comparisons(legacy_database_dsn):
+    projects = ProjectRepository(legacy_database_dsn)
+    runs = MeasurementRepository(legacy_database_dsn)
     p = projects.create(normalize_project(project()))
     first = runs.create(p["id"], snapshot(), {})
     runs.finish(first, "completed")
@@ -370,9 +373,9 @@ def test_report_denominators_unknown_and_comparison():
     assert compare_measurements(current, current)["visibility_delta"] is None
 
 
-def test_worker_checks_cartesian_pairs_and_preserves_sentiment_failures(database_dsn):
-    projects = ProjectRepository(database_dsn)
-    runs = MeasurementRepository(database_dsn)
+def test_worker_checks_cartesian_pairs_and_preserves_sentiment_failures(legacy_database_dsn):
+    projects = ProjectRepository(legacy_database_dsn)
+    runs = MeasurementRepository(legacy_database_dsn)
     queries = [{"text": f"Запрос {i}", "category": None} for i in range(15)]
     p = project(queries=queries, connection_ids=[f"m{i}" for i in range(5)])
     saved = projects.create(normalize_project(p))
@@ -431,9 +434,9 @@ def test_project_api_keeps_history_and_refuses_unconfigured_start(client, settin
     assert updated.status_code == 200 and updated.json()["connections"] == expected_connections
     legacy = client.put(f"/api/v1/projects/{id}", json={**payload, "connection_ids": ["catalog:mistral"]})
     assert legacy.status_code == 400
-    assert client.get(f"/api/v1/projects/{id}/measurements").json()["items"] == []
-    assert client.post(f"/api/v1/projects/{id}/measurements").status_code == 409
-    assert client.get(f"/api/v1/projects/{id}/measurements").json()["items"] == []
+    assert client.get(f"/api/v1/projects/{id}/executions").json()["items"] == []
+    assert client.post(f"/api/v1/projects/{id}/measurements").status_code == 404
+    assert client.get(f"/api/v1/projects/{id}/executions").json()["items"] == []
     assert client.delete(f"/api/v1/projects/{id}").status_code == 204
 
 
@@ -446,12 +449,12 @@ def test_create_brand_and_site_only(client):
     assert p["name"] == "Додопицца"
     assert p["queries"] == [] and p["connections"] == []
     assert "connection_ids" not in p
-    assert client.post(f"/api/v1/projects/{p['id']}/measurements").status_code == 409
+    assert client.post(f"/api/v1/projects/{p['id']}/measurements").status_code == 404
 
 
-def test_cancelled_deleted_measurement_closes_unstarted_clients(database_dsn):
-    projects = ProjectRepository(database_dsn)
-    runs = MeasurementRepository(database_dsn)
+def test_cancelled_deleted_measurement_closes_unstarted_clients(legacy_database_dsn):
+    projects = ProjectRepository(legacy_database_dsn)
+    runs = MeasurementRepository(legacy_database_dsn)
     p = projects.create(normalize_project(project()))
     id = runs.create(p["id"], snapshot(), {})
     runs.cancel(id)
@@ -477,9 +480,9 @@ def test_cancelled_deleted_measurement_closes_unstarted_clients(database_dsn):
     assert provider.closed
 
 
-def test_project_alias_is_counted_in_measurement(database_dsn):
-    projects = ProjectRepository(database_dsn)
-    runs = MeasurementRepository(database_dsn)
+def test_project_alias_is_counted_in_measurement(legacy_database_dsn):
+    projects = ProjectRepository(legacy_database_dsn)
+    runs = MeasurementRepository(legacy_database_dsn)
     p = normalize_project(
         project(brand_description="Сеть пиццерий", brand_aliases=["Додошка", "dodo"])
     )
@@ -521,11 +524,11 @@ def test_generation_proposes_fields_without_saving_or_starting(database_dsn):
     assert value["kind"] == "description"
 
 
-def test_completed_summary_matches_raw_report_and_skips_recalculation(database_dsn, monkeypatch):
+def test_completed_summary_matches_raw_report_and_skips_recalculation(legacy_database_dsn, monkeypatch):
     from app.domain import measurement_report
 
-    runs = MeasurementRepository(database_dsn)
-    p = ProjectRepository(database_dsn).create(normalize_project(project()))
+    runs = MeasurementRepository(legacy_database_dsn)
+    p = ProjectRepository(legacy_database_dsn).create(normalize_project(project()))
     id = runs.create(p["id"], snapshot(), {})
     runs.save_answer(id, (0, "m1"), SeoAnswer("Додопицца", "text", "not_requested", (), (), "test", None))
     runs.finish(id, "completed")
@@ -545,9 +548,9 @@ def test_completed_summary_matches_raw_report_and_skips_recalculation(database_d
         assert db.execute("SELECT 1 FROM measurement_summaries WHERE measurement_id=?", (id,)).fetchone() is None
 
 
-def test_summary_backfill_missing_and_stale(database_dsn):
-    runs = MeasurementRepository(database_dsn)
-    p = ProjectRepository(database_dsn).create(normalize_project(project()))
+def test_summary_backfill_missing_and_stale(legacy_database_dsn):
+    runs = MeasurementRepository(legacy_database_dsn)
+    p = ProjectRepository(legacy_database_dsn).create(normalize_project(project()))
     first = runs.create(p["id"], snapshot(), {})
     runs.finish(first, "completed")
     second = runs.create(p["id"], snapshot(), {})
@@ -568,13 +571,13 @@ def test_summary_backfill_missing_and_stale(database_dsn):
 
 
 @pytest.mark.parametrize("terminal", ["completed", "cancelled", "failed", "interrupted"])
-def test_progress_matches_full_report_without_loading_evidence(client, database_dsn, monkeypatch, terminal):
-    runs = MeasurementRepository(database_dsn)
+def test_progress_matches_full_report_without_loading_evidence(client, legacy_database_dsn, monkeypatch, terminal):
+    runs = MeasurementRepository(legacy_database_dsn)
     p = normalize_project(project(
         queries=[{"text": "a"}, {"text": "b"}, {"text": "c"}],
         brand_aliases=["Пиццерия"], yandex_enabled=True,
     ))
-    pid = ProjectRepository(database_dsn).create(p)["id"]
+    pid = ProjectRepository(legacy_database_dsn).create(p)["id"]
     mid = runs.create(pid, snapshot(p), {})
     path = f"/api/v1/measurements/{mid}/progress"
 
@@ -586,9 +589,7 @@ def test_progress_matches_full_report_without_loading_evidence(client, database_
                 pytest.fail("Progress must not compute the full report")
             patch.setattr(MeasurementRepository, "_snapshot", forbidden)
             patch.setattr(MeasurementRepository, "_compute_snapshot", forbidden)
-            response = client.get(path)
-            assert response.status_code == 200
-            assert response.json() == expected
+            assert runs.progress(mid) == expected
 
     check()
     runs.save_answer(mid, (0, "m1"), SeoAnswer(
@@ -633,7 +634,7 @@ def test_project_update_revision_contract(client):
     assert client.put(path, json={**payload, "expected_revision": revision}).status_code == 404
 
 
-def test_search_engines_round_trip_through_project_and_measurement_routes(client, database_dsn):
+def test_search_engines_round_trip_through_project_routes(client):
     collection = "/api/v1/projects"
     payload = {"brand": "Ромашка", "site_url": "https://example.com"}
     legacy_fields = {"yandex_enabled", "yandex_region", "yandex_depth"}
@@ -655,30 +656,7 @@ def test_search_engines_round_trip_through_project_and_measurement_routes(client
     assert updated.status_code == 200
     assert updated.json()["search_engines"] == []
 
-    # Historical settings and snapshots predate the HTTP schema and stay readable.
-    old_settings = normalize_project(project(yandex_enabled=True, yandex_region=225))
-    old_settings.pop("yandex_depth")
-    old_record = ProjectRepository(database_dsn).create(old_settings)
-    old_snapshot = snapshot(old_settings)
-    old_snapshot["yandex"] = {"region": 225, "mode": "async"}
-    run_id = MeasurementRepository(database_dsn).create(old_record["id"], old_snapshot, {})
-    historical_engine = {**engine, "depth": 10}
-    assert client.get(f"{collection}/{old_record['id']}").json()["search_engines"] == [historical_engine]
-    active = next(item for item in client.get(collection).json()["items"] if item["id"] == old_record["id"])
-    run_path = f"/api/v1/measurements/{run_id}"
-    assert active["active_measurement"] == client.get(run_path + "/progress").json()
-    for report in (
-        client.get(f"{collection}/{old_record['id']}/measurements").json()["items"][0],
-        client.get(run_path).json(),
-        client.post(run_path + "/cancel").json(),
-    ):
-        saved = report["snapshot"]
-        assert saved["search_engines"] == [{**historical_engine, "mode": "async"}]
-        assert saved["project"]["search_engines"] == [historical_engine]
-        assert "yandex" not in saved and not legacy_fields & saved["project"].keys()
-        assert "connection_ids" not in saved["project"]
-        assert saved["connections"][0]["connection_id"] == "m1"
-
+    # Imported historical snapshots are covered by the dedicated migration tests.
     for invalid in (
         {"yandex_enabled": True},
         {"search_engines": [{**engine, "provider": "unsupported"}]},

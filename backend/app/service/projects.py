@@ -1,4 +1,4 @@
-"""Project settings and active measurements."""
+"""Project settings and list projection."""
 
 from __future__ import annotations
 
@@ -14,7 +14,6 @@ from app.domain.project_types import (
 from app.domain.projects import normalize_project
 
 if TYPE_CHECKING:
-    from app.db.measurements import MeasurementRepository
     from app.db.projects import ProjectRepository
     from app.service.connections import ConnectionService
     from app.service.search_settings import SearchSettingsService
@@ -24,15 +23,10 @@ class ProjectService:
     def __init__(
         self,
         repository: ProjectRepository,
-        measurements: MeasurementRepository,
         connections: ConnectionService,
         search_settings: SearchSettingsService | None = None,
     ) -> None:
-        self.repository, self.measurements, self.connections = (
-            repository,
-            measurements,
-            connections,
-        )
+        self.repository, self.connections = repository, connections
 
         self.search_settings = search_settings
 
@@ -90,7 +84,6 @@ class ProjectService:
     def list_page(self, cursor: str | None = None, limit: int = 20) -> Page[ProjectSummary]:
         result = self.repository.list_page(cursor, limit)
         items = result["items"]
-        measurements = self.measurements.active_project_progress([p["id"] for p in items])
         names = self._connection_names() if any(p["connection_ids"] for p in items) else {}
         summaries: list[ProjectSummary] = []
         for p in items:
@@ -100,7 +93,7 @@ class ProjectService:
                     "name": p["name"],
                     "brand": p["brand"],
                     "site_url": p["site_url"],
-                    "active_measurement": measurements.get(p["id"]),
+                    "active_measurement": None,  # Deprecated response field; no legacy storage.
                     "connections": self.connection_labels(p["connection_ids"], names),
                 }
             )

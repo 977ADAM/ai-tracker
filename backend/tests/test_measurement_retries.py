@@ -12,9 +12,9 @@ from app.integrations.deepseek_web import DeepSeekWebClient
 from app.integrations.openai_chat import OpenAIChatClient
 from app.integrations.seo_llm import SeoLlmClient
 from app.integrations.yandex_search import YandexSearchGateway
-from app.service import measurement_worker
+from tests.legacy import measurement_worker
 from app.service.measurement_limits import MeasurementLimits
-from app.service.measurement_worker import MeasurementWorker
+from tests.legacy.measurement_worker import MeasurementWorker
 from tests.test_measurement_rates import Clock
 from tests.test_measurement_timeouts import Provider, RecordingRepository
 from tests.test_parallel_measurements import Classifier

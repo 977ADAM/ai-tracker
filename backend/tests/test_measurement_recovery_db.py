@@ -3,18 +3,18 @@
 import pytest
 
 from app.core.errors import RunConflict
-from app.db.measurements import MeasurementRepository
+from tests.legacy.measurement_repository import MeasurementRepository
 from app.db.projects import ProjectRepository
 from app.domain.projects import normalize_project
 from app.domain.seo_answer import SeoAnswer
 from tests.test_projects_measurements import project, snapshot
 
 
-def test_recovery_keeps_saved_answers_and_never_resets_sent(database_dsn):
-    repo = MeasurementRepository(database_dsn)
+def test_recovery_keeps_saved_answers_and_never_resets_sent(legacy_database_dsn):
+    repo = MeasurementRepository(legacy_database_dsn)
     settings = project(queries=[{"text": str(i), "category": None} for i in range(4)],
                        yandex_enabled=True)
-    p = ProjectRepository(database_dsn).create(normalize_project(settings))
+    p = ProjectRepository(legacy_database_dsn).create(normalize_project(settings))
     id = repo.create(p["id"], snapshot(settings), {})
     answer = SeoAnswer("Додопицца", "text", "not_requested", (), (), "test", None)
     assert repo.mark_sent(id, "model", (0, "m1"))
@@ -44,8 +44,8 @@ def test_recovery_keeps_saved_answers_and_never_resets_sent(database_dsn):
     assert repo.prepare_recovery(id) is None
 
 
-def test_engine_lock_rejects_second_session_and_releases_on_close(database_dsn):
-    repo = MeasurementRepository(database_dsn)
+def test_engine_lock_rejects_second_session_and_releases_on_close(legacy_database_dsn):
+    repo = MeasurementRepository(legacy_database_dsn)
     first = repo.acquire_engine_lock()
     try:
         with pytest.raises(RunConflict):

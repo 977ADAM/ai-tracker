@@ -1,6 +1,6 @@
-"""Opt-in standalone dispatcher for prompt attempts; not wired into lifespan yet.
+"""Dispatcher for prompt attempts.
 
-Use the legacy engine's exclusive session lock. Do not start both dispatchers.
+Use the shared exclusive session lock.
 The current implementation processes one claimed job at a time; a timed-out
 synchronous call keeps its lease and client until its actual thread exits.
 """
@@ -17,7 +17,7 @@ from app.domain.sentiment import PROMPT_VERSION, SYSTEM, parse_sentiment, sentim
 from app.domain.seo_answer import SeoConnectionSnapshot, answer_from_dict
 from app.integrations.sentiment import LlmSentimentClassifier
 from app.service.async_database import run_db
-from app.service.measurement_worker import ProviderCall, close_provider, consume_result, external_error
+from app.service.provider_calls import ProviderCall, close_provider, consume_result, external_error
 
 
 class PromptExecutionWorker:
@@ -40,21 +40,11 @@ class PromptExecutionWorker:
         self._deferred = set()
         self._next = 0
 
-    @classmethod
-    def from_measurements(cls, repository, measurements):
-        """Reuse configured limits, adapters and usage tracker, not the legacy loop."""
-        worker = measurements.worker
-        return cls(repository, measurements.repository, measurements.connections,
-                   measurements.seo_settings, measurements.search_settings,
-                   measurements.provider_factory, usage=worker.usage, limits=worker.limits,
-                   model_timeout=worker.model_timeout, sentiment_timeout=worker.sentiment_timeout,
-                   search_timeout=worker.search_timeout)
-
-    async def run(self, stop, *, ready=None, require_legacy_drained=False):
+    async def run(self, stop, *, ready=None, require_prompt_schema=False):
         """Explicit owner lifecycle. A DB failure stops dispatch, never resends.
 
-        The caller must pass the measurement repository for the same database
-        and stop the old engine first. Stop is cooperative; no new work is
+        The engine-lock repository must refer to the same database.
+        The production runtime requires the final migrated schema. Stop is cooperative; no new work is
         claimed once it is observed. A subsequent run performs recovery.
         """
         if self._running:
@@ -69,8 +59,8 @@ class PromptExecutionWorker:
 
         try:
             self._lock = await run_db(self.engine_repository.acquire_engine_lock, on_cancel=release_cancelled)
-            if require_legacy_drained:
-                await run_db(self.repository.require_legacy_drained)
+            if require_prompt_schema:
+                await run_db(self.repository.require_prompt_schema)
             await run_db(partial(self.repository.recover_uncertain, resume_search=True))
             if ready is not None:
                 ready.set()

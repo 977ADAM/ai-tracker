@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from app.core.errors import RunConflict
-from app.db.measurements import MeasurementRepository
+from tests.legacy.measurement_repository import MeasurementRepository
 from app.db.projects import ProjectRepository
 from app.domain.projects import normalize_project
 from app.domain.seo_answer import SeoAnswer
@@ -38,10 +38,10 @@ def waits_for_lock(db, future):
         "delete",
     ],
 )
-def test_mutations_wait_for_terminal_measurement_transaction(database_dsn, operation):
+def test_mutations_wait_for_terminal_measurement_transaction(legacy_database_dsn, operation):
     projects, runs = (
-        ProjectRepository(database_dsn),
-        MeasurementRepository(database_dsn),
+        ProjectRepository(legacy_database_dsn),
+        MeasurementRepository(legacy_database_dsn),
     )
     p = projects.create(normalize_project(project(yandex_enabled=True)))
     m = runs.create(p["id"], snapshot(project(yandex_enabled=True)), {})
@@ -86,10 +86,10 @@ def test_mutations_wait_for_terminal_measurement_transaction(database_dsn, opera
         assert runs.get(m)["status"] == "cancelled"
 
 
-def test_start_serializes_with_project_deletion(database_dsn):
+def test_start_serializes_with_project_deletion(legacy_database_dsn):
     projects, runs = (
-        ProjectRepository(database_dsn),
-        MeasurementRepository(database_dsn),
+        ProjectRepository(legacy_database_dsn),
+        MeasurementRepository(legacy_database_dsn),
     )
     p = projects.create(normalize_project(project()))
     with ThreadPoolExecutor(max_workers=1) as executor:
@@ -103,8 +103,10 @@ def test_start_serializes_with_project_deletion(database_dsn):
         assert runs.get(future.result(timeout=5))["status"] == "running"
 
 
-def test_delete_rechecks_active_measurements_after_project_lock(database_dsn):
-    projects = ProjectRepository(database_dsn)
+def test_delete_rechecks_active_measurements_after_project_lock(legacy_database_dsn):
+    from tests.legacy.project_repository import ProjectRepository as LegacyProjectRepository
+
+    projects = LegacyProjectRepository(legacy_database_dsn)
     p = projects.create(normalize_project(project()))
     with ThreadPoolExecutor(max_workers=1) as executor:
         with projects.connection(True) as db:

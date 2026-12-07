@@ -45,7 +45,7 @@ def test_prompt_schedule_race_and_history(database_dsn):
     assert report['trigger_type'] == 'scheduled' and len(report['executions']) == 2
     with database.connect(database_dsn) as db:
         assert db.execute('SELECT count(*) FROM execution_batches').fetchone()[0] == 1
-        assert db.execute('SELECT count(*) FROM project_measurements').fetchone()[0] == 0
+        assert db.execute("SELECT to_regclass('project_measurements')").fetchone()[0] is None
         assert db.execute("SELECT count(*) FROM prompt_executions WHERE trigger_type='scheduled'").fetchone()[0] == 2
     assert queue.claim('model') is not None
 

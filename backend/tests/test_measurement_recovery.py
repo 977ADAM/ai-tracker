@@ -9,8 +9,8 @@ import pytest
 from app.domain.measurement_recovery import RecoveryPlan
 from app.domain.models import Connection
 from app.domain.sentiment import PROMPT_VERSION
-from app.service.measurement_worker import MeasurementWorker
-from app.service.measurements import MeasurementService
+from tests.legacy.measurement_worker import MeasurementWorker
+from tests.legacy.measurements import MeasurementService
 from tests.test_parallel_measurements import Repository, wait_thread
 
 

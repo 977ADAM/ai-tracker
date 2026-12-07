@@ -15,8 +15,8 @@ from app.domain.measurement_report import build_measurement_report
 from app.domain.projects import comparison_key, normalize_project
 from app.domain.search import SearchDocument, first_matching_result
 from app.integrations.yandex_search import YandexSearchGateway, parse_documents
-from app.service.measurement_worker import MeasurementWorker
-from app.service.measurements import MeasurementService
+from tests.legacy.measurement_worker import MeasurementWorker
+from tests.legacy.measurements import MeasurementService
 from app.service.projects import ProjectService
 
 
@@ -91,7 +91,7 @@ class DepthContractTests(unittest.TestCase):
 
     def test_new_selection_requires_available_api_but_deselection_is_allowed(self):
         repo, settings = Mock(), Mock()
-        svc = ProjectService(repo, Mock(), Mock(), settings)
+        svc = ProjectService(repo, Mock(), settings)
         settings.enabled.return_value = False
         settings.gateway_snapshot.return_value = None
         with self.assertRaises(ConfigurationError):

@@ -45,7 +45,7 @@ def test_project_columns_preserve_settings_on_upgrade_and_downgrade():
             assert row["brand"] == settings["brand"]
             assert row["queries"] == settings["queries"]
             assert row["connection_ids"] == settings["connection_ids"]
-        migrate(dsn, "upgrade", "head")
+        migrate(dsn, "upgrade", "0018_prompt_schedule")
         repository = ProjectRepository(dsn)
         stored = repository.get("p1")
         assert {**stored, "queries": [{k: q[k] for k in ("text", "category", "group")} for q in stored["queries"]]} == settings | metadata
@@ -58,7 +58,7 @@ def test_project_columns_preserve_settings_on_upgrade_and_downgrade():
             row = db.execute("SELECT * FROM projects WHERE id=?", ("p1",)).fetchone()
             assert json.loads(row["input_json"]) == settings | {"brand": "Новая Ромашка"}
             assert row["revision"] == updated["revision"] == 8
-        migrate(dsn, "upgrade", "head")
+        migrate(dsn, "upgrade", "0018_prompt_schedule")
         restored = repository.get("p1")
         # Downgrading below 0013 preserves active content but discards identities.
         assert {**restored, "queries": settings["queries"]} == {**updated, "queries": settings["queries"]}

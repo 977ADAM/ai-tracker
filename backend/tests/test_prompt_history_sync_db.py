@@ -82,11 +82,10 @@ def test_final_sync_refuses_live_engine_and_active_legacy_measurements():
 
 def test_imported_measurement_cannot_be_deleted_through_legacy_repository():
     from app.core.errors import RunConflict
-    from app.db.measurements import MeasurementRepository
-    from app.db.prompt_executions import PromptExecutionRepository
+    from tests.legacy.measurement_repository import MeasurementRepository
 
     with temporary_schema(BASE_DSN) as dsn:
-        migrate(dsn, 'upgrade', 'head')
+        migrate(dsn, 'upgrade', '0018_prompt_schedule')
         with database.connect(dsn) as db:
             _project(db)
             _measurement(db, 'imported', [{'text': 'Existing'}])
@@ -102,14 +101,13 @@ def test_imported_measurement_cannot_be_deleted_through_legacy_repository():
                 _measurement(db, 'not-imported', [{'text': 'Existing'}])
                 db.commit()
             legacy.delete('not-imported')
-            PromptExecutionRepository(dsn).require_legacy_drained()
             assert run_sync(engine, apply=False)['history']['batches'] == 1
 
             # Detect corruption caused by a previous version or direct SQL.
             with database.connect(dsn) as db:
                 db.execute("DELETE FROM project_measurements WHERE id='imported'")
                 db.commit()
-            with pytest.raises(RunConflict, match='Исходный замер'):
-                PromptExecutionRepository(dsn).require_legacy_drained()
+            with pytest.raises(RuntimeError, match='deleted'):
+                run_sync(engine, apply=False)
         finally:
             engine.dispose()

@@ -4,8 +4,8 @@ from contextlib import nullcontext
 from dataclasses import replace
 
 from app.core.errors import ValidationError
-from app.db.analytics import AnalyticsFilter, AnalyticsRepository
-from app.db.measurements import SUMMARY_METRIC_VERSION
+from tests.legacy.analytics_repository import AnalyticsFilter, AnalyticsRepository
+from tests.legacy.measurement_repository import SUMMARY_METRIC_VERSION
 from app.domain.analytics import (
     ANALYTICS_VERSION,
     Rollup,

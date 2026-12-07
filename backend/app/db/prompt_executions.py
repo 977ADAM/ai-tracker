@@ -436,19 +436,17 @@ class PromptExecutionRepository(ProjectStorage):
                 self._refresh(db, execution_id)
             return len(affected)
 
-    def require_legacy_drained(self):
-        # Called only while owning the shared measurement engine session lock.
+    def require_prompt_schema(self):
+        # Migration 0019 is online and transactional; its success is the proof
+        # of reconciliation. Never run on a partially upgraded database.
         with self.connection() as db:
-            if db.execute("SELECT 1 FROM project_measurements WHERE status IN ('queued','running') LIMIT 1").fetchone():
-                raise RunConflict('Сначала завершите или отмените старые замеры')
-            if db.execute("""SELECT 1 FROM project_measurements m
-                LEFT JOIN execution_batches b ON b.legacy_measurement_id=m.id
-                WHERE b.id IS NULL LIMIT 1""").fetchone():
-                raise RunConflict('Сначала перенесите новые исторические замеры')
-            if db.execute("""SELECT 1 FROM execution_batches b
-                LEFT JOIN project_measurements m ON m.id=b.legacy_measurement_id
-                WHERE b.legacy_imported AND m.id IS NULL LIMIT 1""").fetchone():
-                raise RunConflict('Исходный замер перенесённой истории удалён; выполните сверку перед переключением')
+            row = db.execute("""SELECT EXISTS (SELECT 1 FROM alembic_version WHERE version_num='0019_drop_measurement_storage')
+                AND to_regclass('project_measurements') IS NULL
+                AND to_regclass('project_model_rows') IS NULL
+                AND to_regclass('project_search_rows') IS NULL
+                AND to_regclass('measurement_summaries') IS NULL AS ready""").fetchone()
+            if not row or not row['ready']:
+                raise RunConflict('Обновите базу данных до миграции 0019')
 
     @staticmethod
     def _summary(row):

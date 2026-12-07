@@ -21,7 +21,7 @@ from app.domain.sentiment import PROMPT_VERSION, SentimentResult
 from app.domain.seo_answer import SeoAnswer, SeoConnectionSnapshot
 from app.service.async_database import run_db
 from app.service.measurement_limits import MeasurementLimits
-from app.service.measurements import MeasurementService
+from tests.legacy.measurements import MeasurementService
 
 ENDPOINT = "https://example.invalid/api"
 BRAND = "Synthetic Brand"
@@ -354,13 +354,13 @@ async def restart_case(dsn, repo, projects, *, fixture_factory=Synthetic, usage=
 
 
 def execute_phase(url, args, phase):
-    from app.db.measurements import MeasurementRepository
+    from tests.legacy.measurement_repository import MeasurementRepository
     from app.db.projects import ProjectRepository
     from tests.foundation_benchmark import migrate, temporary_schema
 
     # Fresh migrated schema per mode: neither mode inherits the other's history.
     with temporary_schema(url) as dsn:
-        migrate(dsn, "upgrade", "head")
+        migrate(dsn, "upgrade", "0018_prompt_schedule")
         repo, projects = MeasurementRepository(dsn), ProjectRepository(dsn)
         if phase == "restart":
             return asyncio.run(restart_case(dsn, repo, projects))

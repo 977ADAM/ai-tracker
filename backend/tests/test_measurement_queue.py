@@ -7,7 +7,7 @@ import pytest
 
 from app.core.config import Settings
 from app.domain.models import Connection
-from app.service.measurements import MeasurementService
+from tests.legacy.measurements import MeasurementService
 
 
 class QueueRepository:

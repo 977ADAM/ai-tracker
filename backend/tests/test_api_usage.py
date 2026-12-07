@@ -21,7 +21,7 @@ from app.integrations.openai_chat import OpenAIChatClient
 from app.integrations.seo_llm import SeoLlmClient
 from app.integrations.yandex_search import YandexSearchGateway
 from app.service.api_usage import UsageTracker
-from app.service.measurement_worker import MeasurementWorker
+from tests.legacy.measurement_worker import MeasurementWorker
 from app.service.project_generation import ProjectGenerationService
 from tests.test_measurement_recovery import recovery_plan
 from tests.test_parallel_measurements import Repository, wait_thread

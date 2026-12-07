@@ -13,7 +13,7 @@ from app.integrations.deepseek_web import DeepSeekWebClient
 from app.integrations.openai_chat import OpenAIChatClient
 from app.integrations.seo_llm import SeoLlmClient
 from app.integrations.yandex_search import YandexSearchGateway
-from app.service.measurement_worker import MeasurementWorker
+from tests.legacy.measurement_worker import MeasurementWorker
 from tests.test_parallel_measurements import Classifier, Repository, wait_thread
 
 

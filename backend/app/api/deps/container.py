@@ -6,7 +6,7 @@ whole object graph of the application can be assembled — and replaced in tests
 without starting a server.
 
 The application is an AI tracker: a company is one project, and every durable
-row (a measurement snapshot) belongs to that project in one PostgreSQL database.
+row (a prompt execution or result) belongs to that project in one PostgreSQL database.
 """
 
 from __future__ import annotations
@@ -17,11 +17,10 @@ from pathlib import Path
 import httpx
 
 from app.core.config import Settings
-from app.db.analytics import AnalyticsRepository
 from app.db.api_usage import ApiUsageRepository
 from app.db.budgets import BudgetRepository
 from app.db.connections import ConnectionRepository
-from app.db.measurements import MeasurementRepository
+from app.db.engine_lock import EngineLockRepository
 from app.db.pricing import PricingRepository
 from app.db.projects import ProjectRepository
 from app.db.prompt_executions import PromptExecutionRepository
@@ -35,12 +34,11 @@ from app.db.usage_reports import UsageReportRepository
 from app.domain.providers import ProviderFactory
 from app.domain.search import SearchGateway
 from app.integrations.seo_answer import build_seo_answer_provider
-from app.service.analytics import AnalyticsService
 from app.service.api_usage import UsageTracker
 from app.service.config import ConfigService
 from app.service.connections import ConnectionService, catalog_connection
 from app.service.measurement_limits import MeasurementLimits
-from app.service.measurements import MeasurementService
+from app.service.prompt_preparation import PromptPreparation
 from app.service.project_generation import ProjectGenerationService
 from app.service.projects import ProjectService
 from app.service.prompt_executions import PromptExecutionService
@@ -72,13 +70,11 @@ class Container:
     seo_settings: SeoSettingsService
     projects: ProjectService
     project_generation: ProjectGenerationService
-    measurements: MeasurementService
     scheduler: Scheduler
     schedules: ScheduleSettingsService
     pricing: PricingRepository
     usage_reports: UsageReportRepository
     budgets: BudgetRepository
-    analytics: AnalyticsService
     prompt_analytics: PromptAnalyticsRepository
     prompt_executions: PromptExecutionService
     prompt_runtime: PromptRuntime
@@ -140,34 +136,34 @@ def build_container(
     if seo_settings_service is None:
         # The service-LLM settings service shares the app's HTTP client and
         # resolves its values lazily, so a settings change is visible to the
-        # next measurement or generation request.
+        # next execution or generation request.
         seo_settings_service = SeoSettingsService(seo_settings_repository, search_client, usage)
 
     project_repository = ProjectRepository(settings.database_url)
-    measurement_repository = MeasurementRepository(settings.database_url)
-    measurements = MeasurementService(
-        measurement_repository, project_repository, connections, seo_settings_service,
-        search_settings,
-        lambda snapshot, key: build_seo_answer_provider(snapshot, key, settings, text_factory=provider_factory),
-        max_active=settings.measurement_max_active,
-        usage=usage,
-        parallel_models=settings.measurement_parallel_models,
+    engine_repository = EngineLockRepository(settings.database_url)
+    preparation = PromptPreparation(project_repository, connections, seo_settings_service, search_settings)
+    limits = MeasurementLimits(
+        models=settings.measurement_global_models,
+        per_connection=settings.measurement_per_connection,
+        sentiment=settings.measurement_global_sentiment,
+        search=settings.measurement_global_search,
+        rates=settings.measurement_rates,
+    )
+
+    def provider_factory_for_execution(snapshot, key):
+        return build_seo_answer_provider(snapshot, key, settings, text_factory=provider_factory)
+
+    projects = ProjectService(project_repository, connections, search_settings)
+    schedule_repository = ScheduleRepository(settings.database_url)
+    prompt_repository = PromptExecutionRepository(settings.database_url)
+    prompt_service = PromptExecutionService(prompt_repository, project_repository, preparation.prepare_start)
+    prompt_runtime = PromptRuntime(PromptExecutionWorker(
+        prompt_repository, engine_repository, connections, seo_settings_service,
+        search_settings, provider_factory_for_execution, usage=usage, limits=limits,
         model_timeout=settings.measurement_model_timeout,
         sentiment_timeout=settings.measurement_sentiment_timeout,
         search_timeout=settings.measurement_search_timeout,
-        limits=MeasurementLimits(
-            models=settings.measurement_global_models,
-            per_connection=settings.measurement_per_connection,
-            sentiment=settings.measurement_global_sentiment,
-            search=settings.measurement_global_search,
-            rates=settings.measurement_rates,
-        ),
-    )
-    projects = ProjectService(project_repository, measurement_repository, connections, search_settings)
-    schedule_repository = ScheduleRepository(settings.database_url)
-    prompt_repository = PromptExecutionRepository(settings.database_url)
-    prompt_service = PromptExecutionService(prompt_repository, project_repository, measurements.prepare_start)
-    prompt_runtime = PromptRuntime(PromptExecutionWorker.from_measurements(prompt_repository, measurements))
+    ))
     return Container(
         settings=settings,
         repository=repository,
@@ -180,14 +176,12 @@ def build_container(
         seo_settings=seo_settings_service,
         projects=projects,
         project_generation=ProjectGenerationService(project_repository, seo_settings_service, usage),
-        measurements=measurements,
-        scheduler=Scheduler(schedule_repository, measurements,
+        scheduler=Scheduler(schedule_repository, preparation,
                             enabled=settings.scheduler_enabled,
                             prompt_runtime=prompt_runtime),
         pricing=PricingRepository(settings.database_url),
         usage_reports=UsageReportRepository(settings.database_url),
         budgets=BudgetRepository(settings.database_url),
-        analytics=AnalyticsService(AnalyticsRepository(settings.database_url)),
         prompt_analytics=PromptAnalyticsRepository(settings.database_url),
         prompt_executions=prompt_service,
         prompt_runtime=prompt_runtime,

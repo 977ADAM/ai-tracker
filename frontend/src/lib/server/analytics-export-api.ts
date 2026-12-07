@@ -3,7 +3,7 @@ import { validateAnalyticsPath } from './analytics-api';
 import { exportFormat, exportMaxBytes, exportMediaTypes } from '$lib/analytics-export-types';
 
 export const analyticsExportRoute =
-  /^\/api\/v1\/projects\/([a-zA-Z0-9_-]{1,100})\/analytics\/(export|prompt-export)$/;
+  /^\/api\/v1\/projects\/([a-zA-Z0-9_-]{1,100})\/analytics\/(prompt-export)$/;
 
 /** Export accepts the same filters as overview, plus one explicit format. */
 export function validateAnalyticsExportPath(path: string, method: string) {

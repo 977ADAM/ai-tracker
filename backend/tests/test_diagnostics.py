@@ -15,7 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.api.diagnostics import RequestDiagnosticsMiddleware
 from app.api.errors import unhandled_error_handler
 from app.core import diagnostics
-from app.service.measurement_worker import MeasurementWorker
+from tests.legacy.measurement_worker import MeasurementWorker
 
 
 def test_thresholds_are_configurable_and_invalid_values_use_defaults():
@@ -135,7 +135,7 @@ def test_worker_logs_duration_even_when_already_cancelled(caplog):
         event = asyncio.Event()
         event.set()
         await MeasurementWorker(None).run("test-measurement", event, {}, None)
-    with caplog.at_level(logging.INFO, logger="app.service.measurement_worker"):
+    with caplog.at_level(logging.INFO, logger="tests.legacy.measurement_worker"):
         asyncio.run(run())
     assert "measurement_worker measurement_id=test-measurement" in caplog.text
     assert "duration_ms=" in caplog.text
