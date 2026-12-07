@@ -179,7 +179,7 @@ def test_upgrade_preserves_measurements_and_downgrade_refuses_new_history():
             original = {table: db.execute(f"SELECT * FROM {table}").fetchall() for table in (
                 "project_measurements", "project_model_rows", "project_search_rows",
             )}
-        migrate(dsn, "upgrade", "head")
+        migrate(dsn, "upgrade", "0014_prompt_executions")
         with database.connect(dsn) as db:
             for table, rows in original.items():
                 assert db.execute(f"SELECT * FROM {table}").fetchall() == rows
@@ -189,7 +189,7 @@ def test_upgrade_preserves_measurements_and_downgrade_refuses_new_history():
             assert db.execute("SELECT to_regclass('prompt_executions')").fetchone()[0] is None
             for table, rows in original.items():
                 assert db.execute(f"SELECT * FROM {table}").fetchall() == rows
-        migrate(dsn, "upgrade", "head")
+        migrate(dsn, "upgrade", "0014_prompt_executions")
         with database.connect(dsn) as db:
             _execution(db, "p", p)
             db.commit()
