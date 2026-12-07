@@ -165,6 +165,16 @@ citation_metric = _citation_metric
 source_counts = _source_counts
 
 
+def brand_mention_paragraph(text: str, company_name: str, host: str,
+                            aliases=(), include_subdomains=True) -> int | None:
+    """One-based first mention paragraph, not a recommendation rank."""
+    return next((i for i, paragraph in enumerate(_paragraphs(text), 1)
+                 if any(mentions_phrase(paragraph, name) for name in (company_name, *aliases))
+                 or mentions_project_domain(paragraph, {
+                     "site_url": "https://" + host, "include_subdomains": include_subdomains,
+                 })), None)
+
+
 def brand_position_with_aliases(
     rows, connection_id, company_name, host, candidate_hosts, aliases=(), include_subdomains=True
 ):
@@ -177,18 +187,7 @@ def brand_position_with_aliases(
     counts = {k: 0 for k in ("first", "early", "late", "absent")}
     ahead_total = ahead = 0
     for row in answered:
-        paragraphs = _paragraphs(row.answer)
-        number = next(
-            (
-                i
-                for i, p in enumerate(paragraphs, 1)
-                if any(mentions_phrase(p, n) for n in (company_name, *aliases))
-                or mentions_project_domain(
-                    p, {"site_url": "https://" + host, "include_subdomains": include_subdomains}
-                )
-            ),
-            None,
-        )
+        number = brand_mention_paragraph(row.answer, company_name, host, aliases, include_subdomains)
         key = "absent" if number is None else "first" if number == 1 else "early" if number <= 3 else "late"
         counts[key] += 1
         rivals = [
