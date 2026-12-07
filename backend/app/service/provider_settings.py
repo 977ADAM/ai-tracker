@@ -9,6 +9,7 @@ from app.core.errors import ConfigurationError, ProviderError, ValidationError
 from app.db.provider_catalog import CatalogEntry, CatalogRepository
 from app.domain.api_usage import provider_host
 from app.domain.connections import api_key_from_payload
+from app.domain.providers import CatalogProvider
 from app.integrations.provider_catalog import (
     PROVIDERS,
     CatalogModel,
@@ -133,9 +134,11 @@ class ProviderSettingsService:
             entry.provider_id, entry.model, key, entry.folder_id, entry.web_search,
         )
         try:
-            answer = provider.answer(
-                "Какой сегодня день по UTC?" if entry.web_search else "Ответь одним словом: ОК."
-            )
+            prompt = "Какой сегодня день по UTC?" if entry.web_search else "Ответь одним словом: ОК."
+            if entry.provider_id == CatalogProvider.GOOGLE_AI_OVERVIEWS:
+                # This query triggers an overview in the OpenWeb Ninja API example.
+                prompt = "how does a heat pump work"
+            answer = provider.answer(prompt)
             if entry.web_search and answer.search_status != "completed":
                 raise ProviderError("API не подтвердил выполнение интернет-поиска", kind="payload")
         finally:

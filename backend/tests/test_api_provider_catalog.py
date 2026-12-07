@@ -24,8 +24,12 @@ def test_catalog_is_fixed_and_rejects_custom_fields(client):
     response = client.get('/api/v1/settings/providers')
     assert response.status_code == 200
     assert [entry['id'] for entry in response.json()] == [
-        'openai', 'google', 'deepseek', 'anthropic', 'xai', 'perplexity', 'yandex', 'mistral',
+        'openai', 'google', 'google-ai-overviews', 'deepseek', 'anthropic',
+        'xai', 'perplexity', 'yandex', 'yandex-gensearch', 'mistral',
     ]
+    assert {
+        entry['id']: entry['name'] for entry in response.json() if entry['id'] in ('yandex', 'yandex-gensearch')
+    } == {'yandex': 'Алиса AI в Чате', 'yandex-gensearch': 'Алиса AI в Поиске'}
     assert all(not entry['configured'] and 'api_key' not in entry for entry in response.json())
     assert client.post('/api/v1/providers', json={'endpoint': 'https://other.example'}).status_code == 405
     assert client.put('/api/v1/settings/providers/other', json={'model': 'text'}).status_code == 400
@@ -125,6 +129,100 @@ def test_connection_test_uses_unsaved_form_and_checks_search_evidence(client, mo
     factory.assert_called_with('openai', model, 'unsaved-key', None, False)
     assert answer_provider.close.call_count == 2
     assert client.get('/api/v1/providers').json() == []
+
+
+def test_google_ai_overviews_can_be_tested_and_saved_without_folder_id(client, monkeypatch):
+    respond = Mock(return_value=httpx.Response(200, json={
+        'status': 'OK',
+        'data': {
+            'search_returned_ai_overviews': True,
+            'text_parts': [{'type': 'paragraph', 'text': 'Test overview'}],
+            'reference_links': [],
+        },
+    }))
+    build = provider_settings.build_catalog_answer_provider
+    monkeypatch.setattr(provider_settings, 'build_catalog_answer_provider',
+                        lambda *args: build(*args, transport=httpx.MockTransport(respond)))
+    path = '/api/v1/settings/providers/google-ai-overviews'
+    credentials = {'api_key': 'mock-key'}
+    models = client.post(f'{path}/models', json=credentials)
+    assert models.status_code == 200 and models.json()[0]['id'] == 'ai-overviews'
+    respond.assert_not_called()
+
+    selection = {**credentials, 'model': 'ai-overviews', 'web_search': True}
+    assert client.post(f'{path}/test', json=selection).json() == {'ok': True}
+    assert respond.call_args.args[0].url.params['q'] == 'how does a heat pump work'
+    assert client.get('/api/v1/providers').json() == []
+    saved = client.put(path, json=selection)
+    assert saved.status_code == 200
+    assert saved.json()['name'] == 'Google Search AI Overviews'
+    assert saved.json()['requires_folder_id'] is False
+    assert saved.json()['connection_id'] == 'catalog:google-ai-overviews'
+    assert 'mock-key' not in saved.text
+
+
+def test_alice_in_search_can_be_tested_saved_and_used_in_a_measurement(make_client, monkeypatch):
+    endpoint = 'https://searchapi.api.cloud.yandex.net/v2/gen/search'
+    source_url = 'https://pizza.example/menu'
+    prompts = []
+
+    async def upstream(request):
+        assert request.url == endpoint
+        assert request.headers['authorization'] == 'Api-Key mock-key'
+        body = json.loads(request.content)
+        assert body['folderId'] == 'b1folder'
+        prompts.append(body['messages'][0]['content'])
+        return httpx.Response(200, json={
+            'message': {'content': 'Пиццерия', 'role': 'ROLE_ASSISTANT'},
+            'sources': [{'url': source_url, 'title': 'Меню', 'used': True}],
+            'searchQueries': [{'text': 'Пицца', 'reqId': 'request-id'}],
+        })
+
+    build = seo_answer.build_catalog_answer_provider
+
+    def build_with_mock(*args):
+        return build(*args, transport=httpx.MockTransport(upstream))
+
+    monkeypatch.setattr(provider_settings, 'build_catalog_answer_provider', build_with_mock)
+    monkeypatch.setattr(seo_answer, 'build_catalog_answer_provider', build_with_mock)
+    judge = Mock(endpoint='https://judge.example/v1/chat/completions', model='judge')
+    judge.complete = AsyncMock(return_value={'label': 'neutral', 'evidence': 'Пиццерия'})
+    with make_client(seo_settings_service=Mock(build_client=Mock(return_value=judge))) as running:
+        path = '/api/v1/settings/providers/yandex-gensearch'
+        credentials = {'api_key': 'mock-key', 'folder_id': 'b1folder'}
+        options = running.post(f'{path}/models', json=credentials)
+        assert options.status_code == 200 and options.json()[0]['id'] == 'gensearch'
+        assert prompts == []
+        selection = {**credentials, 'model': 'gensearch', 'web_search': True}
+        assert running.post(f'{path}/test', json=selection).json() == {'ok': True}
+        assert running.put(path, json={**selection, 'web_search': False}).status_code == 400
+        saved = running.put(path, json=selection)
+        assert saved.status_code == 200
+        assert saved.json()['connection_id'] == 'catalog:yandex-gensearch'
+        assert saved.json()['requires_folder_id'] is True
+        assert 'mock-key' not in saved.text
+
+        query = 'Где заказать пиццу?'
+        created = running.post('/api/v1/projects', json={
+            'brand': 'Пиццерия', 'site_url': 'https://pizza.example',
+            'queries': [{'text': query}], 'connections': [{'connection_id': saved.json()['connection_id']}],
+        })
+        assert created.status_code == 201
+        started = running.post(f"/api/v1/projects/{created.json()['id']}/measurements")
+        assert started.status_code == 202
+        report_path = f"/api/v1/measurements/{started.json()['id']}"
+        deadline = monotonic() + 5
+        while monotonic() < deadline:
+            report = running.get(report_path).json()
+            if report['status'] == 'completed':
+                break
+            sleep(0.01)
+        assert report['status'] == 'completed' and report['aggregates']['successful'] == 1
+        assert report['snapshot']['connections'][0]['provider_id'] == 'yandex-gensearch'
+        [answer] = running.get(f'{report_path}/rows?kind=model').json()['items']
+        assert answer['citations'][0]['url'] == source_url
+        assert answer['evidence']['search_queries'] == ['Пицца']
+        assert len(prompts) == 2 and prompts[1] == query
 
 
 def test_catalog_measurement_uses_frozen_settings_and_records_search_cost(

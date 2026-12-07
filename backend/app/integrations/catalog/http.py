@@ -42,7 +42,7 @@ def counter(value: object) -> int | None:
 async def request_json(
     client: httpx.AsyncClient, method: str, url: str, headers: Mapping[str, str],
     *, timeout: float, params: Mapping[str, str] | None = None,
-    body: dict[str, Any] | None = None,
+    body: dict[str, Any] | None = None, allow_single_array_result: bool = False,
 ) -> dict[str, Any]:
     try:
         async with asyncio.timeout(timeout), client.stream(
@@ -67,6 +67,8 @@ async def request_json(
                 if len(data) > MAX_RESPONSE_BYTES:
                     raise invalid()
             payload = json.loads(data, parse_float=Decimal)
+            if allow_single_array_result and isinstance(payload, list) and len(payload) == 1:
+                payload = payload[0]
             if not isinstance(payload, dict):
                 raise invalid()
             return payload

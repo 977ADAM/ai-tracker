@@ -19,6 +19,8 @@ from app.integrations.catalog.answers import (
     chat_answer,
     claude_answer,
     gemini_answer,
+    gensearch_answer,
+    google_ai_overviews_answer,
     mistral_search_answer,
     openai_search_chat_answer,
     responses_answer,
@@ -33,8 +35,8 @@ from app.integrations.catalog.http import (
 from app.integrations.openai_web import ENDPOINT as OPENAI_RESPONSES
 from app.integrations.openai_web import OpenAIWebClient
 
-Auth = Literal["bearer", "anthropic", "google", "yandex"]
-Protocol = Literal["chat", "claude", "gemini", "responses"]
+Auth = Literal["bearer", "anthropic", "google", "yandex", "yandex-search", "openwebninja"]
+Protocol = Literal["chat", "claude", "gemini", "responses", "gensearch", "google-ai-overviews"]
 Pagination = Literal["none", "claude", "gemini"]
 SearchPolicy = Callable[[str], tuple[SearchMode, str | None]]
 
@@ -43,11 +45,13 @@ RESPONSES = "/responses"
 MODELS = "/models"
 OPENAI_BASE = OPENAI_RESPONSES.removesuffix(RESPONSES)
 GOOGLE_BASE = "https://generativelanguage.googleapis.com/v1beta"
+GOOGLE_AI_OVERVIEWS_ENDPOINT = "https://api.openwebninja.com/ai-overviews/ai-overviews"
 DEEPSEEK_BASE = "https://api.deepseek.com"
 ANTHROPIC_BASE = "https://api.anthropic.com/v1"
 XAI_BASE = "https://api.x.ai/v1"
 PERPLEXITY_BASE = "https://api.perplexity.ai/v1"
 YANDEX_BASE = "https://ai.api.cloud.yandex.net/v1"
+YANDEX_GENSEARCH_ENDPOINT = "https://searchapi.api.cloud.yandex.net/v2/gen/search"
 MISTRAL_BASE = "https://api.mistral.ai/v1"
 NO_REQUIRED_SEARCH = "Для этой модели API не поддерживает обязательный веб-поиск"
 MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -69,12 +73,13 @@ class ProviderSpec:
     id: CatalogProvider
     name: str
     endpoint: str
-    models_endpoint: str
+    models_endpoint: str | None
     protocol: Protocol
     search_policy: SearchPolicy
     auth: Auth = "bearer"
     pagination: Pagination = "none"
     search_endpoint: str | None = None
+    fixed_model: tuple[str, str] | None = None
 
     @property
     def requires_folder_id(self) -> bool:
@@ -126,6 +131,10 @@ def _yandex_search(model: str) -> tuple[SearchMode, str | None]:
     return _unsupported(model)
 
 
+def _gensearch_policy(_model: str) -> tuple[SearchMode, str | None]:
+    return "always", "Генеративный ответ всегда использует поиск Яндекса"
+
+
 def _mistral_search(_model: str) -> tuple[SearchMode, str | None]:
     return "optional", None
 
@@ -136,6 +145,10 @@ PROVIDERS: Mapping[str, ProviderSpec] = {spec.id: spec for spec in (
     ProviderSpec(CatalogProvider.GOOGLE, "Google Gemini", GOOGLE_BASE, GOOGLE_BASE + MODELS, "gemini",
                  partial(_unsupported, reason="Google Search Grounding запускается по решению модели"),
                  auth="google", pagination="gemini"),
+    ProviderSpec(CatalogProvider.GOOGLE_AI_OVERVIEWS, "Google Search AI Overviews",
+                 GOOGLE_AI_OVERVIEWS_ENDPOINT, None, "google-ai-overviews",
+                 lambda _model: ("always", "AI Overviews всегда использует поиск Google"),
+                 auth="openwebninja", fixed_model=("ai-overviews", "AI Overviews")),
     ProviderSpec(CatalogProvider.DEEPSEEK, "DeepSeek", DEEPSEEK_BASE + CHAT, DEEPSEEK_BASE + MODELS,
                  "chat", _deepseek_search, search_endpoint=DEEPSEEK_BASE + RESPONSES),
     ProviderSpec(CatalogProvider.ANTHROPIC, "Anthropic Claude", ANTHROPIC_BASE + "/messages", ANTHROPIC_BASE + MODELS,
@@ -144,9 +157,12 @@ PROVIDERS: Mapping[str, ProviderSpec] = {spec.id: spec for spec in (
                  "responses", _xai_search, search_endpoint=XAI_BASE + RESPONSES),
     ProviderSpec(CatalogProvider.PERPLEXITY, "Perplexity", PERPLEXITY_BASE + "/agent", PERPLEXITY_BASE + MODELS,
                  "responses", _perplexity_search, search_endpoint=PERPLEXITY_BASE + "/agent"),
-    ProviderSpec(CatalogProvider.YANDEX, "ЯндексGPT / Alice AI", YANDEX_BASE + CHAT, YANDEX_BASE + MODELS,
+    ProviderSpec(CatalogProvider.YANDEX, "Алиса AI в Чате", YANDEX_BASE + CHAT, YANDEX_BASE + MODELS,
                  "chat", _yandex_search, auth="yandex",
                  search_endpoint=YANDEX_BASE + RESPONSES),
+    ProviderSpec(CatalogProvider.YANDEX_GENSEARCH, "Алиса AI в Поиске", YANDEX_GENSEARCH_ENDPOINT, None,
+                 "gensearch", _gensearch_policy, auth="yandex-search",
+                 fixed_model=("gensearch", "Генеративный поиск")),
     ProviderSpec(CatalogProvider.MISTRAL, "Mistral AI", MISTRAL_BASE + CHAT, MISTRAL_BASE + MODELS,
                  "chat", _mistral_search, search_endpoint=MISTRAL_BASE + "/conversations"),
 )}
@@ -167,10 +183,15 @@ def _headers(spec: ProviderSpec, key: str, folder_id: str | None) -> dict[str, s
         return {**headers, "x-goog-api-key": key}
     if spec.auth == "anthropic":
         return {**headers, "x-api-key": key, "anthropic-version": "2023-06-01"}
-    if spec.auth == "yandex":
+    if spec.auth == "openwebninja":
+        return {**headers, "x-api-key": key}
+    if spec.auth in ("yandex", "yandex-search"):
         if not folder_id or not MODEL_NAME.fullmatch(folder_id):
-            raise ValidationError("Укажите корректный Folder ID Яндекс AI Studio")
-        return {**headers, "Authorization": f"Api-Key {key}", "OpenAI-Project": folder_id}
+            raise ValidationError("Укажите корректный Folder ID Яндекс Облака")
+        headers["Authorization"] = f"Api-Key {key}"
+        if spec.auth == "yandex":
+            headers["OpenAI-Project"] = folder_id
+        return headers
     return {**headers, "Authorization": f"Bearer {key}"}
 
 
@@ -214,6 +235,11 @@ async def list_catalog_models(
 ) -> list[CatalogModel]:
     spec = _provider(provider_id)
     headers = _headers(spec, key, folder_id)
+    if spec.fixed_model:
+        model, name = spec.fixed_model
+        mode, reason = spec.search_policy(model)
+        return [{"id": model, "name": name, "search_mode": mode, "search_reason": reason}]
+    assert spec.models_endpoint is not None
     params: dict[str, str] = {"pageSize": "100"} if spec.pagination == "gemini" else {}
     if spec.pagination == "claude":
         params["limit"] = "100"
@@ -287,6 +313,17 @@ def build_catalog_answer_provider(
         raise ValidationError("Доступны только собственные модели Perplexity Sonar")
     if provider_id == "yandex" and not model.startswith(f"gpt://{folder_id}/"):
         raise ValidationError("Модель Яндекс AI Studio должна принадлежать указанному Folder ID")
+    if spec.fixed_model and model != spec.fixed_model[0]:
+        raise ValidationError(f"Доступен только вариант «{spec.fixed_model[1]}»")
+    if spec.protocol == "gensearch":
+        return JsonAnswerClient(
+            spec.endpoint, headers, model, True,
+            lambda prompt: {"folderId": folder_id, "messages": [{"role": "ROLE_USER", "content": prompt}]},
+            gensearch_answer, transport, allow_single_array_result=True,
+        )
+    if spec.protocol == "google-ai-overviews":
+        return JsonAnswerClient(spec.endpoint, headers, model, True, lambda prompt: {"q": prompt},
+                                google_ai_overviews_answer, transport, method="GET")
     if spec.protocol == "gemini":
         if not _gemini_model(model):
             raise ValidationError("Некорректный идентификатор модели Gemini")

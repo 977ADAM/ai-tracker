@@ -8,10 +8,13 @@ export function providerIcon(name: string): string | null {
     anthropic: 'claude-color',
     claude: 'claude-color',
     google: 'gemini-color',
+    'google search ai overviews': 'google-color',
     gemini: 'gemini-color',
     perplexity: 'perplexity-color',
     xai: 'grok',
     grok: 'grok',
+    'алиса ai в чате': 'yandex-alice-chat',
+    'алиса ai в поиске': 'yandex-alice-search',
     mistral: 'mistral-color',
     qwen: 'qwen-color',
   };

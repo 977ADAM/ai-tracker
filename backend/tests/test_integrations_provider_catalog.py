@@ -39,10 +39,97 @@ def execute(provider: str, model: str, respond, *, folder=None, search=False):
 
 def test_registry_contains_only_requested_providers():
     assert list(PROVIDERS) == [
-        "openai", "google", "deepseek", "anthropic", "xai", "perplexity", "yandex", "mistral",
+        "openai", "google", "google-ai-overviews", "deepseek", "anthropic",
+        "xai", "perplexity", "yandex", "yandex-gensearch", "mistral",
     ]
     with pytest.raises(ValidationError):
         build_catalog_answer_provider("https://override.invalid", "text", "secret", None, False)
+
+
+def test_google_ai_overviews_sends_search_query_and_keeps_text_and_sources():
+    def no_discovery_request(_request):
+        pytest.fail("AI Overviews exposes a single fixed option")
+
+    [option] = models("google-ai-overviews", no_discovery_request)
+    assert (option["id"], option["search_mode"]) == ("ai-overviews", "always")
+    with pytest.raises(ValidationError):
+        build_catalog_answer_provider("google-ai-overviews", "ai-overviews", "secret", None, False)
+
+    def respond(request):
+        assert request.method == "GET"
+        assert str(request.url) == "https://api.openwebninja.com/ai-overviews/ai-overviews?q=Prompt"
+        assert request.headers["x-api-key"] == "secret"
+        assert not request.content
+        return httpx.Response(200, json={
+            "status": "OK",
+            "parameters": {"q": "Prompt"},
+            "data": {
+                "search_returned_ai_overviews": True,
+                "text_parts": [
+                    {"type": "paragraph", "text": "Рекомендации."},
+                    {"type": "list", "list": [
+                        {"title": "Первый вариант", "text": "Описание.", "sub_items": [{"text": "Описание."}]},
+                        {"title": "Второй вариант", "sub_items": [{"text": "Подробности."}]},
+                    ]},
+                ],
+                "reference_links": [{"link": VISIBLE, "title": "Источник", "snippet": "Описание страницы."}],
+            },
+        })
+
+    answer, usage = execute("google-ai-overviews", "ai-overviews", respond, search=True)
+    assert answer.text == "Рекомендации.\n\nПервый вариант Описание.\n\nВторой вариант Подробности."
+    assert (answer.answer_mode, answer.search_status) == ("catalog_web", "completed")
+    assert [citation.url for citation in answer.citations] == [VISIBLE]
+    assert answer.citations[0].cited_text is None
+    assert [result.url for result in answer.search_results] == [VISIBLE]
+    assert answer.search_queries == ("Prompt",)
+    assert usage.search_calls == 1 and usage.input_tokens is None
+
+
+def test_google_ai_overviews_reports_absent_block_as_a_failed_answer():
+    def respond(_request):
+        return httpx.Response(200, json={
+            "status": "OK",
+            "data": {"search_returned_ai_overviews": False, "text_parts": [], "reference_links": []},
+        })
+
+    with pytest.raises(ProviderError, match="Google не показал AI Overview") as error:
+        execute("google-ai-overviews", "ai-overviews", respond, search=True)
+    assert error.value.kind == "payload"
+
+
+def test_alice_in_search_uses_gensearch_and_keeps_cited_sources():
+    def no_discovery_request(_request):
+        pytest.fail("GenSearch exposes a single fixed option and has no model discovery endpoint")
+
+    [option] = models("yandex-gensearch", no_discovery_request, FOLDER)
+    assert option["id"] == "gensearch"
+    assert option["search_mode"] == "always"
+
+    def respond(request):
+        assert request.method == "POST"
+        assert str(request.url) == "https://searchapi.api.cloud.yandex.net/v2/gen/search"
+        assert request.headers["authorization"] == "Api-Key secret"
+        assert json.loads(request.content) == {
+            "folderId": FOLDER,
+            "messages": [{"role": "ROLE_USER", "content": "Prompt"}],
+        }
+        return httpx.Response(200, json=[{
+            "message": {"role": "ROLE_ASSISTANT", "content": "Ответ со ссылками"},
+            "sources": [
+                {"url": VISIBLE, "title": "Источник", "used": True},
+                {"url": "https://example.org/other", "title": "Дополнительный источник", "used": False},
+            ],
+            "searchQueries": [{"text": "уточнённый запрос", "reqId": "id"}],
+        }])
+
+    answer, usage = execute("yandex-gensearch", "gensearch", respond, folder=FOLDER, search=True)
+    assert answer.text == "Ответ со ссылками"
+    assert (answer.answer_mode, answer.search_status, answer.model) == ("catalog_web", "completed", "gensearch")
+    assert [citation.url for citation in answer.citations] == [VISIBLE]
+    assert [result.url for result in answer.search_results] == [VISIBLE, "https://example.org/other"]
+    assert answer.search_queries == ("уточнённый запрос",)
+    assert usage.search_calls == 1 and usage.input_tokens is None
 
 
 @pytest.mark.parametrize(("provider", "path", "data", "expected"), [
@@ -176,6 +263,11 @@ def test_plain_answer_from_every_provider(provider, model, path, payload):
         body = json.loads(request.content)
         assert not body.get("tools")
         assert "Prompt" in str(body)
+        if provider == "yandex":
+            assert request.url.host == "ai.api.cloud.yandex.net"
+            assert request.headers["authorization"] == "Api-Key secret"
+            assert request.headers["openai-project"] == FOLDER
+            assert body == {"model": YANDEX_MODEL, "messages": [{"role": "user", "content": "Prompt"}]}
         if provider == "perplexity":
             assert body["tool_choice"] == "none"
         return httpx.Response(200, json=payload)

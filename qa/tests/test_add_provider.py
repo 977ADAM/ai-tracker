@@ -11,8 +11,8 @@ PROVIDER = "Google Gemini"
 KEY = "qa-secret-key"
 
 CATALOG = [
-    "openai", "google", "deepseek", "anthropic",
-    "xai", "perplexity", "yandex", "mistral",
+    "openai", "google", "google-ai-overviews", "deepseek", "anthropic",
+    "xai", "perplexity", "yandex", "yandex-gensearch", "mistral",
 ]
 
 
@@ -24,14 +24,14 @@ def test_catalog_is_fixed_and_serialized_without_credentials(page, project_insta
     expect(tabs).to_have_text(["Модели", "Поисковые системы", "Служебная LLM", "Тарифы"])
     expect(tabs.first).to_have_attribute("aria-selected", "true")
     cards = settings.dialog.locator("[data-provider]")
-    expect(cards).to_have_count(8)
+    expect(cards).to_have_count(len(CATALOG))
     assert set(cards.evaluate_all("cards => cards.map(card => card.dataset.provider)")) == set(CATALOG)
     expect(settings.dialog.get_by_role("button", name="Добавить провайдера")).to_have_count(0)
     card = settings.expand(PROVIDER)
     expect(card.get_by_label("Адрес API")).to_have_count(0)
     expect(card.get_by_label("ID модели")).to_have_count(0)
     expect(card.get_by_label("Folder ID")).to_have_count(0)
-    expect(settings.expand("ЯндексGPT / Alice AI").get_by_label("Folder ID")).to_be_visible()
+    expect(settings.expand("Алиса AI в Чате").get_by_label("Folder ID")).to_be_visible()
 
     response = page.request.get(project_instance + "/api/v1/settings/providers")
     assert response.ok
@@ -79,7 +79,7 @@ def test_model_discovery_save_change_and_disconnect(page, project_instance):
     card.get_by_role("button", name="Отключить провайдера").click()
     expect(card.get_by_role("status")).to_have_text("Провайдер отключён")
     expect(card.get_by_text("Не подключён", exact=True)).to_be_visible()
-    expect(settings.dialog.locator("[data-provider]")).to_have_count(8)
+    expect(settings.dialog.locator("[data-provider]")).to_have_count(len(CATALOG))
 
 
 def test_dialog_traps_focus_and_returns_it_on_close(page, project_instance):

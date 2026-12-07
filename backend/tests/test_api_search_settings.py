@@ -76,7 +76,7 @@ def _assert_model_configuration_and_project_storage_work(client, database_dsn):
     from app.db.projects import ProjectRepository
     catalog = client.get("/api/v1/settings/providers")
     assert catalog.status_code == 200
-    assert len(catalog.json()) == 8
+    assert len(catalog.json()) == 10
     assert client.get("/api/v1/providers").status_code == 200
     project = ProjectRepository(database_dsn).create(
         {"site_url": "https://example.ru", "brand": "Ромашка"}

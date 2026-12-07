@@ -254,9 +254,13 @@ loopback. Служебная LLM использует отдельный вал�
 
 Реестр `app/integrations/provider_catalog.py` определяет официальные адреса,
 авторизацию, возможности поиска и форматы API. Каталог настроек всегда содержит
-восемь провайдеров. Список моделей запрашивается через официальные API по кнопке
-«Показать модели». Сохранение проверяет выбранную модель с актуальными учётными
-данными. «Проверить подключение» дополнительно отправляет запрос к выбранной модели.
+десять провайдеров. «Показать модели» обычно получает варианты из API провайдера.
+«Алиса AI в Поиске» предлагает один вариант, «Генеративный поиск», без
+сетевого запроса. Для него нужны Folder ID и API-ключ с областью действия
+`yc.search-api.execute` и ролью сервисного аккаунта `search-api.webSearch.user`.
+Google Search AI Overviews предлагает один вариант, `ai-overviews`, и принимает
+ключ OpenWeb Ninja. Если Google не показал AI Overview, строка замера получает
+ошибку с этой причиной. «Проверить подключение» отправляет реальный запрос.
 
 В проекте сохраняется идентификатор подключения `catalog:<провайдер>`. При запуске
 движок фиксирует провайдера, модель, режим и Folder ID, если задан. Смена модели
@@ -280,11 +284,13 @@ API](https://docs.perplexity.ai/docs/agent-api/quickstart).
 | --- | --- | --- | --- |
 | OpenAI / ChatGPT | [Models API](https://developers.openai.com/api/reference/resources/models/methods/list), Chat Completions | [Responses API](https://developers.openai.com/api/docs/guides/tools-web-search) для поддерживаемых моделей. У поисковых моделей поиск встроен | Да, кроме поисковых моделей |
 | Google Gemini | [Models API](https://aistudio.google.com/api-reference/models), `generateContent` | [Google Search Grounding](https://aistudio.google.com/docs/google-search) использует автоматический вызов. В каталоге доступен текстовый режим | Да |
+| Google Search AI Overviews | Фиксированный вариант `ai-overviews` и API-ключ OpenWeb Ninja | [AI Overviews API](https://www.openwebninja.com/api/ai-overviews) возвращает обзор из поиска Google и его источники | Нет |
 | DeepSeek | [Models API](https://api-docs.deepseek.com/api/list-models/), Chat Completions | [`deepseek-v4-pro` в Responses API](https://api-docs.deepseek.com/guides/responses_api/) | Да |
 | Anthropic Claude | [Models API](https://platform.claude.com/docs/en/api/models/list), Messages | [Web search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool) на моделях, допускающих принудительный вызов | Да |
 | xAI Grok | [Language Models API](https://docs.grok.com/developers/rest-api-reference/inference/models), Responses | [Web Search](https://docs.grok.com/developers/tools/web-search) для поддерживаемых Grok 4 | Да |
 | Perplexity | [Agent Models API](https://docs.perplexity.ai/api-reference/models-get), Agent API, собственные модели Sonar | [Web Search в Agent API](https://docs.perplexity.ai/docs/agent-api/tools/web-search) | Да, через `tool_choice: none` |
-| ЯндексGPT / Alice AI | [Models API](https://aistudio.yandex.ru/en/docs/ai-studio/operations/models/get), Chat Completions, API-ключ и Folder ID | [Responses API](https://aistudio.yandex.ru/en/docs/ai-studio/api/Responses/createResponse) для поддерживаемых моделей Яндекса | Да |
+| Алиса AI в Чате | [Models API](https://aistudio.yandex.ru/en/docs/ai-studio/operations/models/get), [Chat Completions](https://aistudio.yandex.ru/en/docs/ai-studio/operations/generation/completions-basic), API-ключ и Folder ID | [Responses API с Web Search](https://aistudio.yandex.ru/ru/docs/ai-studio/concepts/agents/tools/websearch) для поддерживаемых моделей Яндекса | Да |
+| Алиса AI в Поиске | Фиксированный вариант `gensearch`, API-ключ и Folder ID | [GenSearch](https://aistudio.yandex.ru/ru/docs/search-api/api-ref/GenSearch/search) возвращает генеративный ответ и источники | Нет |
 | Mistral AI | [Models API](https://docs.mistral.ai/api/endpoint/models), Chat Completions | [Conversations API](https://docs.mistral.ai/api/endpoint/beta/conversations) с нативным `web_search` | Да |
 
 ## HTTP API
@@ -334,7 +340,7 @@ API](https://docs.perplexity.ai/docs/agent-api/quickstart).
 | Метод | Путь | Назначение |
 | --- | --- | --- |
 | `GET` | `/api/v1/providers` | Список подключений для проектов |
-| `GET` | `/api/v1/settings/providers` | Каталог из восьми провайдеров и их сохранённые настройки |
+| `GET` | `/api/v1/settings/providers` | Каталог из десяти провайдеров и их сохранённые настройки |
 | `POST` | `/api/v1/settings/providers/{provider_id}/models` | Список моделей с ключом из формы или Keyring |
 | `POST` | `/api/v1/settings/providers/{provider_id}/test` | Проверить текущие данные формы запросом к модели |
 | `PUT` | `/api/v1/settings/providers/{provider_id}` | Сохранить одну модель и режим поиска |
@@ -418,7 +424,12 @@ CREATE INDEX project_measurement_completed_comparison
 при поиске предыдущего сопоставимого замера, но потребует места и обслуживания
 при записи. Сравнить планы и буферы до/после на одной копии с одинаковыми данными.
 При малом числе проектов или замеров последовательное чтение может быть дешевле.
-Индекс сортировки `projects(created_at, id)` при лимите 50 проектов пока не добавляем.
+Ревизия `0012_project_list_ordering` добавляет индекс
+`projects_created_at_id_idx (created_at DESC, id DESC)` для первой и следующих
+страниц списка. На таблице с 10 млн строк он устраняет полное сканирование и
+сортировку: страница из 21 строки читается прямо в порядке индекса, включая
+условие курсора `(created_at,id)<(?,?)`. При небольшом объёме данных планировщик
+может по-прежнему выбирать последовательное чтение как более дешёвое.
 
 ### Типы проектов и замеров (FND-008)
 

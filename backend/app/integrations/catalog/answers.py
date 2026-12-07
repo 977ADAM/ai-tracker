@@ -8,7 +8,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from decimal import Decimal, localcontext
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 
@@ -31,18 +31,27 @@ NO_SEARCH = "API не подтвердил выполнение обязател
 class JsonAnswerClient:
     def __init__(
         self, endpoint: str, headers: Mapping[str, str], model: str, search: bool,
-        body: Callable[[str], dict[str, Any]], parse: Parser,
+        request_data: Callable[[str], dict[str, Any]], parse: Parser,
         transport: httpx.AsyncBaseTransport | None = None,
+        *, allow_single_array_result: bool = False, method: Literal["GET", "POST"] = "POST",
     ) -> None:
         self.endpoint, self.headers, self.model, self.search = endpoint, headers, model, search
-        self.body, self.parse, self.transport = body, parse, transport
+        self.request_data, self.parse, self.transport = request_data, parse, transport
+        self.allow_single_array_result = allow_single_array_result
+        self.method = method
 
     def answer(self, prompt: str) -> SeoAnswer:
         return asyncio.run(self.answer_async(prompt))
 
     async def answer_async(self, prompt: str) -> SeoAnswer:
+        data = self.request_data(prompt)
         async with httpx.AsyncClient(transport=self.transport, follow_redirects=False, timeout=120) as client:
-            payload = await request_json(client, "POST", self.endpoint, self.headers, body=self.body(prompt), timeout=120)
+            payload = await request_json(
+                client, self.method, self.endpoint, self.headers, timeout=120,
+                params=data if self.method == "GET" else None,
+                body=data if self.method == "POST" else None,
+                allow_single_array_result=self.allow_single_array_result,
+            )
         answer = self.parse(payload, self.model, self.search)
         if not self.search and (usage := observation.get()) is not None:
             # Text-only requests pay for tokens and make zero search calls.
@@ -67,6 +76,46 @@ def search_answer(
     answer = text_answer(texts, model)
     pages, refs = normalize_sources(results, citations)
     return SeoAnswer(answer.text, "catalog_web", "completed", pages, refs, model, calls, tuple(dict.fromkeys(queries)))
+
+
+def google_ai_overviews_answer(payload: dict[str, Any], requested_model: str, _search: bool) -> SeoAnswer:
+    data = mapping(payload.get("data"))
+    if payload.get("status") != "OK":
+        raise invalid()
+    capture_responses_usage(payload, 1)
+    if data.get("search_returned_ai_overviews") is False:
+        raise ProviderError("Google не показал AI Overview для этого запроса", kind="payload")
+    if data.get("search_returned_ai_overviews") is not True:
+        raise invalid()
+
+    texts: list[str] = []
+    for part in objects(data.get("text_parts")):
+        if part.get("type") == "list":
+            texts.extend(_overview_list_item(item) for item in objects(part.get("list")))
+        elif text := string(part.get("text")):
+            texts.append(text)
+
+    results: list[SearchResult] = []
+    citations: list[Citation] = []
+    for ref in objects(data.get("reference_links", [])):
+        if url := string(ref.get("link")):
+            title = string(ref.get("title"))
+            results.append(SearchResult(url, title))
+            citations.append(Citation(url, title, None, 0, len(citations) + 1))
+    query = string(mapping(payload.get("parameters")).get("q"))
+    return search_answer(texts, requested_model, results, citations, 1, [query] if query else [])
+
+
+def _overview_list_item(item: dict[str, Any]) -> str:
+    text = string(item.get("text"))
+    if text is None:
+        # OpenWeb Ninja normally includes the sub-items in the parent text.
+        text = " ".join(
+            value for sub_item in objects(item.get("sub_items") or [])
+            for field in ("title", "text")
+            if (value := string(sub_item.get(field)))
+        )
+    return " ".join(filter(None, (string(item.get("title")), text)))
 
 
 def chat_answer(payload: dict[str, Any], requested_model: str, _search: bool) -> SeoAnswer:
@@ -100,6 +149,27 @@ def gemini_answer(payload: dict[str, Any], model: str, _search: bool) -> SeoAnsw
 
 def _search_results(items: list[dict[str, Any]]) -> list[SearchResult]:
     return [SearchResult(url, string(item.get("title"))) for item in items if (url := string(item.get("url")))]
+
+
+def gensearch_answer(payload: dict[str, Any], model: str, _search: bool) -> SeoAnswer:
+    # GenSearch reports one billable request without token counts or a price.
+    capture_responses_usage(payload, 1)
+    if payload.get("isAnswerRejected") is True:
+        raise ProviderError("Генеративный поиск Яндекса отклонил запрос", kind="payload")
+    text = string(mapping(payload.get("message")).get("content"))
+    if text is None:
+        raise invalid()
+    sources = objects(payload.get("sources", []))
+    cited = _search_results([source for source in sources if source.get("used") is True])
+    citations = [
+        Citation(source.url, source.title, None, 1, index)
+        for index, source in enumerate(cited, 1)
+    ]
+    queries = [
+        query_text for query in objects(payload.get("searchQueries", []))
+        if (query_text := string(query.get("text")))
+    ]
+    return search_answer([text], model, _search_results(sources), citations, 1, queries)
 
 
 def claude_answer(payload: dict[str, Any], requested_model: str, search: bool) -> SeoAnswer:

@@ -118,11 +118,13 @@ export function sameOriginRequest(request: Request): boolean {
 const PROVIDER_IDS: readonly ProviderId[] = [
   'openai',
   'google',
+  'google-ai-overviews',
   'deepseek',
   'anthropic',
   'xai',
   'perplexity',
   'yandex',
+  'yandex-gensearch',
   'mistral',
 ];
 const SETTINGS_PROVIDERS = '/api/v1/settings/providers';
@@ -242,7 +244,7 @@ function validProviderSettingsWrite(value: unknown, id: string, discovery: boole
   const item = record(value);
   const keys = [
     'api_key',
-    ...(id === 'yandex' ? ['folder_id'] : []),
+    ...(id === 'yandex' || id === 'yandex-gensearch' ? ['folder_id'] : []),
     ...(discovery ? [] : ['model', 'web_search']),
   ];
   if (Object.keys(item).some((key) => !keys.includes(key))) return false;

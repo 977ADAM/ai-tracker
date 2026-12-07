@@ -11,16 +11,18 @@ from app.domain.models import Connection
 class CatalogProvider(StrEnum):
     OPENAI = "openai"
     GOOGLE = "google"
+    GOOGLE_AI_OVERVIEWS = "google-ai-overviews"
     DEEPSEEK = "deepseek"
     ANTHROPIC = "anthropic"
     XAI = "xai"
     PERPLEXITY = "perplexity"
     YANDEX = "yandex"
+    YANDEX_GENSEARCH = "yandex-gensearch"
     MISTRAL = "mistral"
 
     @property
     def requires_folder_id(self) -> bool:
-        return self is CatalogProvider.YANDEX
+        return self in (CatalogProvider.YANDEX, CatalogProvider.YANDEX_GENSEARCH)
 
 
 SearchMode = Literal["optional", "unsupported", "always"]

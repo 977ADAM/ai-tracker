@@ -5,11 +5,13 @@
   const logos: Record<ProviderId, string> = {
     openai: 'openai.svg',
     google: 'gemini-color.svg',
+    'google-ai-overviews': 'google-color.svg',
     deepseek: 'deepseek-color.svg',
     anthropic: 'claude-color.svg',
     xai: 'grok.svg',
     perplexity: 'perplexity-color.svg',
-    yandex: 'yandex.svg',
+    yandex: 'yandex-alice-chat.svg',
+    'yandex-gensearch': 'yandex-alice-search.svg',
     mistral: 'mistral-color.svg',
   };
   let { id }: { id: ProviderId } = $props();

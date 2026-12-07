@@ -31,11 +31,13 @@ const publicSearchState = {
 const providerIds = [
   'openai',
   'google',
+  'google-ai-overviews',
   'deepseek',
   'anthropic',
   'xai',
   'perplexity',
   'yandex',
+  'yandex-gensearch',
   'mistral',
 ];
 const catalog = providerIds.map((id) => ({
@@ -49,7 +51,7 @@ const catalog = providerIds.map((id) => ({
   web_search: false,
   search_mode: 'unsupported',
   search_reason: null,
-  requires_folder_id: id === 'yandex',
+  requires_folder_id: id === 'yandex' || id === 'yandex-gensearch',
 }));
 
 describe('the same-origin guard of a state-changing request', () => {
@@ -426,7 +428,7 @@ describe('provider settings BFF', () => {
     expect(await response.json()).toEqual({ version: '0.2.0-alpha.2' });
   });
 
-  it('returns exactly the eight catalog entries without their credentials', async () => {
+  it('returns the full provider catalog without credentials', async () => {
     const fetch = vi
       .fn()
       .mockImplementationOnce(() =>
@@ -457,6 +459,21 @@ describe('provider settings BFF', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([model]);
     expect(fetch.mock.calls[0][1].body).toBe('{"api_key":"draft"}');
+  });
+
+  it('forwards Folder ID when testing Alice AI in Search', async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    vi.stubGlobal('fetch', fetch);
+    const path = settingsProviderPath('yandex-gensearch', 'test');
+    const payload = { model: 'gensearch', web_search: true, folder_id: 'b1folder' };
+    const request = new Request('http://127.0.0.1:5173' + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const response = await proxyJson(request, path, 'POST');
+    expect(await response.json()).toEqual({ ok: true });
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual(payload);
   });
 
   it.each([

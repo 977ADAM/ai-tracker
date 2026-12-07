@@ -13,7 +13,16 @@ export type ApiPath =
   | `/api/v1/settings/providers/${string}`;
 
 export type ProviderId =
-  'openai' | 'google' | 'deepseek' | 'anthropic' | 'xai' | 'perplexity' | 'yandex' | 'mistral';
+  | 'openai'
+  | 'google'
+  | 'google-ai-overviews'
+  | 'deepseek'
+  | 'anthropic'
+  | 'xai'
+  | 'perplexity'
+  | 'yandex'
+  | 'yandex-gensearch'
+  | 'mistral';
 export type ProviderSearchMode = 'optional' | 'unsupported' | 'always';
 export type SettingsModel = {
   id: string;
