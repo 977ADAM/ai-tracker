@@ -4,11 +4,11 @@ Stop every application instance first. No provider calls are made. Both the
 legacy engine and the prompt worker use the session lock checked here.
 """
 
-from argparse import ArgumentParser
-from importlib import import_module
 import json
 import os
 import sys
+from argparse import ArgumentParser
+from importlib import import_module
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -72,11 +72,10 @@ def synchronize(db):
 
 
 def run_sync(engine, *, apply):
-    with engine.connect() as db:
-        with db.begin() as tx:
-            report = synchronize(db)
-            if not apply:
-                tx.rollback()
+    with engine.connect() as db, db.begin() as tx:
+        report = synchronize(db)
+        if not apply:
+            tx.rollback()
     return {'mode': 'applied' if apply else 'checked_rolled_back', **report}
 
 

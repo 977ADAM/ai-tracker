@@ -3,8 +3,8 @@ from uuid import uuid4
 import pytest
 
 from app.core.errors import ValidationError
-from app.domain.prompt_identity import match_prompts, prompt_id
 from app.domain.projects import comparison_key, normalize_project
+from app.domain.prompt_identity import match_prompts, prompt_id
 
 
 def row(text, **values):

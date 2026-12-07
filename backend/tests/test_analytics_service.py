@@ -7,9 +7,9 @@ from decimal import Decimal
 import pytest
 
 from app.core.errors import ValidationError
-from tests.legacy.analytics_repository import AnalyticsFilter
 from app.domain.analytics import SampleFilter, connection_key
 from tests.legacy.analytics import AnalyticsService
+from tests.legacy.analytics_repository import AnalyticsFilter
 from tests.test_analytics_domain import draft, ledger, row, snapshot
 
 DAY = date(2026, 11, 30)

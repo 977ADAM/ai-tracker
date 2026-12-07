@@ -3,20 +3,25 @@
 Counts remain counts of logical terminal model results, not weighted estimates.
 A period is UTC and the legacy fallback date is explicitly marked as approximate.
 """
+import json
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import timedelta
 from hashlib import sha256
-import json
 from statistics import mean
 
 from app.core.errors import ValidationError
 from app.domain.analytics import SampleFilter, connection_key
-from app.domain.answer_metrics import ModelRowValue, brand_mention_paragraph, citation_metric
+from app.domain.answer_metrics import (
+    ModelRowValue,
+    brand_mention_paragraph,
+    citation_metric,
+)
 from app.domain.seo_answer import answer_from_dict
 from app.domain.site_fetch import canonical_host
 
 VERSION = 'prompt-analytics-v1'
+_DEFAULT_SAMPLE_FILTER = SampleFilter()
 
 
 def _hash(value):
@@ -118,15 +123,15 @@ def metrics(rows):
     mentions = sum(r.mentioned for r in rows)
     cited = [r.citation for r in rows if r.citation is not None]
     paragraphs = [r.paragraph for r in rows if r.paragraph is not None]
-    return dict(terminal_results=len(rows), executed_prompts=len({r.prompt_id for r in rows}),
-                executions=len({r.execution_id for r in rows}), successful_answers=success, brand_mentions=mentions,
-                visibility=_rounded(_weighted(rows, lambda r: r.mentioned if r.success else None)),
-                raw_visibility=_rounded(mentions / success if success else None),
-                citation_rate=_rounded(_weighted(rows, lambda r: r.citation)),
-                citation_eligible_answers=len(cited), cited_answers=sum(cited),
-                average_mention_paragraph=_rounded(_average(paragraphs)), mention_paragraph_count=len(paragraphs),
-                coverage=_rounded(success / len(rows) if rows else None),
-                legacy_results=sum(r.legacy for r in rows))
+    return {'terminal_results': len(rows), 'executed_prompts': len({r.prompt_id for r in rows}),
+                'executions': len({r.execution_id for r in rows}), 'successful_answers': success, 'brand_mentions': mentions,
+                'visibility': _rounded(_weighted(rows, lambda r: r.mentioned if r.success else None)),
+                'raw_visibility': _rounded(mentions / success if success else None),
+                'citation_rate': _rounded(_weighted(rows, lambda r: r.citation)),
+                'citation_eligible_answers': len(cited), 'cited_answers': sum(cited),
+                'average_mention_paragraph': _rounded(_average(paragraphs)), 'mention_paragraph_count': len(paragraphs),
+                'coverage': _rounded(success / len(rows) if rows else None),
+                'legacy_results': sum(r.legacy for r in rows)}
 
 
 def _cohort(rows, eligible):
@@ -136,17 +141,17 @@ def _cohort(rows, eligible):
 def _delta(current, previous, metric, eligible, a, b, scale=1):
     left, right = _cohort(current, eligible), _cohort(previous, eligible)
     if not left or not right:
-        return dict(value=None, reason='no_eligible_results')
+        return {'value': None, 'reason': 'no_eligible_results'}
     # A mix of prompt revisions or target contexts within a pair makes
     # even identical sets insufficient to assert stable comparability.
     if left != right or len({x[:2] for x in left}) != len(left):
-        return dict(value=None, reason='incompatible_cohort')
+        return {'value': None, 'reason': 'incompatible_cohort'}
     if a[metric] is None or b[metric] is None:
-        return dict(value=None, reason='no_eligible_results')
-    return dict(value=round((a[metric] - b[metric]) * scale, 4), reason=None)
+        return {'value': None, 'reason': 'no_eligible_results'}
+    return {'value': round((a[metric] - b[metric]) * scale, 4), 'reason': None}
 
 
-def dashboard(current, previous, start, end, sample=SampleFilter()):
+def dashboard(current, previous, start, end, sample=_DEFAULT_SAMPLE_FILTER):
     options = {r.model_key: r for r in current}
     groups = sorted({r.group or 'Без группы' for r in current})
     categories = sorted({r.category for r in current if r.category is not None})
@@ -168,8 +173,8 @@ def dashboard(current, previous, start, end, sample=SampleFilter()):
         by_model = defaultdict(list)
         for r in rows:
             by_model[r.model_key].append(r)
-        timeline.append(dict(date=day, metrics=metrics(rows),
-                             models=[dict(model_key=key, **metrics(by_model[key])) for key in sorted(model_rows)]))
+        timeline.append({'date': day, 'metrics': metrics(rows),
+                             'models': [dict(model_key=key, **metrics(by_model[key])) for key in sorted(model_rows)]})
     comparison = {
         'visibility_delta_pp': _delta(current, previous, 'visibility', lambda r: r.success, a, b, 100),
         'citation_delta_pp': _delta(current, previous, 'citation_rate', lambda r: r.citation is not None, a, b, 100),
@@ -184,9 +189,9 @@ def dashboard(current, previous, start, end, sample=SampleFilter()):
         warnings.append('no_terminal_results')
     if len({r.cohort for r in current}) != len({r.pair for r in current}):
         warnings.append('mixed_prompt_revisions_or_contexts')
-    return dict(analytics_version=VERSION, period=dict(start_date=start, end_date=end, timezone='UTC'),
-                previous_period=dict(start_date=start-duration, end_date=start-timedelta(days=1), timezone='UTC'),
-                metrics=a, previous_metrics=b, comparison=comparison, models=models, timeline=timeline,
-                options=dict(models=[dict(model_key=k, name=r.name, model=r.model, connection_id=r.connection_id)
-                                     for k, r in sorted(options.items())], groups=groups, categories=categories),
-                warnings=warnings)
+    return {'analytics_version': VERSION, 'period': {'start_date': start, 'end_date': end, 'timezone': 'UTC'},
+                'previous_period': {'start_date': start-duration, 'end_date': start-timedelta(days=1), 'timezone': 'UTC'},
+                'metrics': a, 'previous_metrics': b, 'comparison': comparison, 'models': models, 'timeline': timeline,
+                'options': {'models': [{'model_key': k, 'name': r.name, 'model': r.model, 'connection_id': r.connection_id}
+                                     for k, r in sorted(options.items())], 'groups': groups, 'categories': categories},
+                'warnings': warnings}

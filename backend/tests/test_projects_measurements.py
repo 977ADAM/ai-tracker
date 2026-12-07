@@ -8,12 +8,12 @@ import pytest
 
 from app.core import database
 from app.core.errors import RunConflict, ValidationError
-from tests.legacy.measurement_repository import MeasurementRepository
 from app.db.projects import ProjectRepository
 from app.domain.measurement_report import build_measurement_report, compare_measurements
 from app.domain.projects import comparison_key, normalize_project
 from app.domain.search import SearchDocument
 from app.domain.seo_answer import SeoAnswer
+from tests.legacy.measurement_repository import MeasurementRepository
 from tests.legacy.measurement_worker import MeasurementWorker
 
 
@@ -78,7 +78,9 @@ def test_validation_and_comparison_identity():
 
 
 def test_storage_snapshot_cancel_and_measurement_isolation(legacy_database_dsn):
-    from tests.legacy.project_repository import ProjectRepository as LegacyProjectRepository
+    from tests.legacy.project_repository import (
+        ProjectRepository as LegacyProjectRepository,
+    )
 
     projects = LegacyProjectRepository(legacy_database_dsn)
     runs = MeasurementRepository(legacy_database_dsn)

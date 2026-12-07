@@ -4,8 +4,33 @@ import type { AnalyticsModel } from './analytics-types';
 import { chartBounds, projectVisibilityHistory, visibilityGeometry } from './project-visibility';
 
 function model(key: string, value: number | null, successful = 10): AnalyticsModel {
-  const { share_of_voice: _share, share_of_voice_denominator: _denominator, ...metrics } = dashboardFixture().metrics;
-  return { ...metrics, model_key: key, connection_id: key, name: 'Same provider', kind: 'openai', model: 'gpt', answer_mode: 'plain', visibility: value, successful_answers: successful, brand_mentions: Math.round((value ?? 0) * successful) };
+  const {
+    planned_answers,
+    coverage,
+    sentiment,
+    positive_sentiment,
+    citation_rate,
+    citation,
+    position,
+  } = dashboardFixture().metrics;
+  return {
+    planned_answers,
+    coverage,
+    sentiment,
+    positive_sentiment,
+    citation_rate,
+    citation,
+    position,
+    model_key: key,
+    connection_id: key,
+    name: 'Same provider',
+    kind: 'openai',
+    model: 'gpt',
+    answer_mode: 'plain',
+    visibility: value,
+    successful_answers: successful,
+    brand_mentions: Math.round((value ?? 0) * successful),
+  };
 }
 
 describe('project visibility timeline', () => {
@@ -29,8 +54,11 @@ describe('project visibility timeline', () => {
     const report = dashboardFixture();
     const first = report.timeline[0];
     report.timeline = [0, 0.5, null, 0.7, 0.8, 1, 0.4].map((value, i) => ({
-      ...first, measurement_id: `m${i}`, previous_id: i === 6 ? 'other' : i ? `m${i - 1}` : null,
-      complete: i !== 4, models: [model('a', value)],
+      ...first,
+      measurement_id: `m${i}`,
+      previous_id: i === 6 ? 'other' : i ? `m${i - 1}` : null,
+      complete: i !== 4,
+      models: [model('a', value)],
     }));
     const [line] = visibilityGeometry(projectVisibilityHistory(report));
     expect(line.path.match(/L /g)).toHaveLength(1);

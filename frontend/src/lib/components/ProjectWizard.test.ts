@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { goto } from '$app/navigation';
 import ProjectWizard from './ProjectWizard.svelte';
 
 import type { SettingsProvider } from '$lib/types';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }));
 const connected: SettingsProvider = {
   id: 'openai',
   name: 'OpenAI / ChatGPT',
@@ -44,6 +44,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
 it('generates on opening an unfinished step and displays the search sources', async () => {
@@ -80,7 +81,7 @@ it('uses save labels when configuring an existing project', () => {
     providers: [connected],
   });
   expect(screen.getByRole('button', { name: 'Сохранить проект ›' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: '↻ Сохранить и запустить проверку' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '↻ Сохранить и выбрать промпты' })).toBeTruthy();
 });
 
 it('prevents manual competitor edits while generation can replace the list', async () => {
@@ -164,7 +165,7 @@ it('prevents deleting competitors while regeneration can restore them', async ()
   );
 });
 
-it('uses the last saved revision and does not start a measurement on conflict', async () => {
+it('uses the last saved revision and stays in the wizard on conflict', async () => {
   const current = {
     ...project,
     queries: [{ text: 'Pizza?', category: null }],
@@ -172,16 +173,17 @@ it('uses the last saved revision and does not start a measurement on conflict', 
   };
   const fetcher = vi
     .fn()
-    .mockResolvedValueOnce(Response.json({
-      ...current,
-      queries: [{ ...current.queries[0], id: 'prompt-id', revision: 1 }],
-      revision: 2,
-    }))
+    .mockResolvedValueOnce(
+      Response.json({
+        ...current,
+        queries: [{ ...current.queries[0], id: 'prompt-id', revision: 1 }],
+        revision: 2,
+      }),
+    )
     .mockResolvedValueOnce(
       new Response(JSON.stringify({ detail: 'Проект уже изменён' }), { status: 409 }),
     );
   vi.stubGlobal('fetch', fetcher);
-  const { fireEvent } = await import('@testing-library/svelte');
   render(ProjectWizard, { initial: current, providers: [connected] });
   await fireEvent.click(screen.getByRole('button', { name: /Бренд и сайт/ }));
   await fireEvent.click(screen.getByRole('button', { name: '✓ Далее' }));
@@ -192,12 +194,13 @@ it('uses the last saved revision and does not start a measurement on conflict', 
     ),
   );
   await fireEvent.click(screen.getByRole('button', { name: /Запуск/ }));
-  await fireEvent.click(screen.getByRole('button', { name: '↻ Сохранить и запустить проверку' }));
+  await fireEvent.click(screen.getByRole('button', { name: '↻ Сохранить и выбрать промпты' }));
   expect((await screen.findByRole('alert')).textContent).toContain('Проект уже изменён');
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(JSON.parse(fetcher.mock.calls[0][1].body).expected_revision).toBe(1);
   expect(JSON.parse(fetcher.mock.calls[1][1].body).expected_revision).toBe(2);
   expect(JSON.parse(fetcher.mock.calls[1][1].body).queries[0].id).toBe('prompt-id');
+  expect(goto).not.toHaveBeenCalled();
 });
 
 it('identifies the current step and prevents jumping ahead in a new project', () => {
@@ -209,24 +212,31 @@ it('identifies the current step and prevents jumping ahead in a new project', ()
   expect((screen.getByRole('button', { name: 'Запуск' }) as HTMLButtonElement).disabled).toBe(true);
 });
 
-it('shows the request estimate on the final step without starting a measurement', () => {
-  const fetcher = vi.fn();
+it('shows the request estimate and opens prompt selection after saving the project', async () => {
+  const current = {
+    ...project,
+    queries: [
+      { text: 'Pizza?', category: null },
+      { text: 'Delivery?', category: null },
+    ],
+    connections: [{ connection_id: 'm1', name: 'Model' }],
+  };
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ ...current, revision: 2 }));
   vi.stubGlobal('fetch', fetcher);
-  render(ProjectWizard, {
-    initial: {
-      ...project,
-      queries: [
-        { text: 'Pizza?', category: null },
-        { text: 'Delivery?', category: null },
-      ],
-      connections: [{ connection_id: 'm1', name: 'Model' }],
-    },
-    providers: [connected],
-  });
+  render(ProjectWizard, { initial: current, providers: [connected] });
   expect(screen.getByText('Шаг 7 из 7')).toBeTruthy();
-  expect(screen.getByText('Запросы к моделям за замер')).toBeTruthy();
+  expect(screen.getByText('Запросы к моделям за групповой запуск')).toBeTruthy();
   expect(screen.getByText('2 × 1')).toBeTruthy();
   expect(fetcher).not.toHaveBeenCalled();
+
+  await fireEvent.click(screen.getByRole('button', { name: '↻ Сохранить и выбрать промпты' }));
+
+  await waitFor(() => expect(goto).toHaveBeenCalledWith('/projects/p1/prompts'));
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(fetcher).toHaveBeenCalledWith(
+    '/api/v1/projects/p1',
+    expect.objectContaining({ method: 'PUT' }),
+  );
 });
 
 it('offers a separate optional search step and disables unconfigured systems', async () => {

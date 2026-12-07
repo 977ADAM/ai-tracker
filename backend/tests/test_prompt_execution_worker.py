@@ -11,25 +11,24 @@ import pytest
 from app.core.errors import RunConflict
 from app.core.measurement_rate_config import MeasurementRateConfig, RatePolicy
 from app.domain.search import SearchDocument
-from app.domain.seo_answer import SeoAnswer
 from app.domain.sentiment import PROMPT_VERSION
+from app.domain.seo_answer import SeoAnswer
 from app.service.api_usage import UsageTracker
 from app.service.measurement_limits import MeasurementLimits
 from app.service.prompt_execution_worker import PromptExecutionWorker
 
-
-SAVED = dict(connection_id='m', name='Model', kind='openai', endpoint='https://api.example.com/v1',
-             model='model', answer_mode='text', thinking_disabled=False)
+SAVED = {'connection_id': 'm', 'name': 'Model', 'kind': 'openai', 'endpoint': 'https://api.example.com/v1',
+             'model': 'model', 'answer_mode': 'text', 'thinking_disabled': False}
 ANSWER = SeoAnswer('Example is good', 'text', 'not_requested', (), (), 'model', 0)
 
 
 def row(**extra):
-    return dict(id='attempt', execution_id='execution', project_id='p', connection_id='m', model='model', status='sent',
-                started_at=datetime.now(UTC), snapshot={
+    return {'id': 'attempt', 'execution_id': 'execution', 'project_id': 'p', 'connection_id': 'm', 'model': 'model', 'status': 'sent',
+                'started_at': datetime.now(UTC), 'snapshot': {
                     'project': {'brand': 'Example', 'queries': [{'text': 'Prompt'}]},
                     'connections': [SAVED], 'classifier': {'endpoint': SAVED['endpoint'], 'model': 'classifier',
                                                           'prompt_version': PROMPT_VERSION},
-                    'yandex': {'region': 213, 'mode': 'async', 'depth': 10}}, **{}) | extra
+                    'yandex': {'region': 213, 'mode': 'async', 'depth': 10}}} | extra
 
 
 class FakeQueue:
@@ -96,7 +95,7 @@ def setup(jobs, *, limits=None, timeout=1):
         events.append(('poll', args[0]))
         return (SearchDocument('https://example.com'),)
     gateway = SimpleNamespace(submit=submit, result=result)
-    search = SimpleNamespace(public=lambda: {}, enabled=lambda: True, gateway_snapshot=lambda: gateway)
+    search = SimpleNamespace(public=dict, enabled=lambda: True, gateway_snapshot=lambda: gateway)
     worker = PromptExecutionWorker(queue, engine, SimpleNamespace(resolve=lambda _: (current, 'secret')),
                                    seo, search, lambda *args: provider, usage=UsageTracker(ledger),
                                    limits=limits or MeasurementLimits(), model_timeout=timeout, poll_interval=.005)
@@ -240,7 +239,7 @@ def test_cancelled_job_does_not_dispatch():
 def test_changed_connection_is_not_used():
     async def scenario():
         w, q, events, stop, *_ = setup({'model': row()})
-        current, key = w.connections.resolve('m')
+        current, _ = w.connections.resolve('m')
         current.model = 'changed'
         await drain_jobs(w, q, stop)
         assert q.saved[1][1] is None

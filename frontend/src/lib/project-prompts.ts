@@ -147,10 +147,12 @@ export function mentionFilterOptions(
   for (const measurement of scope) {
     for (const connection of measurement.snapshot.connections) {
       if (!connections.has(connection.connection_id)) {
-        connections.set(
-          connection.connection_id,
-          { label: `${connection.name} · ${connection.model} · ${connection.answer_mode}`, ...(connection.provider_id || connection.kind ? { kind: connection.provider_id || connection.kind } : {}) },
-        );
+        connections.set(connection.connection_id, {
+          label: `${connection.name} · ${connection.model} · ${connection.answer_mode}`,
+          ...(connection.provider_id || connection.kind
+            ? { kind: connection.provider_id || connection.kind }
+            : {}),
+        });
       }
     }
     for (const group of measurement.aggregates.groups ?? []) groups.add(group.name);

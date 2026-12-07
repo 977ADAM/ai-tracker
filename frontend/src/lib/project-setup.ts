@@ -22,7 +22,9 @@ export function parseQueryList(text: string, existing: ProjectQuery[] = []): Pro
     throw new Error('Промпты должны различаться');
   return lines.map((text, index) => {
     const match = existing.find((q) => q.text === text);
-    const row = match ?? existing.find((q) => folded(q.text) === folded(text)) ??
+    const row =
+      match ??
+      existing.find((q) => folded(q.text) === folded(text)) ??
       (lines.length === existing.length && !existing[index]?.id ? existing[index] : undefined);
     return {
       text,

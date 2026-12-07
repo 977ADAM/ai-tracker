@@ -15,9 +15,9 @@ from app.domain.measurement_report import build_measurement_report
 from app.domain.projects import comparison_key, normalize_project
 from app.domain.search import SearchDocument, first_matching_result
 from app.integrations.yandex_search import YandexSearchGateway, parse_documents
+from app.service.projects import ProjectService
 from tests.legacy.measurement_worker import MeasurementWorker
 from tests.legacy.measurements import MeasurementService
-from app.service.projects import ProjectService
 
 
 def project(**values):

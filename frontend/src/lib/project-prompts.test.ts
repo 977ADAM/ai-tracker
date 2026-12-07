@@ -178,7 +178,15 @@ it('builds filter options from the scope', () => {
       measurement({
         series_key: 'series-a',
         snapshot: {
-          connections: [{ connection_id: 'c1', name: 'OpenAI', kind: 'openai', model: 'gpt', answer_mode: 'text' }],
+          connections: [
+            {
+              connection_id: 'c1',
+              name: 'OpenAI',
+              kind: 'openai',
+              model: 'gpt',
+              answer_mode: 'text',
+            },
+          ],
         },
         aggregates: {
           groups: [
@@ -195,7 +203,9 @@ it('builds filter options from the scope', () => {
     now,
   );
   expect(options.series.map((item) => item.value)).toEqual(['series-a']);
-  expect(options.connections).toEqual([{ value: 'c1', label: 'OpenAI · gpt · text', kind: 'openai' }]);
+  expect(options.connections).toEqual([
+    { value: 'c1', label: 'OpenAI · gpt · text', kind: 'openai' },
+  ]);
   expect(options.groups).toEqual(['Пицца']);
   expect(options.categories).toEqual(['commercial', 'informational']);
 });

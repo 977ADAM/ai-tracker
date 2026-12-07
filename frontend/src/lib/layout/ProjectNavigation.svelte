@@ -2,7 +2,11 @@
   import { base } from '$app/paths';
 
   type Section = 'measurements' | 'analytics' | 'prompts' | 'executions' | 'batches';
-  let { projectId, current, filterSearch = '' }: { projectId: string; current?: Section; filterSearch?: string } = $props();
+  let {
+    projectId,
+    current,
+    filterSearch = '',
+  }: { projectId: string; current?: Section; filterSearch?: string } = $props();
   let root = $derived(`${base}/projects/${encodeURIComponent(projectId)}`);
   let items = $derived([
     { id: 'prompts', label: 'Промпты', href: `${root}/prompts` },

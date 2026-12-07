@@ -11,7 +11,14 @@ const history: VisibilityHistory = {
     { id: 'm2', createdAt: '2026-11-05T10:00:00Z', complete: false, previousId: 'm1' },
   ],
   series: [
-    { key: 'a', label: 'OpenAI', observations: [{ value: 0, mentions: 0, successful: 10 }, { value: 0.5, mentions: 5, successful: 10 }] },
+    {
+      key: 'a',
+      label: 'OpenAI',
+      observations: [
+        { value: 0, mentions: 0, successful: 10 },
+        { value: 0.5, mentions: 5, successful: 10 },
+      ],
+    },
     { key: 'b', label: 'Gemini', observations: [{ value: 1, mentions: 10, successful: 10 }, null] },
   ],
 };
@@ -19,7 +26,9 @@ const history: VisibilityHistory = {
 it('shows per-source values, a missing source and keyboard-accessible measurement selection', async () => {
   render(ProjectVisibilityTimeline, { history });
   expect(screen.getByRole('img', { name: /График динамики видимости/ })).toBeTruthy();
-  const detail = within(screen.getByRole('group', { name: 'Значения видимости выбранного замера' }));
+  const detail = within(
+    screen.getByRole('group', { name: 'Значения видимости выбранного замера' }),
+  );
   expect(detail.getByText('Неполный замер')).toBeTruthy();
   expect(detail.getByText(/^50\s*%$/)).toBeTruthy();
   expect(detail.getByText('Источник отсутствует в замере')).toBeTruthy();
@@ -35,7 +44,18 @@ it('does not render a fake chart when there are no measurements', () => {
 });
 
 it('does not render a fake zero when no successful answers exist', () => {
-  render(ProjectVisibilityTimeline, { history: { ...history, series: [{ key: 'a', label: 'OpenAI', observations: [null, { value: null, mentions: 0, successful: 0 }] }] } });
+  render(ProjectVisibilityTimeline, {
+    history: {
+      ...history,
+      series: [
+        {
+          key: 'a',
+          label: 'OpenAI',
+          observations: [null, { value: null, mentions: 0, successful: 0 }],
+        },
+      ],
+    },
+  });
   expect(screen.getByText('Нет успешных ответов для построения графика.')).toBeTruthy();
   expect(screen.queryByRole('img')).toBeNull();
 });

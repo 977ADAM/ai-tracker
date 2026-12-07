@@ -14,11 +14,15 @@ from time import perf_counter
 import pytest
 
 from app.core import database
-from tests.legacy.analytics_repository import AnalyticsFilter, AnalyticsRepository, _page_query
-from tests.legacy.measurement_repository import SUMMARY_METRIC_VERSION
 from app.db.project_storage import encode
 from app.domain.analytics import SampleFilter
 from tests.legacy.analytics import AnalyticsService
+from tests.legacy.analytics_repository import (
+    AnalyticsFilter,
+    AnalyticsRepository,
+    _page_query,
+)
+from tests.legacy.measurement_repository import SUMMARY_METRIC_VERSION
 from tests.test_analytics_domain import draft, ledger, row, snapshot
 
 pytestmark = pytest.mark.skipif(os.environ.get('AI_TRACKER_ANALYTICS_LOAD') != '1',

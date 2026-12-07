@@ -5,4 +5,4 @@
 </script>
 
 <svelte:head><title>{data.project.name} · ИИ-трекинг</title></svelte:head>
-<PromptDashboard project={data.project} {...data.prompt}/>
+<PromptDashboard project={data.project} {...data.prompt} />

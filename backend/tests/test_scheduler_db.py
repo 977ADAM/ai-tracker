@@ -8,10 +8,10 @@ import pytest
 
 from app.core import database
 from app.core.errors import RunConflict, StorageError
-from tests.legacy.measurement_repository import MeasurementRepository
 from app.db.projects import ProjectRepository
-from tests.legacy.schedule_repository import ScheduleRepository
 from app.domain.projects import normalize_project
+from tests.legacy.measurement_repository import MeasurementRepository
+from tests.legacy.schedule_repository import ScheduleRepository
 from tests.test_projects_measurements import project, snapshot
 from tests.test_schedule_schema import NOW, schedule
 

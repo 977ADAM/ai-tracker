@@ -13,34 +13,34 @@ DAY = date(2026, 12, 1)
 
 
 def model_row(**changes):
-    row = dict(snapshot=dict(project=dict(brand='Brand', site_url='https://example.com',
-        include_subdomains=False, queries=[dict(text='=PROMPT()', group='g', category='cat')],
-        competitors=[dict(brand='Rival', site_url='https://rival.com')], yandex_region=213, yandex_depth=10),
-        connections=[dict(connection_id='a', name='A', model='m')], metric_version='v'),
-        execution_id='e1', prompt_id='p1', prompt_revision=1, connection_id='a', status='success',
-        brand_mentioned=True, day=DAY, legacy_imported=False, sentiment_status='completed',
-        sentiment=dict(label='positive', evidence='Brand'),
-        evidence=dict(text='Brand and Rival', answer_mode='text', search_status='completed', search_results=[],
-                      citations=[dict(url=url, title=None, cited_text=None, block_index=0, order=i)
+    row = {'snapshot': {'project': {'brand': 'Brand', 'site_url': 'https://example.com',
+        'include_subdomains': False, 'queries': [{'text': '=PROMPT()', 'group': 'g', 'category': 'cat'}],
+        'competitors': [{'brand': 'Rival', 'site_url': 'https://rival.com'}], 'yandex_region': 213, 'yandex_depth': 10},
+        'connections': [{'connection_id': 'a', 'name': 'A', 'model': 'm'}], 'metric_version': 'v'},
+        'execution_id': 'e1', 'prompt_id': 'p1', 'prompt_revision': 1, 'connection_id': 'a', 'status': 'success',
+        'brand_mentioned': True, 'day': DAY, 'legacy_imported': False, 'sentiment_status': 'completed',
+        'sentiment': {'label': 'positive', 'evidence': 'Brand'},
+        'evidence': {'text': 'Brand and Rival', 'answer_mode': 'text', 'search_status': 'completed', 'search_results': [],
+                      'citations': [{'url': url, 'title': None, 'cited_text': None, 'block_index': 0, 'order': i}
                                  for i, url in enumerate(['https://external.com/a#x','https://external.com/a',
-                                     'https://external.com/b','https://example.com'],1)], model='m', search_calls=1))
+                                     'https://external.com/b','https://example.com'],1)], 'model': 'm', 'search_calls': 1}}
     row.update(changes)
     return row
 
 
 def search_row(row, **changes):
-    return dict(snapshot=row['snapshot'], search_key='yandex', status='success', legacy_imported=False,
-                documents=[dict(url='https://sub.example.com'), dict(url='https://example.com'),
-                           dict(url='https://rival.com')]) | changes
+    return {'snapshot': row['snapshot'], 'search_key': 'yandex', 'status': 'success', 'legacy_imported': False,
+                'documents': [{'url': 'https://sub.example.com'}, {'url': 'https://example.com'},
+                           {'url': 'https://rival.com'}]} | changes
 
 
 def test_sentiment_and_sources_deduplicate_by_answer_and_url():
     a = model_row()
     b = model_row(execution_id='e2', sentiment_status='error', sentiment=None)
     report = details([a, b], [], SampleFilter())
-    assert report['sentiment'] == dict(positive=1, neutral=0, negative=0, unknown=1, positive_sentiment=1)
-    assert report['sources'] == [dict(domain='external.com', answers=2, citations=6)]
-    assert report['pages'][0] == dict(url='https://external.com/a', answers=2, citations=4)
+    assert report['sentiment'] == {'positive': 1, 'neutral': 0, 'negative': 0, 'unknown': 1, 'positive_sentiment': 1}
+    assert report['sources'] == [{'domain': 'external.com', 'answers': 2, 'citations': 6}]
+    assert report['pages'][0] == {'url': 'https://external.com/a', 'answers': 2, 'citations': 4}
     assert report['competitors'][0]['visibility'] == 1
     assert report['prompts'][0]['executions'] == 2
 
@@ -91,7 +91,7 @@ def test_search_only_and_failed_not_zero_visibility():
 def test_export_contract_and_formula_safety():
     a = model_row()
     raw = dict(project_id='p', analytics_version='prompt-analytics-v1', complete_only=False,
-               period=dict(start_date=DAY, end_date=DAY, timezone='UTC'), filters={}, **details([a], [search_row(a)], SampleFilter()))
+               period={'start_date': DAY, 'end_date': DAY, 'timezone': 'UTC'}, filters={}, **details([a], [search_row(a)], SampleFilter()))
     report = PromptDetails.model_validate(raw).model_dump(mode='json')
     assert "'=PROMPT()" in csv_bytes(prompt_export_tables(report)).decode('utf-8-sig')
     with ZipFile(BytesIO(xlsx_bytes(prompt_export_tables(report)))) as z:

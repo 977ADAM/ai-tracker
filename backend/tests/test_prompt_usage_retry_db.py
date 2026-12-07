@@ -13,7 +13,7 @@ from tests.test_prompt_batches import _prepare
 
 def test_linked_ledger_cascades_and_prevents_duplicate_dispatch(database_dsn):
     repo, rev, snap = _prepare(database_dsn, search=True)
-    batch = repo.enqueue_batch('p', rev, snap)
+    repo.enqueue_batch('p', rev, snap)
     model = repo.claim('model')
     search = repo.claim('search')
     ledger = ApiUsageRepository(database_dsn)
@@ -88,7 +88,11 @@ def test_upgrade_preserves_legacy_ledger_and_downgrade_refuses_new_usage():
     from tests.conftest import BASE_DSN
     from tests.foundation_benchmark import migrate, temporary_schema
     from tests.test_migration_legacy_drop import run_alembic
-    from tests.test_prompt_executions_migration import _execution, _model, _project_prompt
+    from tests.test_prompt_executions_migration import (
+        _execution,
+        _model,
+        _project_prompt,
+    )
 
     with temporary_schema(BASE_DSN) as dsn:
         migrate(dsn, 'upgrade', '0015_import_prompt_history')

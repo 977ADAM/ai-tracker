@@ -64,18 +64,20 @@ it('allows collapsing the sidebar without browser storage', async () => {
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
 });
 
-it.each(['measurements', 'analytics'] as const)(
+it.each(['prompts', 'executions', 'batches', 'analytics'] as const)(
   'shows the same project destinations and exactly one current tab: %s',
   (current) => {
-    render(ProjectNavigation, { projectId: 'p1', current });
+    render(ProjectNavigation, { projectId: 'p1', current, filterSearch: '?group=pizza' });
     const nav = screen.getByRole('navigation', { name: 'Разделы проекта' });
     const tabs = within(nav).getAllByRole('link');
     expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual([
-      '/clustering/tracker/projects/p1/measurements',
-      '/clustering/tracker/projects/p1/analytics',
+      '/clustering/tracker/projects/p1/prompts',
+      '/clustering/tracker/projects/p1/executions',
+      '/clustering/tracker/projects/p1/batches',
+      '/clustering/tracker/projects/p1/analytics?group=pizza',
     ]);
     expect(tabs.filter((tab) => tab.getAttribute('aria-current') === 'page')).toEqual([
-      tabs[['measurements', 'analytics'].indexOf(current)],
+      tabs[['prompts', 'executions', 'batches', 'analytics'].indexOf(current)],
     ]);
   },
 );

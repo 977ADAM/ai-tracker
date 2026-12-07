@@ -9,13 +9,18 @@ from dataclasses import asdict
 from datetime import datetime
 from uuid import UUID
 
-from app.core.errors import ProjectRevisionConflict, RunConflict, RunNotFound, ValidationError
+from app.core.errors import (
+    ProjectRevisionConflict,
+    RunConflict,
+    RunNotFound,
+    ValidationError,
+)
 from app.db.budgets import require_budget
 from app.db.project_storage import ProjectStorage, cursor_decode, cursor_encode, encode
-from app.domain.prompt_queue import parent_status
 from app.domain.projects import mentions_project_brand, mentions_project_domain
-from app.domain.seo_answer import answer_from_dict
+from app.domain.prompt_queue import parent_status
 from app.domain.sentiment import parse_sentiment
+from app.domain.seo_answer import answer_from_dict
 
 _TABLES = {"model": "prompt_model_results", "search": "prompt_search_results"}
 
@@ -219,8 +224,10 @@ class PromptExecutionRepository(ProjectStorage):
             if sentiment_value is not None:
                 parse_sentiment(sentiment_value, answer.text)
             sentiment_status = 'completed' if sentiment is not None else (('pending' if defer_sentiment else 'unknown') if brand else 'not_applicable')
+            # The shared adapter binds Python bools as integers for legacy columns.
             db.execute("""UPDATE prompt_model_results SET status=?, evidence=?::jsonb,
-                brand_mentioned=?::boolean,domain_mentioned=?::boolean,sentiment_status=?,sentiment=?::jsonb,error=?,
+                brand_mentioned=?::integer::boolean,domain_mentioned=?::integer::boolean,
+                sentiment_status=?,sentiment=?::jsonb,error=?,
                 finished_at=GREATEST(clock_timestamp(),created_at,started_at) WHERE id=CAST(? AS UUID)""",
                 ('success' if answer is not None else 'error', encode(evidence) if evidence is not None else None,
                  brand, domain, sentiment_status, encode(sentiment_value) if sentiment_value is not None else None, error, attempt_id))

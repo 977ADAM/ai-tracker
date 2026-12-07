@@ -62,7 +62,10 @@
             </span>
           </td>
           <td class="px-3 py-3 whitespace-nowrap">
-            <a class="text-accent hover:underline" href={`${base}/projects/${encodeURIComponent(project.id)}/executions`}>История</a>
+            <a
+              class="text-accent hover:underline"
+              href={`${base}/projects/${encodeURIComponent(project.id)}/executions`}>История</a
+            >
           </td>
           <td class="px-4 py-3">
             <div class="flex justify-end gap-1 whitespace-nowrap">

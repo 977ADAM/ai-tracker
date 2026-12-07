@@ -80,7 +80,6 @@ it('rejects unexpected media types, empty files and oversized responses', async 
   await expect(getAnalyticsExport(overviewFixture(), 'csv')).rejects.toThrow('слишком большой');
 });
 
-
 it('serializes each selected model and group separately for export', () => {
   const overview = overviewFixture();
   overview.filters.model_keys = ['a'.repeat(64), 'b'.repeat(64)];

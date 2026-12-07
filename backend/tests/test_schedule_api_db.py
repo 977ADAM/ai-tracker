@@ -42,7 +42,8 @@ def test_http_create_update_conflict_disable(client, database_dsn):
     assert client.get(url).json() == disabled.json()
     assert ProjectRepository(database_dsn).get(p["id"])["revision"] == p["revision"]
     with database.connect(database_dsn) as db:
-        assert db.execute("SELECT count(*) FROM project_measurements").fetchone()[0] == 0
+        assert db.execute("SELECT count(*) FROM execution_batches").fetchone()[0] == 0
+        assert db.execute("SELECT count(*) FROM prompt_executions").fetchone()[0] == 0
 
 
 def test_preview_and_validation_no_writes(client, database_dsn):
@@ -94,7 +95,7 @@ def test_identical_save_preserves_due_cursor_and_edit_invalidates_candidate(data
     candidate = repo.due(later)[0]
     changed = repo.save(p["id"], {**RULE, "time": "11:00"}, 1, clock=lambda: later)
     assert changed["next_run_at"] == NOW + timedelta(hours=3)
-    assert repo.decide(candidate, NOW, p["revision"], None, clock=lambda: later) is None
+    assert repo.decide_prompt(candidate, NOW, p["revision"], None, clock=lambda: later) is None
     assert repo.runs(p["id"])["items"] == []
 
 

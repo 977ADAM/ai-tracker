@@ -119,6 +119,7 @@ def test_cancel_preserves_answer_and_rejects_late_sentiment(database_dsn):
 
 def test_execution_history_and_project_scope(database_dsn):
     import pytest
+
     from app.core.errors import RunNotFound, ValidationError
 
     repo, first = _enqueue(database_dsn)
@@ -144,6 +145,7 @@ def test_execution_history_and_project_scope(database_dsn):
 
 def test_project_execution_history_pagination_and_scope(database_dsn):
     import pytest
+
     from app.core.errors import RunNotFound, ValidationError
 
     repo, first = _enqueue(database_dsn)
@@ -170,12 +172,15 @@ def test_execution_costs_distinguish_zero_unknown_and_unrecorded(database_dsn):
     models = repo.get(execution)['model_results']
     assert repo.get(execution)['cost'] == {'entries': 0, 'priced_entries': 0, 'known_cost_usd': None}
     with database.connect(database_dsn) as db:
-        for i, status, value in [(0, 'calculated', 0), (1, 'unknown', None)]:
+        db.execute("""INSERT INTO model_pricing
+            (id,provider,model,revision,input_per_million,output_per_million)
+            VALUES ('tariff','openai','model',1,0,0)""")
+        for operation, status, value in [('model', 'calculated', 0), ('sentiment', 'unknown', None)]:
             db.execute("""INSERT INTO api_usage(id,project_id,connection_id,operation,provider,model,
-                started_at,finished_at,duration_ms,outcome,usage_status,cost_status,cost_usd,
+                started_at,finished_at,duration_ms,outcome,usage_status,pricing_id,cost_status,cost_usd,
                 prompt_execution_id,prompt_model_result_id)
-                VALUES (?,'p',?,'model','openai','model',now(),now(),0,'success','reported',?,?,CAST(? AS UUID),CAST(? AS UUID))""",
-                (f'cost-{i}', models[0]['connection_id'], status, value, execution, str(models[0]['id'])))
+                VALUES (?,'p',?,?,'openai','model',now(),now(),0,'success','reported','tariff',?,?,CAST(? AS UUID),CAST(? AS UUID))""",
+                (f'cost-{operation}', models[0]['connection_id'], operation, status, value, execution, str(models[0]['id'])))
         db.commit()
     report = repo.get(execution)
     assert report['cost'] == {'entries': 2, 'priced_entries': 1, 'known_cost_usd': '0.000000000000'}

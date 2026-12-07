@@ -12,14 +12,19 @@ from app.db.engine_lock import EngineLockRepository
 from app.db.projects import ProjectRepository
 from app.db.prompt_executions import PromptExecutionRepository
 from app.db.schedules import ScheduleRepository
-from app.service.prompt_history_sync import _sqlalchemy_url, run_sync
-from app.domain.seo_answer import SeoAnswer
 from app.domain.api_usage import UsageStats
+from app.domain.seo_answer import SeoAnswer
+from app.service.prompt_history_sync import _sqlalchemy_url, run_sync
 from tests.conftest import BASE_DSN
 from tests.foundation_benchmark import migrate, temporary_schema
 from tests.test_migration_legacy_drop import run_alembic
 from tests.test_prompt_batches import _prepare
-from tests.test_prompt_history_migration import CREATED, FINISHED, _measurement, _project
+from tests.test_prompt_history_migration import (
+    CREATED,
+    FINISHED,
+    _measurement,
+    _project,
+)
 from tests.test_prompt_history_sync_db import _usage
 
 PREVIOUS = '0018_prompt_schedule'

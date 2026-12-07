@@ -55,7 +55,7 @@ def test_comparison_same_cohort():
     assert result['previous_period']['start_date'] == date(2026, 11, 28)
 
 
-@pytest.mark.parametrize('change', [dict(revision=2), dict(context='different'), dict(model_key='b'), dict(prompt_id='p2')])
+@pytest.mark.parametrize('change', [{'revision': 2}, {'context': 'different'}, {'model_key': 'b'}, {'prompt_id': 'p2'}])
 def test_comparison_rejects_changed_cohort(change):
     result = dashboard([row(**change)], [row()], START, END)
     assert result['comparison']['visibility_delta_pp']['reason'] == 'incompatible_cohort'
@@ -70,12 +70,12 @@ def test_mixed_versions_and_legacy_warning():
 
 
 def test_saved_evidence():
-    snapshot = dict(project=dict(brand='Brand', site_url='https://example.com', queries=[dict(text='prompt')]),
-                    connections=[dict(connection_id='a', name='A', model='m')], metric_version='v')
-    saved = dict(snapshot=snapshot, execution_id='e1', prompt_id='p', prompt_revision=1, connection_id='a', status='success',
-                 brand_mentioned=True, day=START, legacy_imported=True,
-                 evidence=dict(text='Intro\n\nBrand', answer_mode='plain', search_status='not_requested',
-                               search_results=[], citations=[], model='m', search_calls=None))
+    snapshot = {'project': {'brand': 'Brand', 'site_url': 'https://example.com', 'queries': [{'text': 'prompt'}]},
+                    'connections': [{'connection_id': 'a', 'name': 'A', 'model': 'm'}], 'metric_version': 'v'}
+    saved = {'snapshot': snapshot, 'execution_id': 'e1', 'prompt_id': 'p', 'prompt_revision': 1, 'connection_id': 'a', 'status': 'success',
+                 'brand_mentioned': True, 'day': START, 'legacy_imported': True,
+                 'evidence': {'text': 'Intro\n\nBrand', 'answer_mode': 'plain', 'search_status': 'not_requested',
+                               'search_results': [], 'citations': [], 'model': 'm', 'search_calls': None}}
     # Use the actual persisted answer mode vocabulary.
     from app.domain.seo_answer import ANSWER_MODES
     saved['evidence']['answer_mode'] = next(iter(ANSWER_MODES))

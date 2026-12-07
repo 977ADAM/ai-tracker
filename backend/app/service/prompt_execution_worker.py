@@ -13,11 +13,21 @@ from functools import partial
 from app.core.errors import ConfigurationError, ProviderError
 from app.core.retry_policy import POLL_RETRIES, can_retry_poll, poll_backoff
 from app.domain.api_usage import provider_host
-from app.domain.sentiment import PROMPT_VERSION, SYSTEM, parse_sentiment, sentiment_input
+from app.domain.sentiment import (
+    PROMPT_VERSION,
+    SYSTEM,
+    parse_sentiment,
+    sentiment_input,
+)
 from app.domain.seo_answer import SeoConnectionSnapshot, answer_from_dict
 from app.integrations.sentiment import LlmSentimentClassifier
 from app.service.async_database import run_db
-from app.service.provider_calls import ProviderCall, close_provider, consume_result, external_error
+from app.service.provider_calls import (
+    ProviderCall,
+    close_provider,
+    consume_result,
+    external_error,
+)
 
 
 class PromptExecutionWorker:
@@ -162,7 +172,7 @@ class PromptExecutionWorker:
                 raise ConfigurationError('Модель задания не соответствует снимку')
             text = snapshot['project']['queries'][0]['text']
             provider = self.provider_factory(SeoConnectionSnapshot(**saved), key)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - finalize failed provider setup with a sanitized error
             await run_db(partial(save, None, error=external_error(exc, 'model', 'Не удалось подготовить модель')))
             return
         try:
@@ -204,7 +214,7 @@ class PromptExecutionWorker:
                     answer_from_dict(asdict(answer))
                     if saved['answer_mode'] == 'catalog_web' and answer.search_status != 'completed':
                         raise ProviderError('API не подтвердил выполнение интернет-поиска', kind='payload')
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 - provider failures must finalize the paid attempt
                     self.limits.note_failure('model', exc, cid)
                     await run_db(partial(save, None, error=external_error(exc, 'model', 'Не удалось получить ответ модели')))
                     return
@@ -224,7 +234,7 @@ class PromptExecutionWorker:
                     or metadata['prompt_version'] != PROMPT_VERSION):
                 raise ConfigurationError('Настройки служебной LLM изменились')
             classifier = LlmSentimentClassifier(client, p.get('brand_aliases', []), p.get('brand_description', ''))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - finalize failed classifier setup with a sanitized error
             await run_db(partial(save, None, error=external_error(exc, 'sentiment', 'Не удалось подготовить тональность')))
             return
         cost = self.limits.rates.estimate(SYSTEM, sentiment_input(p['brand'], answer,
@@ -242,7 +252,7 @@ class PromptExecutionWorker:
             try:
                 sentiment = await asyncio.wait_for(attempt.call_async(classifier.classify, p['brand'], answer), self.sentiment_timeout)
                 parse_sentiment(asdict(sentiment), answer)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - classifier failures must finalize the paid attempt
                 self.limits.note_failure('sentiment', exc)
                 await run_db(partial(save, None, error=external_error(exc, 'sentiment', 'Не удалось определить тональность')))
                 return
@@ -257,7 +267,7 @@ class PromptExecutionWorker:
             gateway = self.search_settings.gateway_snapshot()
             if gateway is None or not self.search_settings.enabled() or not config or config['mode'] != 'async':
                 raise ConfigurationError('Поиск Яндекса недоступен')
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - finalize failed gateway setup with a sanitized error
             await run_db(partial(save, None, error=external_error(exc, 'search', 'Не удалось подготовить поиск')))
             return
         depth = config.get('depth', 10)
@@ -298,7 +308,7 @@ class PromptExecutionWorker:
                     operation = await call(attempt.call_async, gateway.submit, p['queries'][0]['text'], config['region'], *depth_args)
                     if not isinstance(operation, str) or not operation.strip():
                         raise ProviderError('API не вернул идентификатор операции', kind='payload')
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 - finalize a failed search submission without replaying it
                     await fail(exc)
                     return
                 if not await run_db(self.repository.mark_search_waiting, row['id'], operation):
@@ -311,7 +321,7 @@ class PromptExecutionWorker:
                         await wait(delay)
                         continue
                     docs = await call(gateway.result, operation, *depth_args)
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 - classify polling failures before deciding whether to retry
                     self.limits.note_failure('search', exc)
                     if retries < POLL_RETRIES and can_retry_poll(exc):
                         try:

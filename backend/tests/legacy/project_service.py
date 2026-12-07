@@ -14,10 +14,10 @@ from app.domain.project_types import (
 from app.domain.projects import normalize_project
 
 if TYPE_CHECKING:
-    from tests.legacy.measurement_repository import MeasurementRepository
     from app.db.projects import ProjectRepository
     from app.service.connections import ConnectionService
     from app.service.search_settings import SearchSettingsService
+    from tests.legacy.measurement_repository import MeasurementRepository
 
 
 class ProjectService:

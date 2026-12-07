@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.legacy.measurement_repository import MeasurementRepository
 from app.db.projects import ProjectRepository
 from tests.engine_benchmark import batch, restart_case
+from tests.legacy.measurement_repository import MeasurementRepository
 
 
 @pytest.mark.parametrize("sequential", [True, False])

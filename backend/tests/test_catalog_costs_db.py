@@ -27,7 +27,9 @@ def test_budgets_and_ledger_account_for_reported_cost_exactly_once(legacy_databa
         measurement(db)
         db.commit()
 
-    from tests.legacy.usage_repository import ApiUsageRepository as LegacyUsageRepository
+    from tests.legacy.usage_repository import (
+        ApiUsageRepository as LegacyUsageRepository,
+    )
 
     repo = LegacyUsageRepository(legacy_database_dsn)
     tariff = PricingRepository(legacy_database_dsn).save("api.perplexity.ai", "perplexity/sonar", 0, TARIFF)

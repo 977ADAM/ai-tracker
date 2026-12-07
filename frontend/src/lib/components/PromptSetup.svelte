@@ -60,7 +60,10 @@
   }
   function listMetadata() {
     // The latest server-issued IDs take priority over metadata captured on tab entry.
-    return [...queries, ...metadata.filter((q) => !queries.some((current) => current.text === q.text))];
+    return [
+      ...queries,
+      ...metadata.filter((q) => !queries.some((current) => current.text === q.text)),
+    ];
   }
   function switchTab(value: 'generation' | 'list') {
     error = '';

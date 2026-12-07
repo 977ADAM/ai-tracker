@@ -13,8 +13,8 @@ from app.domain.seo_answer import SeoConnectionSnapshot
 from app.integrations.sentiment import LlmSentimentClassifier
 from app.service.api_usage import UsageTracker
 from app.service.measurement_limits import MeasurementLimits
-from tests.legacy.measurement_worker import MeasurementWorker
 from tests.engine_benchmark import snapshot
+from tests.legacy.measurement_worker import MeasurementWorker
 from tests.scheduler_usage_benchmark import (
     HOST,
     MeteredSynthetic,

@@ -21,12 +21,15 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
 from app.core import database
-from tests.legacy.explain_read_queries import collect_plans
-from tests.legacy.measurement_repository import SUMMARY_METRIC_VERSION, MeasurementRepository
 from app.db.project_storage import encode
 from app.db.projects import ProjectRepository
 from app.domain.projects import comparison_key, normalize_project
 from app.domain.seo_answer import SeoAnswer
+from tests.legacy.explain_read_queries import collect_plans
+from tests.legacy.measurement_repository import (
+    SUMMARY_METRIC_VERSION,
+    MeasurementRepository,
+)
 from tests.legacy.project_service import ProjectService
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -354,9 +354,9 @@ async def restart_case(dsn, repo, projects, *, fixture_factory=Synthetic, usage=
 
 
 def execute_phase(url, args, phase):
-    from tests.legacy.measurement_repository import MeasurementRepository
     from app.db.projects import ProjectRepository
     from tests.foundation_benchmark import migrate, temporary_schema
+    from tests.legacy.measurement_repository import MeasurementRepository
 
     # Fresh migrated schema per mode: neither mode inherits the other's history.
     with temporary_schema(url) as dsn:

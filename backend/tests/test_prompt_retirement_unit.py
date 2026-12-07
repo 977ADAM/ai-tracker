@@ -45,9 +45,8 @@ REPORT = {'history': {'batches': 2, 'executions': 3, 'model_results': 6, 'search
                                          ('bad_schedule', 'schedule links')])
 def test_reconciliation_failure_precedes_any_drop(bad, message):
     db = FakeConnection(**{bad: True})
-    with patch.object(migration, 'synchronize', return_value=REPORT):
-        with pytest.raises(RuntimeError, match=message):
-            migration.retire(db)
+    with patch.object(migration, 'synchronize', return_value=REPORT), pytest.raises(RuntimeError, match=message):
+        migration.retire(db)
     assert not any(sql.startswith('DROP TABLE') for sql in db.statements)
 
 
@@ -66,17 +65,21 @@ def test_retirement_only_drops_four_expected_tables_after_reconciliation():
 
 def test_post_drop_financial_mismatch_raises_for_transaction_rollback():
     db = FakeConnection()
-    with patch.object(migration, 'synchronize', return_value=REPORT), \
-         patch.object(migration, '_legacy_usage_report', return_value={}):
-        with pytest.raises(RuntimeError, match='financial links changed'):
-            migration.retire(db)
+    with (
+        patch.object(migration, 'synchronize', return_value=REPORT),
+        patch.object(migration, '_legacy_usage_report', return_value={}),
+        pytest.raises(RuntimeError, match='financial links changed'),
+    ):
+        migration.retire(db)
 
 
 def test_import_failure_precedes_all_ddl():
     db = FakeConnection()
-    with patch.object(migration, 'synchronize', side_effect=RuntimeError('corrupt')):
-        with pytest.raises(RuntimeError, match='corrupt'):
-            migration.retire(db)
+    with (
+        patch.object(migration, 'synchronize', side_effect=RuntimeError('corrupt')),
+        pytest.raises(RuntimeError, match='corrupt'),
+    ):
+        migration.retire(db)
     assert not db.statements
 
 

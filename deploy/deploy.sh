@@ -41,24 +41,47 @@ test -n "$expected_version"
 docker compose config --quiet
 docker compose build backend frontend
 
-active_measurements() {
+database_query() {
   docker compose exec -T postgres psql -U ai_tracker -d ai-tracker \
-    -Atc "SELECT count(*) FROM project_measurements WHERE status='running'"
+    -X -v ON_ERROR_STOP=1 -Atc "$1"
 }
-test "$(active_measurements)" = 0 || {
-  echo 'Есть активные замеры. Повторите деплой, когда они закончатся.' >&2
-  exit 1
+legacy_storage="$(database_query "SELECT to_regclass('public.project_measurements') IS NOT NULL")"
+prompt_storage="$(database_query "SELECT to_regclass('public.prompt_executions') IS NOT NULL")"
+require_idle() {
+  if [ "$legacy_storage" = t ] &&
+    [ "$(database_query "SELECT count(*) FROM public.project_measurements WHERE status IN ('queued','running')")" != 0 ]; then
+    echo 'Есть активные замеры. Повторите деплой после их завершения.' >&2
+    exit 1
+  fi
+  if [ "$prompt_storage" = t ] &&
+    [ "$(database_query "SELECT count(*) FROM public.prompt_executions WHERE status IN ('queued','running')")" != 0 ]; then
+    echo 'Есть активные выполнения промптов. Повторите деплой после их завершения.' >&2
+    exit 1
+  fi
 }
+require_idle
 
 frontend_stopped=true
 docker compose stop frontend
-test "$(active_measurements)" = 0 || {
-  echo 'Пока останавливался интерфейс, начался замер. Повторите деплой позже.' >&2
-  exit 1
-}
+require_idle
 
 backend_stopped=true
 docker compose stop backend
+require_idle
+if [ "$legacy_storage" = t ]; then
+  # Migration 0019 is irreversible. Capture the quiescent database before it runs.
+  backup_dir="${AI_TRACKER_BACKUP_DIR:-$HOME/.local/state/ai-tracker/backups}"
+  (
+    umask 077
+    mkdir -p -- "$backup_dir"
+    backup="$(mktemp "$backup_dir/pre-0019-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")"
+    trap 'rm -f -- "$backup"' EXIT
+    docker compose exec -T postgres pg_dump -U ai_tracker -d ai-tracker -Fc >"$backup"
+    docker compose exec -T postgres pg_restore --list <"$backup" >/dev/null
+    mv -- "$backup" "$backup.dump"
+    echo "Резервная копия перед миграцией: $backup.dump"
+  )
+fi
 migration_started=true
 docker compose run --rm --no-deps -T migrate < /dev/null
 docker compose up -d --no-deps backend frontend

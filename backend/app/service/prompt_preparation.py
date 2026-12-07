@@ -3,7 +3,12 @@ from dataclasses import asdict
 from typing import cast
 
 from app.core.errors import ConfigurationError
-from app.domain.project_types import ConnectionSnapshot, Estimate, MeasurementSnapshot, ProjectSettings
+from app.domain.project_types import (
+    ConnectionSnapshot,
+    Estimate,
+    MeasurementSnapshot,
+    ProjectSettings,
+)
 from app.domain.sentiment import PROMPT_VERSION
 from app.domain.seo_answer import SeoConnectionSnapshot
 

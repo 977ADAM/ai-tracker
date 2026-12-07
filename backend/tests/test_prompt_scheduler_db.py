@@ -7,8 +7,8 @@ import pytest
 
 from app.core import database
 from app.core.errors import StorageError
-from app.db.schedules import ScheduleRepository
 from app.db.api_usage import ApiUsageRepository
+from app.db.schedules import ScheduleRepository
 from tests.test_prompt_batches import _prepare
 from tests.test_schedule_schema import NOW, schedule
 

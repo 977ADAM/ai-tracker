@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { base } from '$app/paths';
+  import { base, resolve } from '$app/paths';
   import { notify } from '$lib/notifications';
   import { onMount, untrack } from 'svelte';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -9,10 +9,8 @@
   import TextInput from '$lib/ui/TextInput.svelte';
   import {
     parseProjectView,
-    projectSortOptions,
     projectViewKey,
     selectProjects,
-    type ProjectSort,
     type ProjectView,
   } from '$lib/projects-workspace';
   import { projectRequest } from '$lib/project-client';
@@ -26,8 +24,7 @@
   let deleteId = $state<string | null>(null);
   let view = $state<ProjectView>('table');
   let term = $state('');
-  let sort = $state<ProjectSort>('server');
-  let visibleProjects = $derived(selectProjects(projects, term, sort));
+  let visibleProjects = $derived(selectProjects(projects, term, 'server'));
 
   function changeView(next: ProjectView) {
     view = next;
@@ -61,14 +58,13 @@
         cursor = page.cursor;
       }
     } catch (e) {
-      if (!disposed && ticket === generation)
-        error = String(e instanceof Error ? e.message : e);
+      if (!disposed && ticket === generation) error = String(e instanceof Error ? e.message : e);
     }
   }
   async function start(p: ProjectSummary) {
     if (busy) return;
     try {
-      await goto(`${base}/projects/${encodeURIComponent(p.id)}/prompts`);
+      await goto(resolve('/projects/[id]/prompts', { id: encodeURIComponent(p.id) }));
     } catch (e) {
       error = e instanceof Error ? e.message : 'Не удалось открыть промпты';
     }

@@ -1,6 +1,6 @@
 """Read the prompt results for both periods in one read-only snapshot."""
 from dataclasses import asdict
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from app.core.errors import RunNotFound, ValidationError
 from app.db.project_storage import ProjectStorage
@@ -48,7 +48,7 @@ _SEARCH_SQL = f"""SELECT e.id AS execution_id,e.snapshot,r.search_key,r.status,r
 class PromptAnalyticsRepository(ProjectStorage):
     def dashboard(self, project_id, start, end, sample, *, complete_only):
         duration = end - start + timedelta(days=1)
-        if not 1 <= duration.days <= 366 or (start - datetime.min.date()).days < duration.days:
+        if not 1 <= duration.days <= 366 or (start - date.min).days < duration.days:
             raise ValidationError('Некорректный период аналитики')
         with self.connection() as db:
             db.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
@@ -60,7 +60,7 @@ class PromptAnalyticsRepository(ProjectStorage):
         return dict(project_id=project_id, complete_only=complete_only, **result)
 
     def details(self, project_id, start, end, sample, *, complete_only):
-        if not 1 <= (end-start).days+1 <= 366 or end == datetime.max.date():
+        if not 1 <= (end-start).days+1 <= 366 or end == date.max:
             raise ValidationError('Некорректный период аналитики')
         with self.connection() as db:
             db.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
@@ -69,7 +69,7 @@ class PromptAnalyticsRepository(ProjectStorage):
             models = self._raw_period(db, project_id, start, end, complete_only)
             searches = self._search_period(db, project_id, start, end, complete_only)
         return dict(project_id=project_id, analytics_version='prompt-analytics-v1', complete_only=complete_only,
-                    period=dict(start_date=start, end_date=end, timezone='UTC'), filters=asdict(sample),
+                    period={"start_date": start, "end_date": end, "timezone": 'UTC'}, filters=asdict(sample),
                     **details(models, searches, sample))
 
     @classmethod

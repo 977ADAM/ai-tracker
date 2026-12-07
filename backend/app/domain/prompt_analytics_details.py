@@ -3,9 +3,15 @@ from collections import Counter, defaultdict
 from statistics import mean
 
 from app.domain.analytics import competitor_key, ratio
-from app.domain.answer_metrics import source_counts, ModelRowValue
+from app.domain.answer_metrics import ModelRowValue, source_counts
 from app.domain.matching import mentions_phrase
-from app.domain.prompt_analytics import metrics, observation, selected, _weighted, _rounded
+from app.domain.prompt_analytics import (
+    _rounded,
+    _weighted,
+    metrics,
+    observation,
+    selected,
+)
 from app.domain.search import SearchDocument, first_matching_result, result_url_host
 from app.domain.seo_answer import answer_from_dict, normalize_source_url
 from app.domain.site_fetch import canonical_host
@@ -69,26 +75,26 @@ def details(model_rows, search_rows, sample):
         observations = [obs for obs, _, _ in items]
         mentions = {id(obs): hit for obs, _, hit in items}
         label = items[-1][1]
-        rival_visibility = _weighted(observations, lambda obs: mentions[id(obs)])
+        rival_visibility = _weighted(observations, lambda obs, mentions=mentions: mentions[id(obs)])
         own_visibility = _weighted(observations, lambda obs: obs.mentioned)
-        competitors.append(dict(brand=label['brand'], site_url=label['site_url'],
-                                successful_answers=len(items), brand_mentions=sum(mentions.values()),
-                                visibility=_rounded(rival_visibility), raw_visibility=ratio(sum(mentions.values()), len(items)),
-                                competitive_gap_pp=_rounded((own_visibility-rival_visibility)*100)))
+        competitors.append({'brand': label['brand'], 'site_url': label['site_url'],
+                                'successful_answers': len(items), 'brand_mentions': sum(mentions.values()),
+                                'visibility': _rounded(rival_visibility), 'raw_visibility': ratio(sum(mentions.values()), len(items)),
+                                'competitive_gap_pp': _rounded((own_visibility-rival_visibility)*100)})
 
     def ranked(counts, field):
         return [dict(**{field: key}, **value) for key, value in sorted(counts.items(), key=lambda item: (
             -item[1]['answers'], -item[1]['citations'], item[0]))]
 
-    return dict(metrics=metrics([obs for obs, _ in rows]), sentiment=_sentiment(rows), prompts=prompts,
-                groups=[dict(group=k, **aggregate(v)) for k, v in sorted(by_group.items())],
-                models=[dict(model_key=k, name=v[-1][0].name, model=v[-1][0].model,
+    return {'metrics': metrics([obs for obs, _ in rows]), 'sentiment': _sentiment(rows), 'prompts': prompts,
+                'groups': [dict(group=k, **aggregate(v)) for k, v in sorted(by_group.items())],
+                'models': [dict(model_key=k, name=v[-1][0].name, model=v[-1][0].model,
                              connection_id=v[-1][0].connection_id, **aggregate(v)) for k, v in sorted(by_model.items())],
-                competitors=competitors, sources=ranked(sources, 'domain'), pages=ranked(pages, 'url'),
-                search=search_details(search_rows, sample),
-                warnings=(['search_ignores_model_filters'] if sample.model_filtered else [])
+                'competitors': competitors, 'sources': ranked(sources, 'domain'), 'pages': ranked(pages, 'url'),
+                'search': search_details(search_rows, sample),
+                'warnings': (['search_ignores_model_filters'] if sample.model_filtered else [])
                 + (['legacy_measurement_date_used'] if any(obs.legacy for obs, _ in rows)
-                   or any(r['legacy_imported'] for r in search_rows) else []))
+                   or any(r['legacy_imported'] for r in search_rows) else [])}
 
 
 def search_details(rows, sample):
@@ -124,8 +130,8 @@ def search_details(rows, sample):
         site = values[-1][0]
         good = sum(success for _, success, _ in values)
         positions = [pos for _, _, pos in values if pos is not None]
-        result.append(dict(brand=site['brand'], site_url=site['site_url'], is_project_site=key[0],
-                           region=key[3], depth=key[4], include_subdomains=key[5], search_key=key[6],
-                           terminal_results=len(values), successful=good, found=len(positions),
-                           visibility=ratio(len(positions), good), average_position=_rounded(mean(positions)) if positions else None))
+        result.append({'brand': site['brand'], 'site_url': site['site_url'], 'is_project_site': key[0],
+                           'region': key[3], 'depth': key[4], 'include_subdomains': key[5], 'search_key': key[6],
+                           'terminal_results': len(values), 'successful': good, 'found': len(positions),
+                           'visibility': ratio(len(positions), good), 'average_position': _rounded(mean(positions)) if positions else None})
     return result

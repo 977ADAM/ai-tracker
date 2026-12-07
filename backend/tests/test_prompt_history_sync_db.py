@@ -1,13 +1,19 @@
 """Exercise the final sync and legacy financial links on a throwaway schema."""
 
-from sqlalchemy import create_engine
 import pytest
+from sqlalchemy import create_engine
 
 from app.core import database
 from app.service.prompt_history_sync import _sqlalchemy_url, run_sync
 from tests.conftest import BASE_DSN
 from tests.foundation_benchmark import migrate, temporary_schema
-from tests.test_prompt_history_migration import CREATED, FINISHED, _measurement, _project, _sources
+from tests.test_prompt_history_migration import (
+    CREATED,
+    FINISHED,
+    _measurement,
+    _project,
+    _sources,
+)
 
 
 def _usage(db, id, mid, connection='c', operation='model'):
@@ -34,7 +40,7 @@ def test_final_sync_preserves_ledger_and_maps_only_exact_legacy_keys():
         engine = create_engine(_sqlalchemy_url(dsn))
         try:
             dry = run_sync(engine, apply=False)
-            assert dry['history'] == dict(batches=1, executions=1, model_results=1, search_results=1)
+            assert dry['history'] == {'batches': 1, 'executions': 1, 'model_results': 1, 'search_results': 1}
             assert dry['legacy_usage']['linked_result']['entries'] == 4
             assert dry['legacy_usage']['missing_result']['entries'] == 1
             assert dry['legacy_usage']['missing_execution']['entries'] == 1

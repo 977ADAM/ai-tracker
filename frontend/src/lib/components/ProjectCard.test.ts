@@ -26,15 +26,29 @@ it('offers selection of prompts rather than a legacy launch', async () => {
 
 it('prevents another launch while the request is pending', () => {
   render(ProjectCard, { project: emptyProject, busy: true });
-  expect((screen.getByRole('button', { name: 'Выбрать промпты' }) as HTMLButtonElement).disabled).toBe(
-    true,
-  );
+  expect(
+    (screen.getByRole('button', { name: 'Выбрать промпты' }) as HTMLButtonElement).disabled,
+  ).toBe(true);
 });
 
 it('does not present legacy measurement progress as the status of prompt executions', () => {
-  render(ProjectCard, { project: { ...emptyProject, active_measurement: {
-    id: 'legacy', status: 'running', progress: { model_done: 2, model_total: 10, sentiment_done: 0, sentiment_total: 0, search_done: 0, search_total: 0 },
-  } } });
+  render(ProjectCard, {
+    project: {
+      ...emptyProject,
+      active_measurement: {
+        id: 'legacy',
+        status: 'running',
+        progress: {
+          model_done: 2,
+          model_total: 10,
+          sentiment_done: 0,
+          sentiment_total: 0,
+          search_done: 0,
+          search_total: 0,
+        },
+      },
+    },
+  });
   expect(screen.queryByRole('status')).toBeNull();
   expect(screen.getByRole('button', { name: 'Выбрать промпты' })).toBeTruthy();
 });

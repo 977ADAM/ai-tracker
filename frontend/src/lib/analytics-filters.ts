@@ -6,7 +6,8 @@ const textKeys = ['series_key', 'connection_id', 'model_key', 'group', 'category
 const dateKeys = ['start_date', 'end_date'] as const;
 const listKeys = ['model_keys', 'groups'] as const;
 const knownKeys = [...dateKeys, 'complete_only', ...textKeys, ...listKeys] as const;
-export const sameSelection = (a?: string[], b?: string[]) => JSON.stringify([...(a ?? [])].sort()) === JSON.stringify([...(b ?? [])].sort());
+export const sameSelection = (a?: string[], b?: string[]) =>
+  JSON.stringify([...(a ?? [])].sort()) === JSON.stringify([...(b ?? [])].sort());
 const dayMs = 86_400_000;
 
 function dateMillis(value: string): number {
@@ -42,11 +43,25 @@ export function validateAnalyticsQuery(query: AnalyticsQuery): void {
   }
   if (query.model_key !== undefined && !/^[0-9a-f]{64}$/.test(query.model_key))
     throw new Error('Некорректный идентификатор модели.');
-  for (const [key, single] of [['model_keys', 'model_key'], ['groups', 'group']] as const) {
+  for (const [key, single] of [
+    ['model_keys', 'model_key'],
+    ['groups', 'group'],
+  ] as const) {
     const values = query[key];
     if (values === undefined) continue;
-    if (query[single] !== undefined || !Array.isArray(values) || !values.length || values.length > 50 || new Set(values).size !== values.length ||
-      values.some((value) => !value.trim() || Array.from(value).length > 512 || (key === 'model_keys' && !/^[0-9a-f]{64}$/.test(value))))
+    if (
+      query[single] !== undefined ||
+      !Array.isArray(values) ||
+      !values.length ||
+      values.length > 50 ||
+      new Set(values).size !== values.length ||
+      values.some(
+        (value) =>
+          !value.trim() ||
+          Array.from(value).length > 512 ||
+          (key === 'model_keys' && !/^[0-9a-f]{64}$/.test(value)),
+      )
+    )
       throw new Error(`Некорректный фильтр: ${key}.`);
   }
   if (query.complete_only !== undefined && typeof query.complete_only !== 'boolean')
@@ -58,7 +73,10 @@ export function parseAnalyticsQuery(search: string): AnalyticsQuery {
   const query: AnalyticsQuery = {};
   for (const key of knownKeys) {
     const values = params.getAll(key);
-    if (key === 'model_keys' || key === 'groups') { if (values.length) query[key] = values; continue; }
+    if (key === 'model_keys' || key === 'groups') {
+      if (values.length) query[key] = values;
+      continue;
+    }
     if (values.length > 1) throw new Error(`Повторяющийся фильтр: ${key}.`);
     if (!values.length) continue;
     const value = values[0];
@@ -147,7 +165,13 @@ export function promptOptions(
   const valueFor = (prompt: AnalyticsPrompt, key: 'group' | 'category') =>
     key === 'group' ? prompt.group || 'Без группы' : prompt.category;
   const values = prompts
-    .filter((prompt) => !other || (Array.isArray(other) ? other.includes(valueFor(prompt, otherField) ?? '') : valueFor(prompt, otherField) === other))
+    .filter(
+      (prompt) =>
+        !other ||
+        (Array.isArray(other)
+          ? other.includes(valueFor(prompt, otherField) ?? '')
+          : valueFor(prompt, otherField) === other),
+    )
     .map((prompt) => valueFor(prompt, field));
   return [...new Set(values.filter((value): value is string => value !== null && !!value.trim()))]
     .sort((a, b) => a.localeCompare(b, 'ru'))

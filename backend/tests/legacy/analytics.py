@@ -4,8 +4,6 @@ from contextlib import nullcontext
 from dataclasses import replace
 
 from app.core.errors import ValidationError
-from tests.legacy.analytics_repository import AnalyticsFilter, AnalyticsRepository
-from tests.legacy.measurement_repository import SUMMARY_METRIC_VERSION
 from app.domain.analytics import (
     ANALYTICS_VERSION,
     Rollup,
@@ -16,6 +14,8 @@ from app.domain.analytics import (
     percentage_gap,
     sample_signature,
 )
+from tests.legacy.analytics_repository import AnalyticsFilter, AnalyticsRepository
+from tests.legacy.measurement_repository import SUMMARY_METRIC_VERSION
 
 
 class AnalyticsService:

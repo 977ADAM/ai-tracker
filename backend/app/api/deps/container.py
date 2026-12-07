@@ -23,8 +23,8 @@ from app.db.connections import ConnectionRepository
 from app.db.engine_lock import EngineLockRepository
 from app.db.pricing import PricingRepository
 from app.db.projects import ProjectRepository
-from app.db.prompt_executions import PromptExecutionRepository
 from app.db.prompt_analytics import PromptAnalyticsRepository
+from app.db.prompt_executions import PromptExecutionRepository
 from app.db.provider_catalog import CatalogRepository
 from app.db.schedules import ScheduleRepository
 from app.db.search_settings import SearchSettingsRepository
@@ -38,11 +38,11 @@ from app.service.api_usage import UsageTracker
 from app.service.config import ConfigService
 from app.service.connections import ConnectionService, catalog_connection
 from app.service.measurement_limits import MeasurementLimits
-from app.service.prompt_preparation import PromptPreparation
 from app.service.project_generation import ProjectGenerationService
 from app.service.projects import ProjectService
-from app.service.prompt_executions import PromptExecutionService
 from app.service.prompt_execution_worker import PromptExecutionWorker
+from app.service.prompt_executions import PromptExecutionService
+from app.service.prompt_preparation import PromptPreparation
 from app.service.prompt_runtime import PromptRuntime
 from app.service.provider_settings import ProviderSettingsService
 from app.service.schedule_settings import ScheduleSettingsService

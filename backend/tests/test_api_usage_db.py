@@ -11,7 +11,9 @@ def test_attempt_attribution_late_finish_and_retention(legacy_database_dsn):
         project(db)
         measurement(db)
         db.commit()
-    from tests.legacy.usage_repository import ApiUsageRepository as LegacyUsageRepository
+    from tests.legacy.usage_repository import (
+        ApiUsageRepository as LegacyUsageRepository,
+    )
 
     repo = LegacyUsageRepository(legacy_database_dsn)
     repo.begin("a", "model", "example.com", "model", None, "m", 0, "c")

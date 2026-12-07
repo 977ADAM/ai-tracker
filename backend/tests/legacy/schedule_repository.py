@@ -10,12 +10,12 @@ from app.core.errors import (
     ValidationError,
 )
 from app.db.budgets import require_budget
-from tests.legacy.measurement_repository import MeasurementRepository
-from app.db.prompt_executions import PromptExecutionRepository
 from app.db.project_storage import ProjectStorage, cursor_decode, cursor_encode
+from app.db.prompt_executions import PromptExecutionRepository
 from app.domain.schedule_calendar import next_occurrence
 from app.domain.schedule_policy import missed
 from app.domain.schedule_settings import prepare_schedule
+from tests.legacy.measurement_repository import MeasurementRepository
 
 
 class ScheduleRepository(ProjectStorage):
@@ -135,9 +135,7 @@ class ScheduleRepository(ProjectStorage):
             elif db.execute(
                 "SELECT 1 FROM project_measurements WHERE project_id=? AND status IN ('queued','running')",
                 (project_id,),
-            ).fetchone():
-                outcome = "skipped_active"
-            elif prompt_mode and db.execute(
+            ).fetchone() or prompt_mode and db.execute(
                 "SELECT 1 FROM prompt_executions WHERE project_id=? AND status IN ('queued','running')",
                 (project_id,),
             ).fetchone():

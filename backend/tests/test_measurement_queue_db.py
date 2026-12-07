@@ -3,9 +3,9 @@
 import pytest
 
 from app.core.errors import RunConflict
-from tests.legacy.measurement_repository import MeasurementRepository
-from app.db.projects import ProjectRepository
 from app.domain.projects import normalize_project
+from tests.legacy.measurement_repository import MeasurementRepository
+from tests.legacy.project_repository import ProjectRepository
 from tests.test_projects_measurements import project, snapshot
 
 

@@ -24,8 +24,8 @@ from app.domain.project_types import (
     ProjectRecord,
     ProjectSettings,
 )
-from app.domain.search import TOP_RESULTS
 from app.domain.prompt_identity import match_prompts
+from app.domain.search import TOP_RESULTS
 
 
 def _settings_values(settings: ProjectSettings) -> tuple:

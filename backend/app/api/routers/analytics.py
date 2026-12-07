@@ -13,13 +13,13 @@ from app.api.schemas.common import ErrorResponse
 from app.api.schemas.prompt_analytics import PromptDashboard, PromptDetails
 from app.core.errors import ValidationError
 from app.domain.analytics import SampleFilter
-from app.domain.prompt_analytics_export import prompt_export_tables
 from app.domain.analytics_export import (
     CSV_TYPE,
     XLSX_TYPE,
     csv_bytes,
     xlsx_bytes,
 )
+from app.domain.prompt_analytics_export import prompt_export_tables
 
 router = APIRouter(
     prefix="/projects/{id}/analytics", tags=["analytics"],

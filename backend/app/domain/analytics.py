@@ -14,7 +14,11 @@ from hashlib import sha256
 from typing import TypedDict
 
 from app.core.errors import ValidationError
-from app.domain.answer_metrics import ModelRowValue, brand_mention_paragraph, source_counts
+from app.domain.answer_metrics import (
+    ModelRowValue,
+    brand_mention_paragraph,
+    source_counts,
+)
 from app.domain.matching import normalize_text
 from app.domain.measurement_report import build_measurement_report
 from app.domain.project_types import (

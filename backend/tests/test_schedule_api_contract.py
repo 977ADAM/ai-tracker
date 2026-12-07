@@ -100,7 +100,7 @@ def test_required_revision_and_preview_default():
 def test_schedule_run_exposes_batch_id_without_removing_legacy_link():
     from app.api.schemas.schedules import ScheduleRun
 
-    row = dict(scheduled_for=NOW, schedule_revision=1, decided_at=NOW, outcome='enqueued', measurement_id=None)
+    row = {"scheduled_for": NOW, "schedule_revision": 1, "decided_at": NOW, "outcome": 'enqueued', "measurement_id": None}
     assert ScheduleRun.model_validate(row).batch_id is None
     batch_id = 'fd4bde0e-cbd7-41e6-b1e7-212ec32a2773'
     assert ScheduleRun.model_validate(row | {'batch_id': batch_id}).model_dump()['batch_id'] == batch_id

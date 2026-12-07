@@ -383,7 +383,11 @@
               <div>
                 {scheduleOutcomes[run.outcome]}
                 <p class="text-xs text-muted">Версия расписания: {run.schedule_revision}</p>
-                {#if run.batch_id}<a class="text-xs text-accent" href={`${base}/projects/${encodeURIComponent(projectId)}/batches/${encodeURIComponent(run.batch_id)}`}>Открыть запуск</a>{/if}
+                {#if run.batch_id}<a
+                    class="text-xs text-accent"
+                    href={`${base}/projects/${encodeURIComponent(projectId)}/batches/${encodeURIComponent(run.batch_id)}`}
+                    >Открыть запуск</a
+                  >{/if}
               </div>
               <div class="text-xs text-muted">{scheduleDate(run.scheduled_for, 'UTC')} UTC</div>
             </li>

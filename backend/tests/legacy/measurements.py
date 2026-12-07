@@ -10,10 +10,8 @@ from typing import TYPE_CHECKING
 from app.core.errors import ConfigurationError
 from app.domain.measurement_recovery import RecoveryPlan
 from app.domain.project_types import (
-    Estimate,
     MeasurementProgress,
     MeasurementReport,
-    MeasurementSnapshot,
     MeasurementStarted,
     Page,
     RowsPage,
@@ -29,11 +27,11 @@ from tests.legacy.measurement_worker import MeasurementWorker, close_provider
 
 if TYPE_CHECKING:
     from app.core.database import Connection
-    from tests.legacy.measurement_repository import MeasurementRepository
     from app.db.projects import ProjectRepository
     from app.service.connections import ConnectionService
     from app.service.search_settings import SearchSettingsService
     from app.service.seo_settings import SeoSettingsService
+    from tests.legacy.measurement_repository import MeasurementRepository
 
 
 log = logging.getLogger(__name__)

@@ -11,8 +11,8 @@ def test_ledger_report_keeps_unknown_costs_and_exact_decimals():
     # Independent fake results avoid coupling to SQLAlchemy internals.
     grouped, total = MagicMock(), MagicMock()
     grouped.mappings.return_value.all.return_value = [
-        dict(link_status='linked_result', entries=2, priced_entries=1, known_cost_usd=Decimal('0.001000000000')),
-        dict(link_status='missing_execution', entries=1, priced_entries=0, known_cost_usd=None),
+        {'link_status': 'linked_result', 'entries': 2, 'priced_entries': 1, 'known_cost_usd': Decimal('0.001000000000')},
+        {'link_status': 'missing_execution', 'entries': 1, 'priced_entries': 0, 'known_cost_usd': None},
     ]
     total.scalar_one.return_value = 3
     db.execute.side_effect = [grouped, total]
@@ -70,5 +70,5 @@ def test_sync_uses_existing_importer_and_reports_total_counts():
         result = sync.synchronize(db)
     importer.return_value.import_history.assert_called_once_with(db)
     usage.assert_called_once_with(db)
-    assert result['history'] == dict(batches=2, executions=4, model_results=8, search_results=4)
+    assert result['history'] == {'batches': 2, 'executions': 4, 'model_results': 8, 'search_results': 4}
     assert result['legacy_usage']['linked_result']['entries'] == 7

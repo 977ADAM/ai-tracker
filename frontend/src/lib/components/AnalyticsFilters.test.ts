@@ -19,7 +19,10 @@ const models: AnalyticsModel[] = [
     answer_mode: 'plain',
   },
 ];
-models.push({ ...models[0], model_key: 'b'.repeat(64), connection_id: 'c2', name: 'OpenAI', kind: 'openai' }, { ...models[0], model_key: 'c'.repeat(64), connection_id: 'c3', name: 'Gemini', kind: 'google' });
+models.push(
+  { ...models[0], model_key: 'b'.repeat(64), connection_id: 'c2', name: 'OpenAI', kind: 'openai' },
+  { ...models[0], model_key: 'c'.repeat(64), connection_id: 'c3', name: 'Gemini', kind: 'google' },
+);
 const prompts: AnalyticsPrompt[] = [
   { ...metrics, text: 'a', group: 'A', category: 'sales' },
   { ...metrics, text: 'b', group: 'B', category: 'info' },
@@ -69,7 +72,11 @@ it('combines stable model keys and valid prompt groups and categories', async ()
   await fireEvent.change(category, { target: { value: 'sales' } });
   await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
   expect(onApply).toHaveBeenCalledWith(
-    expect.objectContaining({ model_keys: [modelKey, 'b'.repeat(64)], groups: ['A'], category: 'sales' }),
+    expect.objectContaining({
+      model_keys: [modelKey, 'b'.repeat(64)],
+      groups: ['A'],
+      category: 'sales',
+    }),
   );
 });
 

@@ -1,6 +1,5 @@
 """Regression: upgrade and downgrade only derived data in a separate schema."""
 
-from tests.legacy.measurement_repository import MeasurementRepository
 from tests.conftest import BASE_DSN
 from tests.foundation_benchmark import (
     OLD_REVISION,
@@ -10,6 +9,7 @@ from tests.foundation_benchmark import (
     source_fingerprints,
     temporary_schema,
 )
+from tests.legacy.measurement_repository import MeasurementRepository
 
 
 def test_upgrade_backfill_downgrade_preserves_history():

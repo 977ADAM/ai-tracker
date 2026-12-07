@@ -16,10 +16,13 @@ from typing import TypedDict
 
 from app.core import database
 from app.core.errors import RunNotFound, ValidationError
-from tests.legacy.measurement_repository import SUMMARY_METRIC_VERSION, MeasurementRepository
 from app.db.project_storage import ProjectStorage, cursor_decode, cursor_encode
 from app.domain.analytics import MeasurementCost
 from app.domain.project_types import MeasurementDraft, ModelReportRow, SearchReportRow
+from tests.legacy.measurement_repository import (
+    SUMMARY_METRIC_VERSION,
+    MeasurementRepository,
+)
 
 MAX_PAGE_SIZE = 100
 TERMINAL_SQL = "('completed','failed','cancelled','interrupted')"

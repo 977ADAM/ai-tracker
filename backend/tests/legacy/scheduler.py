@@ -7,14 +7,19 @@ import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from app.core.errors import ConfigurationError, RunConflict, RunNotFound, ValidationError
+from app.core.errors import (
+    ConfigurationError,
+    RunConflict,
+    RunNotFound,
+    ValidationError,
+)
 from app.domain.schedule_policy import missed
 from app.service.async_database import run_db
 
 if TYPE_CHECKING:
     from app.db.schedules import ScheduleRepository
-    from tests.legacy.measurements import MeasurementService
     from app.service.prompt_preparation import PromptPreparation
+    from tests.legacy.measurements import MeasurementService
 
 log = logging.getLogger(__name__)
 

@@ -15,7 +15,6 @@ from time import perf_counter
 from app.domain.api_usage import capture_search_submission, capture_usage
 from app.service.api_usage import UsageTracker
 from app.service.async_database import run_db
-from tests.legacy.scheduler import Scheduler
 from tests.engine_benchmark import (
     Synthetic,
     answer_text,
@@ -27,6 +26,7 @@ from tests.engine_benchmark import (
     until,
     wait_terminal,
 )
+from tests.legacy.scheduler import Scheduler
 
 CAPS = {
     "parallel": 3,
@@ -166,9 +166,9 @@ def validate_ledger(rows, expected_keys, expected):
 
 
 async def scheduled_batch(dsn, args, *, metered):
-    from tests.legacy.usage_repository import ApiUsageRepository
-    from tests.legacy.measurement_repository import MeasurementRepository
     from app.db.projects import ProjectRepository
+    from tests.legacy.measurement_repository import MeasurementRepository
+    from tests.legacy.usage_repository import ApiUsageRepository
 
     repo, projects = MeasurementRepository(dsn), ProjectRepository(dsn)
     due = datetime.now(UTC).replace(second=0, microsecond=0)
@@ -286,11 +286,11 @@ async def policy_case(dsn):
         PricingRevisionConflict,
         ScheduleRevisionConflict,
     )
-    from tests.legacy.usage_repository import ApiUsageRepository
-    from tests.legacy.budget_repository import BudgetRepository
-    from tests.legacy.measurement_repository import MeasurementRepository
     from app.db.pricing import PricingRepository
     from app.db.projects import ProjectRepository
+    from tests.legacy.budget_repository import BudgetRepository
+    from tests.legacy.measurement_repository import MeasurementRepository
+    from tests.legacy.usage_repository import ApiUsageRepository
 
     due = datetime.now(UTC).replace(second=0, microsecond=0)
     schedules = clocked_repository(dsn, lambda: due)
@@ -378,9 +378,9 @@ async def policy_case(dsn):
 
 
 async def metered_restart(dsn):
-    from tests.legacy.usage_repository import ApiUsageRepository
-    from tests.legacy.measurement_repository import MeasurementRepository
     from app.db.projects import ProjectRepository
+    from tests.legacy.measurement_repository import MeasurementRepository
+    from tests.legacy.usage_repository import ApiUsageRepository
 
     await run_db(install_tariffs, dsn, 1)
     result = await restart_case(dsn, MeasurementRepository(dsn), ProjectRepository(dsn),

@@ -7,7 +7,12 @@ import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from app.core.errors import ConfigurationError, RunConflict, RunNotFound, ValidationError
+from app.core.errors import (
+    ConfigurationError,
+    RunConflict,
+    RunNotFound,
+    ValidationError,
+)
 from app.domain.schedule_policy import missed
 from app.service.async_database import run_db
 

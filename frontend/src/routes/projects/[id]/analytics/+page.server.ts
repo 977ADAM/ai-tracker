@@ -7,7 +7,10 @@ export const load: PageServerLoad = async ({ params, url }) => {
   try {
     const { id, name, brand } = await getProjectsResource(projectPath(params.id), publicProject);
     if (id !== params.id) throw new Error('Некорректный проект');
-    return { project: { id, name, brand }, prompt: await loadPromptAnalytics(id,url.search,true) };
+    return {
+      project: { id, name, brand },
+      prompt: await loadPromptAnalytics(id, url.search, true),
+    };
   } catch {
     error(404, 'Не удалось загрузить проект');
   }

@@ -127,9 +127,9 @@ def test_subdomain_switch_applies_to_citations_and_yandex():
 
 
 def test_comparison_links_measurements_with_the_same_comparison_key(legacy_database_dsn):
-    from tests.legacy.measurement_repository import MeasurementRepository
     from app.db.projects import ProjectRepository
     from app.domain.seo_answer import SeoAnswer
+    from tests.legacy.measurement_repository import MeasurementRepository
 
     projects = ProjectRepository(legacy_database_dsn)
     runs = MeasurementRepository(legacy_database_dsn)

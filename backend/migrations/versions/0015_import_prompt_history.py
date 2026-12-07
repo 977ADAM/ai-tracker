@@ -5,9 +5,9 @@ Run again in the final cutover transaction to copy subsequent measurements.
 No external requests, synthetic completion times, or duplicated usage entries.
 """
 
+import json
 from collections import Counter, defaultdict
 from datetime import datetime
-import json
 from uuid import UUID, uuid5
 
 from alembic import context, op
@@ -67,7 +67,7 @@ def _json(value, expected):
         return None
     result = json.loads(value)
     if not isinstance(result, expected):
-        raise ValueError("Unexpected legacy JSON shape")
+        raise TypeError("Unexpected legacy JSON shape")
     return result
 
 
@@ -139,11 +139,11 @@ def _archived_prompt(db, project_id, measurement_id, index, query):
     db.execute(text("""
         INSERT INTO project_prompts(id,project_id,position,text,category,group_name,archived_at)
         VALUES (:id,:project_id,NULL,:content,:category,:group,now())
-    """), dict(id=prompt_id, project_id=project_id, content=content, category=category, group=group))
+    """), {"id": prompt_id, "project_id": project_id, "content": content, "category": category, "group": group})
     db.execute(text("""
         INSERT INTO prompt_revisions(prompt_id,revision,text,category,group_name)
         VALUES (:id,1,:content,:category,:group)
-    """), dict(id=prompt_id, content=content, category=category, group=group))
+    """), {"id": prompt_id, "content": content, "category": category, "group": group})
     return prompt_id, 1
 
 
@@ -155,7 +155,7 @@ def _import_measurement(db, source):
     queries = snapshot["project"]["queries"]
     connections = snapshot["connections"]
     if not isinstance(queries, list) or not isinstance(connections, list):
-        raise ValueError("Invalid snapshot arrays")
+        raise TypeError("Invalid snapshot arrays")
     config = {c["connection_id"]: c for c in connections}
     if len(config) != len(connections):
         raise ValueError("Duplicate historical connection ID")
@@ -167,11 +167,11 @@ def _import_measurement(db, source):
     if source["status"] not in _PARENT_TERMINAL:
         raise ValueError("Finish or cancel legacy measurements before importing")
     batch_id = _id("batch", mid)
-    batch = dict(id=batch_id, project_id=project_id, trigger_type="legacy", status=source["status"],
-                 snapshot={**snapshot, "_legacy": {"comparison_key": source["comparison_key"],
+    batch = {"id": batch_id, "project_id": project_id, "trigger_type": "legacy", "status": source["status"],
+                 "snapshot": {**snapshot, "_legacy": {"comparison_key": source["comparison_key"],
                           "estimate": _json(source["estimate_json"], dict)}},
-                 legacy_imported=True, legacy_measurement_id=mid, created_at=created,
-                 started_at=None, finished_at=finished)
+                 "legacy_imported": True, "legacy_measurement_id": mid, "created_at": created,
+                 "started_at": None, "finished_at": finished}
     previous = _one(db, "SELECT * FROM execution_batches WHERE legacy_measurement_id=:mid", mid=mid)
     if previous is not None:
         _verify([previous], [batch])
@@ -194,23 +194,23 @@ def _import_measurement(db, source):
             raise ValueError("Missing historical provider or model")
         if row["brand_mentioned"] not in (0, 1) or row["domain_mentioned"] not in (0, 1):
             raise ValueError("Invalid historical mention flag")
-        models.append(dict(id=_id("model", mid, index, connection), execution_id=_id("execution", mid, index),
-                           connection_id=connection, provider=provider, model=model, attempt=1,
-                           status=row["status"], evidence=_json(row["evidence_json"], dict),
-                           brand_mentioned=bool(row["brand_mentioned"]), domain_mentioned=bool(row["domain_mentioned"]),
-                           sentiment_status=row["sentiment_status"], sentiment=_json(row["sentiment_json"], dict),
-                           error=row["error"], sentiment_error=row["sentiment_error"], legacy_imported=True,
-                           created_at=created, started_at=None, finished_at=None))
+        models.append({"id": _id("model", mid, index, connection), "execution_id": _id("execution", mid, index),
+                           "connection_id": connection, "provider": provider, "model": model, "attempt": 1,
+                           "status": row["status"], "evidence": _json(row["evidence_json"], dict),
+                           "brand_mentioned": bool(row["brand_mentioned"]), "domain_mentioned": bool(row["domain_mentioned"]),
+                           "sentiment_status": row["sentiment_status"], "sentiment": _json(row["sentiment_json"], dict),
+                           "error": row["error"], "sentiment_error": row["sentiment_error"], "legacy_imported": True,
+                           "created_at": created, "started_at": None, "finished_at": None})
         statuses[index].append(row["status"])
     for row in search_rows:
         index = row["query_index"]
         if not 0 <= index < len(queries) or row["status"] not in _RESULT_TERMINAL:
             raise ValueError("Invalid or unfinished historical search result")
-        searches.append(dict(id=_id("search", mid, index), execution_id=_id("execution", mid, index),
-                             search_key="yandex", provider="yandex", attempt=1, status=row["status"],
-                             operation_id=row["operation_id"], documents=_json(row["documents_json"], list),
-                             error=row["error"], legacy_imported=True, created_at=created,
-                             started_at=None, finished_at=None))
+        searches.append({"id": _id("search", mid, index), "execution_id": _id("execution", mid, index),
+                             "search_key": "yandex", "provider": "yandex", "attempt": 1, "status": row["status"],
+                             "operation_id": row["operation_id"], "documents": _json(row["documents_json"], list),
+                             "error": row["error"], "legacy_imported": True, "created_at": created,
+                             "started_at": None, "finished_at": None})
         statuses[index].append(row["status"])
 
     revisions, candidates = _revision_index(db, project_id)
@@ -235,11 +235,11 @@ def _import_measurement(db, source):
         execution_snapshot = {**snapshot, "project": {**snapshot["project"], "queries": [query]},
                               "_legacy": {"identity_match": match, "measurement_id": mid,
                                           "query_index": index, "time_basis": "measurement_created_at"}}
-        executions.append(dict(id=_id("execution", mid, index), project_id=project_id,
-                               prompt_id=identity[0], prompt_revision=identity[1], batch_id=batch_id,
-                               trigger_type="legacy", status=_execution_status(statuses[index]), snapshot=execution_snapshot,
-                               legacy_imported=True, legacy_query_index=index, created_at=created,
-                               started_at=None, finished_at=None))
+        executions.append({"id": _id("execution", mid, index), "project_id": project_id,
+                               "prompt_id": identity[0], "prompt_revision": identity[1], "batch_id": batch_id,
+                               "trigger_type": "legacy", "status": _execution_status(statuses[index]), "snapshot": execution_snapshot,
+                               "legacy_imported": True, "legacy_query_index": index, "created_at": created,
+                               "started_at": None, "finished_at": None})
     if previous is None:
         _insert(db, "prompt_executions", executions)
         _insert(db, "prompt_model_results", models)

@@ -10,7 +10,6 @@ import pytest
 
 from app.core import database
 from app.core.errors import ProviderError
-from tests.legacy.measurement_repository import MeasurementRepository
 from app.db.pricing import PricingRepository
 from app.db.projects import ProjectRepository
 from app.db.provider_catalog import CatalogEntry, CatalogRepository
@@ -18,6 +17,7 @@ from app.domain.projects import normalize_project
 from app.domain.seo_answer import SeoAnswer
 from app.integrations import seo_answer
 from app.service import provider_settings
+from tests.legacy.measurement_repository import MeasurementRepository
 
 
 def test_catalog_is_fixed_and_rejects_custom_fields(client):

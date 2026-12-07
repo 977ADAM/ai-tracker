@@ -7,9 +7,9 @@ import pytest
 
 from app.core import database
 from app.core.errors import RunNotFound
-from tests.legacy.analytics_repository import AnalyticsFilter
 from app.domain.analytics import SampleFilter
 from tests.legacy.analytics import AnalyticsService
+from tests.legacy.analytics_repository import AnalyticsFilter
 from tests.test_analytics_repository import (
     history as history_fixture,  # noqa: F401 (named fixture)
 )

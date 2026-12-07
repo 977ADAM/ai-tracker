@@ -6,9 +6,16 @@ import pytest
 
 from app.core import database
 from app.core.errors import RunNotFound, ValidationError
-from tests.legacy.analytics_repository import AnalyticsFilter, AnalyticsRepository, _page_query
-from tests.legacy.measurement_repository import SUMMARY_METRIC_VERSION, MeasurementRepository
 from app.db.project_storage import cursor_encode, encode
+from tests.legacy.analytics_repository import (
+    AnalyticsFilter,
+    AnalyticsRepository,
+    _page_query,
+)
+from tests.legacy.measurement_repository import (
+    SUMMARY_METRIC_VERSION,
+    MeasurementRepository,
+)
 
 DAY = date(2026, 11, 30)
 FILTER = AnalyticsFilter(DAY, DAY)

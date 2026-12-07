@@ -9,13 +9,13 @@ from app.core import database
 from app.core.errors import BudgetExceeded
 from app.db.api_usage import ApiUsageRepository
 from app.db.budgets import BudgetRepository
-from tests.legacy.budget_repository import BudgetRepository as LegacyBudgetRepository
-from tests.legacy.usage_repository import ApiUsageRepository as LegacyUsageRepository
-from tests.legacy.measurement_repository import MeasurementRepository
 from app.db.projects import ProjectRepository
 from app.domain.api_usage import UsageStats
 from app.domain.budget import month_bounds
 from app.domain.projects import normalize_project
+from tests.legacy.budget_repository import BudgetRepository as LegacyBudgetRepository
+from tests.legacy.measurement_repository import MeasurementRepository
+from tests.legacy.usage_repository import ApiUsageRepository as LegacyUsageRepository
 from tests.test_pricing import BASE as TARIFF
 from tests.test_projects_measurements import project, snapshot
 from tests.test_scheduler_db import decide, setup, state

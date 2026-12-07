@@ -8,16 +8,33 @@ export async function loadPromptAnalytics(id: string, search: string, detailed =
   let filters: AnalyticsQuery = promptFilters('');
   let dashboard: PromptDashboardReport | null = null;
   let details: PromptDetailsReport | null = null;
-  let filterError = '', detailsError = '';
+  let filterError = '',
+    detailsError = '';
   try {
     filters = promptFilters(search);
     const path = projectPath(id) + '/analytics/';
     const query = promptSearch('', filters);
-    dashboard = await getProjectsResource(path+'prompt-dashboard'+query, value => publicPromptDashboard(value,id));
+    dashboard = await getProjectsResource(path + 'prompt-dashboard' + query, (value) =>
+      publicPromptDashboard(value, id),
+    );
     if (detailed) {
-      try { details = await getProjectsResource(path+'prompt-details'+query, value => publicPromptDetails(value,id)); }
-      catch { detailsError = 'Не удалось загрузить детализацию. Повторите попытку.'; }
+      try {
+        details = await getProjectsResource(path + 'prompt-details' + query, (value) =>
+          publicPromptDetails(value, id),
+        );
+      } catch {
+        detailsError = 'Не удалось загрузить детализацию. Повторите попытку.';
+      }
     }
-  } catch (e) { filterError = e instanceof Error ? e.message : 'Не удалось загрузить аналитику промптов'; }
-  return { filters, dashboard, details, filterError, detailsError, seriesRemoved: new URLSearchParams(search).has('series_key') };
+  } catch (e) {
+    filterError = e instanceof Error ? e.message : 'Не удалось загрузить аналитику промптов';
+  }
+  return {
+    filters,
+    dashboard,
+    details,
+    filterError,
+    detailsError,
+    seriesRemoved: new URLSearchParams(search).has('series_key'),
+  };
 }

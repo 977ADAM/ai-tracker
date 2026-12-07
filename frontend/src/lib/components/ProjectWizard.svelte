@@ -515,14 +515,16 @@
       <ProjectSearchSystems settings={searchSettings} bind:yandex bind:depth disabled={locked} />
       <p class="mt-3 text-xs text-muted">
         Выбрано систем: {yandex ? 1 : 0} из 3.
-        {#if yandex}До {queries.length * depth} результатов за групповой запуск ({queries.length} поисковых запросов).{/if}
+        {#if yandex}До {queries.length * depth} результатов за групповой запуск ({queries.length} поисковых
+          запросов).{/if}
       </p>
     {:else}<p class="mt-4 text-sm text-muted">
         Проверьте настройки проекта и перейдите к выбору промптов для первой проверки.
       </p>
       {#if providerLoadError || unavailable.length || !ids.length}
         <p role="status" class="mt-3 rounded-lg bg-warning-soft p-3 text-sm text-warning">
-          {providerLoadError || 'Проверьте подключения на шаге «Нейросети», чтобы выполнить промпты.'}
+          {providerLoadError ||
+            'Проверьте подключения на шаге «Нейросети», чтобы выполнить промпты.'}
         </p>
       {/if}
       <div class="mt-5 rounded-lg border border-line bg-panel p-4">

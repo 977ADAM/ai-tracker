@@ -3,10 +3,10 @@
 import pytest
 
 from app.core.errors import RunConflict
-from tests.legacy.measurement_repository import MeasurementRepository
 from app.db.projects import ProjectRepository
 from app.domain.projects import normalize_project
 from app.domain.seo_answer import SeoAnswer
+from tests.legacy.measurement_repository import MeasurementRepository
 from tests.test_projects_measurements import project, snapshot
 
 

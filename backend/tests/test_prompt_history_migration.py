@@ -1,8 +1,8 @@
 """Exercise the data migration on real PostgreSQL in a throwaway schema."""
 
-from importlib import import_module
 import json
 import subprocess
+from importlib import import_module
 
 import pytest
 from sqlalchemy import create_engine

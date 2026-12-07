@@ -3,6 +3,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: Rehearse database migrations on an isolated copy
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,6 +36,7 @@ jobs:
       commit: ${{ needs.resolve.outputs.commit }}
 
   deploy:
+    if: ${{ !inputs.rehearsal }}
     needs: [resolve, check]
     runs-on: ubuntu-latest
     steps:
@@ -61,3 +67,30 @@ jobs:
             }
             git reset --hard "$RELEASE_COMMIT"
             bash deploy/deploy.sh
+
+  rehearse:
+    if: ${{ inputs.rehearsal }}
+    needs: [resolve, check]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rehearse migrations over SSH
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
+        env:
+          RELEASE_COMMIT: ${{ needs.resolve.outputs.commit }}
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          key: ${{ secrets.KEY }}
+          port: ${{ secrets.PORT }}
+          command_timeout: 30m
+          envs: RELEASE_COMMIT
+          script: |
+            set -euo pipefail
+            umask 077
+            cd /opt/ai-tracker
+            git fetch --prune origin
+            git merge-base --is-ancestor "$RELEASE_COMMIT" origin/main
+            checkout="$(mktemp -d)"
+            trap 'rm -rf -- "$checkout"' EXIT
+            git archive "$RELEASE_COMMIT" | tar -x -C "$checkout"
+            bash "$checkout/deploy/rehearse.sh" "$checkout"

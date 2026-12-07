@@ -33,13 +33,12 @@ const items = [
   { ...project, id: 'p2', name: 'Авто', brand: 'Авто', site_url: 'https://auto.ru' },
 ];
 
-it('filters and sorts loaded projects without removing the pagination action', async () => {
+it('filters loaded projects without removing the pagination action', async () => {
   const { container } = render(Page, {
     data: { projects: { items, cursor: 'next' }, projectsError: '' },
   });
   expect(container.querySelectorAll('[data-project-row]')).toHaveLength(2);
-  await fireEvent.change(screen.getByLabelText('Сортировка'), { target: { value: 'name' } });
-  expect(container.querySelector('[data-project-row]')?.textContent).toContain('Авто');
+  expect(container.querySelector('[data-project-row]')?.textContent).toContain('Клиника');
   await fireEvent.input(screen.getByRole('searchbox', { name: 'Поиск проектов' }), {
     target: { value: 'clinic.ru' },
   });
@@ -50,7 +49,9 @@ it('filters and sorts loaded projects without removing the pagination action', a
   });
   expect(screen.getByRole('heading', { name: 'Проекты не найдены' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Показать ещё' })).toBeTruthy();
-  await fireEvent.click(screen.getByRole('button', { name: 'Сбросить' }));
+  await fireEvent.input(screen.getByRole('searchbox', { name: 'Поиск проектов' }), {
+    target: { value: '' },
+  });
   expect(container.querySelectorAll('[data-project-row]')).toHaveLength(2);
 });
 
