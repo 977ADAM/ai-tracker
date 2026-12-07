@@ -24,6 +24,11 @@ class ProjectQuerySchema(BaseModel):
     group: str | None = None
 
 
+class IdentifiedProjectQuerySchema(ProjectQuerySchema):
+    id: str | None = None
+    revision: int | None = Field(default=None, ge=1, strict=True)
+
+
 class CompetitorSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
     brand: str
@@ -46,7 +51,7 @@ class ProjectSettingsSchema(BaseModel):
     brand_description: str = ""
     brand_aliases: list[str] = []
     competitors: list[CompetitorSchema] = []
-    queries: list[ProjectQuerySchema] = []
+    queries: list[IdentifiedProjectQuerySchema] = []
     search_engines: list[ProjectSearchEngine] = Field(default_factory=list, max_length=1)
 
 
