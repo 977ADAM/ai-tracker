@@ -39,7 +39,8 @@ ProjectId = Annotated[str, Path(pattern=r"^[a-zA-Z0-9_-]{1,100}$")]
 
 
 def checked_query(request: Request, query: Annotated[AnalyticsQuery, Query()]) -> AnalyticsQuery:
-    if len(request.query_params.multi_items()) != len(request.query_params):
+    if any(len(request.query_params.getlist(key)) > 1 for key in request.query_params
+           if key not in ("model_keys", "groups")):
         raise ValidationError("Повторяющийся фильтр аналитики")
     return query
 
@@ -53,7 +54,8 @@ def read_report(id: str, container: ContainerDep, filters: AnalyticsQuery,
     response.headers["Cache-Control"] = "no-store"
     return container.analytics.report(
         id, AnalyticsFilter(start, end, filters.series_key, filters.complete_only),
-        sample=SampleFilter(filters.connection_id, filters.model_key, filters.group, filters.category),
+        sample=SampleFilter(filters.connection_id, filters.model_key, filters.group, filters.category,
+                            tuple(filters.model_keys), tuple(filters.groups)),
         include_sources=sources,
     )
 
@@ -72,7 +74,8 @@ def dashboard(id: ProjectId, container: ContainerDep, filters: Filters, response
     response.headers["Cache-Control"] = "no-store"
     return container.analytics.dashboard(
         id, AnalyticsFilter(start, end, filters.series_key, filters.complete_only),
-        sample=SampleFilter(filters.connection_id, filters.model_key, filters.group, filters.category),
+        sample=SampleFilter(filters.connection_id, filters.model_key, filters.group, filters.category,
+                            tuple(filters.model_keys), tuple(filters.groups)),
     )
 
 
@@ -112,7 +115,8 @@ def search(id: ProjectId, container: ContainerDep, filters: Filters, response: R
 
 
 def checked_export_query(request: Request, query: Annotated[AnalyticsExportQuery, Query()]) -> AnalyticsExportQuery:
-    if len(request.query_params.multi_items()) != len(request.query_params):
+    if any(len(request.query_params.getlist(key)) > 1 for key in request.query_params
+           if key not in ("model_keys", "groups")):
         raise ValidationError("Повторяющийся фильтр аналитики")
     return query
 
