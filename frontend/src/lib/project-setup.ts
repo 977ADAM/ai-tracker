@@ -21,10 +21,15 @@ export function parseQueryList(text: string, existing: ProjectQuery[] = []): Pro
   if (new Set(lines.map(folded)).size !== lines.length)
     throw new Error('Промпты должны различаться');
   return lines.map((text, index) => {
-    const row =
-      existing.find((q) => folded(q.text) === folded(text)) ??
-      (lines.length === existing.length ? existing[index] : undefined);
-    return { text, category: row?.category ?? null, group: row?.group ?? null };
+    const match = existing.find((q) => q.text === text);
+    const row = match ?? existing.find((q) => folded(q.text) === folded(text)) ??
+      (lines.length === existing.length && !existing[index]?.id ? existing[index] : undefined);
+    return {
+      text,
+      category: row?.category ?? null,
+      group: row?.group ?? null,
+      ...(match?.id ? { id: match.id, revision: match.revision } : {}),
+    };
   });
 }
 export function parseCompetitorInput(value: string): Competitor {
