@@ -32,7 +32,11 @@ trap 'exit 143' TERM HUP
 stage='сборка бэкенда'
 docker build --tag "$name-backend" "$release_dir/backend"
 docker network create --internal "$name" >/dev/null
-docker run -d --name "$name" --network "$name" +  -e POSTGRES_USER=ai_tracker -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=ai-tracker +  "$postgres_image" >/dev/null
+docker run -d --name "$name" --network "$name" \
+  -e POSTGRES_USER=ai_tracker \
+  -e POSTGRES_PASSWORD="$password" \
+  -e POSTGRES_DB=ai-tracker \
+  "$postgres_image" >/dev/null
 
 stage='запуск тестового PostgreSQL'
 for _ in $(seq 1 30); do
@@ -44,7 +48,11 @@ done
 docker exec "$name" pg_isready -h 127.0.0.1 -U ai_tracker -d ai-tracker >/dev/null
 
 stage='создание и восстановление снимка'
-docker compose exec -T postgres pg_dump -U ai_tracker -d ai-tracker -Fc 2>"$diagnostics/dump.log" +  | docker exec -i "$name" pg_restore -U ai_tracker -d ai-tracker +      --no-owner --no-privileges --exit-on-error 2>"$diagnostics/restore.log"
+docker compose exec -T postgres pg_dump -U ai_tracker -d ai-tracker -Fc \
+  2>"$diagnostics/dump.log" \
+  | docker exec -i "$name" pg_restore -U ai_tracker -d ai-tracker \
+    --no-owner --no-privileges --exit-on-error \
+    2>"$diagnostics/restore.log"
 
 query() {
   docker exec "$name" psql -X -v ON_ERROR_STOP=1 -At -U ai_tracker -d ai-tracker -c "$1"
