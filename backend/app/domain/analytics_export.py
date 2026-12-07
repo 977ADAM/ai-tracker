@@ -7,6 +7,7 @@ and USD decimals are text in XLSX (never converted to binary floats).
 
 import csv
 import io
+import json
 import math
 import re
 import unicodedata
@@ -48,7 +49,7 @@ POINT = ('measurement_id', 'created_at', 'status', 'complete', 'previous_id',
 METADATA = ('project_id', 'metric_version', 'analytics_version', 'series_key',
             'period.start_date', 'period.end_date', 'period.timezone', 'filters.complete_only',
             'filters.connection_id', 'filters.model_key', 'filters.group', 'filters.category',
-            'filters.include_sources', 'measurements.total', 'measurements.included',
+            'filters.model_keys', 'filters.groups', 'filters.include_sources', 'measurements.total', 'measurements.included',
             'measurements.excluded', 'measurements.excluded_incomplete',
             'measurements.excluded_sample', 'warnings', 'share_unit', 'delta_unit', 'money_unit')
 
@@ -98,6 +99,8 @@ def export_tables(report: dict) -> list[Table]:
         'project_id', 'metric_version', 'analytics_version', 'series_key', 'period',
         'filters', 'measurements',
     )})
+    for field in ('filters.model_keys', 'filters.groups'):
+        meta[field] = json.dumps(meta.get(field, []), ensure_ascii=False)
     meta.update(warnings='; '.join(report['warnings']), share_unit='fraction_0_to_1',
                 delta_unit='percentage_points', money_unit='USD_exact_text_in_xlsx')
     points = report['timeline']
