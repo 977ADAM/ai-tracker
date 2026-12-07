@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import type { PageData } from './$types';
+  import PromptDashboard from '$lib/components/PromptDashboard.svelte';
   import AnalyticsDashboard from '$lib/components/AnalyticsDashboard.svelte';
 
   let { data }: { data: PageData } = $props();
@@ -34,6 +35,11 @@
   <p role="alert" class="p-4 text-sm text-danger">{navigationError}</p>
 {/if}
 
+{#if data.prompt}
+  <PromptDashboard project={data.project} {...data.prompt} detailed/>
+{:else}
 {#key data.project.id}
   <AnalyticsDashboard project={data.project} search={page.url.search} onSearch={changeSearch} />
 {/key}
+
+{/if}

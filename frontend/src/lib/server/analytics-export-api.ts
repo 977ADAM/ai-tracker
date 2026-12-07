@@ -3,7 +3,7 @@ import { validateAnalyticsPath } from './analytics-api';
 import { exportFormat, exportMaxBytes, exportMediaTypes } from '$lib/analytics-export-types';
 
 export const analyticsExportRoute =
-  /^\/api\/v1\/projects\/([a-zA-Z0-9_-]{1,100})\/analytics\/export$/;
+  /^\/api\/v1\/projects\/([a-zA-Z0-9_-]{1,100})\/analytics\/(export|prompt-export)$/;
 
 /** Export accepts the same filters as overview, plus one explicit format. */
 export function validateAnalyticsExportPath(path: string, method: string) {
@@ -12,7 +12,7 @@ export function validateAnalyticsExportPath(path: string, method: string) {
   const format = url.searchParams.get('format');
   if (!match || url.hash || !exportFormat(format) || url.searchParams.getAll('format').length !== 1)
     throw new Error('Некорректный формат отчёта');
-  url.pathname = `/api/v1/projects/${match[1]}/analytics/overview`;
+  url.pathname = `/api/v1/projects/${match[1]}/analytics/${match[2] === 'prompt-export' ? 'prompt-details' : 'overview'}`;
   url.searchParams.delete('format');
   validateAnalyticsPath(url, method);
   return { id: match[1], format };

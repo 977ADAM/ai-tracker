@@ -1,11 +1,11 @@
 <script lang="ts">
   import { base } from '$app/paths';
 
-  type Section = 'measurements' | 'analytics';
-  let { projectId, current, filterSearch = '' }: { projectId: string; current?: Section; filterSearch?: string } = $props();
+  type Section = 'measurements' | 'analytics' | 'prompts' | 'executions' | 'batches';
+  let { projectId, current, filterSearch = '', promptMode = false }: { projectId: string; current?: Section; filterSearch?: string; promptMode?: boolean } = $props();
   let root = $derived(`${base}/projects/${encodeURIComponent(projectId)}`);
   let items = $derived([
-    { id: 'measurements', label: 'Замеры', href: `${root}/measurements` },
+    ...(promptMode ? [{ id: 'prompts', label: 'Промпты', href: `${root}/prompts` }, { id: 'executions', label: 'Выполнения', href: `${root}/executions` }, { id: 'batches', label: 'Групповые запуски', href: `${root}/batches` }] : [{ id: 'measurements', label: 'Замеры', href: `${root}/measurements` }]),
     { id: 'analytics', label: 'Аналитика', href: `${root}/analytics${filterSearch}` },
   ]);
 </script>

@@ -1,4 +1,5 @@
 import type { PageServerLoad } from './$types';
+import { loadPromptAnalytics, promptModeEnabled } from '$lib/server/prompt-dashboard-load';
 import { error } from '@sveltejs/kit';
 import { getProjectsResource, projectPath, publicProject } from '$lib/server/projects-api';
 import { publicAnalytics } from '$lib/server/analytics-api';
@@ -9,6 +10,8 @@ import type { AnalyticsDashboardReport, AnalyticsQuery } from '$lib/analytics-ty
 
 export const load: PageServerLoad = async ({ params, url }) => {
   const project = await getProjectsResource(projectPath(params.id), publicProject).catch(() => error(404, 'Проект не найден или API недоступен'));
+  const prompt = promptModeEnabled() ? await loadPromptAnalytics(params.id, url.search) : null;
+  if (prompt) return { project, prompt };
   let filters: AnalyticsQuery = { complete_only: false };
   let filterError = '';
   let report: AnalyticsDashboardReport | null = null;
@@ -34,7 +37,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
   }
   const metrics = report?.metrics;
   return {
-    project, filters, filterError,
+    project, prompt: null, filters, filterError,
     options: { series: report?.series ?? [], models: report?.option_models ?? [], prompts: report?.option_prompts ?? [], error: report?.option_error ?? '' },
     reportLoaded: report !== null,
     kpis: report ? projectKpis(report, previous) : [],

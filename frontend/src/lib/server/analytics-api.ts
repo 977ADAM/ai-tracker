@@ -1,3 +1,4 @@
+import { publicPromptDashboard, publicPromptDetails } from './prompt-analytics-api';
 // Public analytics projection. Never forward arbitrary upstream objects.
 function obj(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -219,7 +220,7 @@ function metadata(r: Record<string, unknown>) {
 }
 
 export const analyticsPath =
-  /^\/api\/v1\/projects\/([a-zA-Z0-9_-]{1,100})\/analytics\/(series|overview|timeline|models|competitors|prompts|sources|search|dashboard)$/;
+  /^\/api\/v1\/projects\/([a-zA-Z0-9_-]{1,100})\/analytics\/(series|overview|timeline|models|competitors|prompts|sources|search|dashboard|prompt-dashboard|prompt-details)$/;
 const filterKeys = [
   'start_date',
   'end_date',
@@ -240,7 +241,7 @@ export function validateAnalyticsPath(url: URL, method: string) {
   if (
     keys.some(
       (k) =>
-        match[2] === 'series' || !filterKeys.includes(k) || (!['model_keys','groups'].includes(k) && url.searchParams.getAll(k).length !== 1),
+        match[2] === 'series' || (match[2].startsWith('prompt-') && k === 'series_key') || !filterKeys.includes(k) || (!['model_keys','groups'].includes(k) && url.searchParams.getAll(k).length !== 1),
     )
   )
     throw new Error('Некорректный фильтр аналитики');
@@ -263,6 +264,8 @@ export function publicAnalytics(pathname: string, value: unknown) {
   const match = analyticsPath.exec(pathname),
     r = obj(value);
   if (!match || str(r.project_id) !== match[1]) throw new Error('Некорректный проект аналитики');
+  if (match[2] === 'prompt-dashboard') return publicPromptDashboard(value, match[1]);
+  if (match[2] === 'prompt-details') return publicPromptDetails(value, match[1]);
   if (match[2] === 'series')
     return { project_id: str(r.project_id), items: arr(r.items, seriesItem) };
   const base = metadata(r);

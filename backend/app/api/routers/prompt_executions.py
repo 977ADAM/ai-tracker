@@ -24,6 +24,12 @@ def history(project_id: str, prompt_id: UUID, container: ContainerDep,
     return container.prompt_executions.repository.list_page(project_id, str(prompt_id), cursor, limit)
 
 
+@router.get('/projects/{project_id}/executions')
+def project_history(project_id: str, container: ContainerDep, cursor: str | None = None,
+                    limit: int = Query(20, ge=1, le=100)) -> dict:
+    return container.prompt_executions.repository.list_page(project_id, None, cursor, limit)
+
+
 @router.post('/projects/{project_id}/prompts/{prompt_id}/executions', status_code=202)
 async def start(project_id: str, prompt_id: UUID, payload: StartPromptExecution,
                 container: ContainerDep) -> dict:

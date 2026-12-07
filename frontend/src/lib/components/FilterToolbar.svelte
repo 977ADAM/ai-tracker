@@ -8,14 +8,14 @@
 
   type Option = { value: string; label: string; kind?: string };
   let { label, draft, sourceValues, groupValues, sources, groups, preset, dirty, disabled = false,
-    onSource, onGroup, onPeriod, onDates, onSubmit, onReset, extra, messages, actions
+    onSource, onGroup, onPeriod, onDates, onSubmit, onReset, extra, messages, actions, promptMode = false
   }: {
     label: string; draft: AnalyticsQuery; sourceValues: string[] | undefined; groupValues: string[] | undefined; sources: Option[]; groups: Option[];
     preset: PeriodPreset | null; dirty: boolean; disabled?: boolean;
     onSource: (value: string[] | undefined) => void; onGroup: (value: string[] | undefined) => void;
     onPeriod: (value: PeriodPreset | null) => void; onDates: (value: AnalyticsQuery) => void;
     onSubmit: (event: SubmitEvent) => void; onReset: () => void;
-    extra: Snippet; messages?: Snippet; actions?: Snippet;
+    extra: Snippet; messages?: Snippet; actions?: Snippet; promptMode?: boolean;
   } = $props();
   let panel = $state<'date' | 'extra' | 'sources' | 'groups' | null>(null);
   const known = new Set<string>(['openai','google','google-ai-overviews','deepseek','anthropic','xai','perplexity','yandex','yandex-gensearch','mistral']);
@@ -60,7 +60,7 @@
     {@render actions?.()}
     <button type="button" aria-label="Дополнительные фильтры" title="Дополнительные фильтры" aria-expanded={panel === 'extra'} onclick={() => toggle('extra')} class={`${control} shrink-0 hover:bg-hover`}>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="size-5 text-muted"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="var(--ui-panel)"/><circle cx="16" cy="12" r="2" fill="var(--ui-panel)"/><circle cx="10" cy="17" r="2" fill="var(--ui-panel)"/></svg>
-      {#if draft.series_key || draft.category}<span class="size-2 rounded-full bg-accent" aria-label="Дополнительные фильтры активны"></span>{/if}
+      {#if draft.series_key || draft.category || (promptMode && draft.complete_only)}<span class="size-2 rounded-full bg-accent" aria-label="Дополнительные фильтры активны"></span>{/if}
     </button>
     {#if dirty}<Button variant="primary" type="submit">Применить фильтры</Button>{/if}
   </div>

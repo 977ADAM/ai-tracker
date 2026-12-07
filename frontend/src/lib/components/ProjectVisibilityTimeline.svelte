@@ -4,13 +4,14 @@
   import { nearestTimelineIndex, timelineAxisDate, timelineDate, timelineTickIndices, timelineX } from '$lib/analytics-timeline';
   import { chartBounds, visibilityGeometry, visibilityTicks, type VisibilityHistory } from '$lib/project-visibility';
 
-  let { history, hidden = false }: { history: VisibilityHistory; hidden?: boolean } = $props();
+  let { history, hidden = false, daily = false }: { history: VisibilityHistory; hidden?: boolean; daily?: boolean } = $props();
   let selectedIndex = $state(untrack(() => Math.max(0, history.measurements.length - 1)));
   let index = $derived(Math.min(selectedIndex, Math.max(0, history.measurements.length - 1)));
   let selected = $derived(history.measurements[index]);
   let lines = $derived(visibilityGeometry(history));
   let hasValues = $derived(lines.some((line) => line.dots.some((dot) => dot.y !== null)));
 
+  const dateLabel = (value:string) => daily ? value.slice(0,10).split('-').reverse().join('.') : timelineDate(value);
   function selectPoint(event: PointerEvent & { currentTarget: SVGSVGElement }) {
     if (event.pointerType === 'touch') return;
     const rect = event.currentTarget.getBoundingClientRect();
@@ -23,10 +24,10 @@
   class="space-y-4 rounded-lg border border-line bg-panel p-4 sm:p-5">
   <div>
     <h2 id="project-visibility-heading" class="text-lg font-semibold text-ink">Динамика видимости</h2>
-    <p class="mt-1 text-xs text-muted">Доля успешных ответов с упоминанием бренда по каждому источнику и замеру.</p>
+    <p class="mt-1 text-xs text-muted">{daily ? 'Взвешенная видимость по источникам и календарным дням (UTC).' : 'Доля успешных ответов с упоминанием бренда по каждому источнику и замеру.'}</p>
   </div>
   {#if !history.measurements.length}
-    <p class="rounded-lg bg-canvas p-4 text-sm text-muted">Нет замеров для построения графика.</p>
+    <p class="rounded-lg bg-canvas p-4 text-sm text-muted">{daily ? 'Нет дней для построения графика.' : 'Нет замеров для построения графика.'}</p>
   {:else if !hasValues}
     <p class="rounded-lg bg-canvas p-4 text-sm text-muted">Нет успешных ответов для построения графика.</p>
   {:else}
@@ -59,7 +60,7 @@
               {#if dot.y !== null}
                 <circle cx={dot.x} cy={dot.y} r={i === index ? 4.5 : 2.8} stroke-width="1.5"
                   fill={dot.complete ? 'currentColor' : 'var(--ui-canvas)'} stroke={dot.complete ? 'var(--ui-canvas)' : 'currentColor'}>
-                  <title>{line.label} — {timelineDate(history.measurements[i].createdAt)}: {analyticsPercent(line.observations[i]?.value ?? null)}</title>
+                  <title>{line.label} — {dateLabel(history.measurements[i].createdAt)}: {analyticsPercent(line.observations[i]?.value ?? null)}</title>
                 </circle>
               {/if}
             {/each}
@@ -72,20 +73,20 @@
         {/each}
       </svg>
     </div>
-    <p class="text-xs text-muted">Ось X — замеры через равные интервалы на графике (не календарная шкала), даты UTC. Пустая точка — неполный замер; пропуски не соединяются.</p>
+    <p class="text-xs text-muted">{daily ? 'Ось X — календарные дни UTC. Дни без успешных ответов не соединяются. Состав выполненных промптов может различаться между днями.' : 'Ось X — замеры через равные интервалы на графике (не календарная шкала), даты UTC. Пустая точка — неполный замер; пропуски не соединяются.'}</p>
     {#if history.measurements.length > 1}
       <label class="flex flex-col gap-1 text-xs font-medium text-muted">
-        Выбранный замер: {index + 1} из {history.measurements.length}
+        {daily ? 'Выбранный день:' : 'Выбранный замер:'} {index + 1} из {history.measurements.length}
         <input type="range" min="0" max={history.measurements.length - 1} step="1" value={index}
           oninput={(event) => selectedIndex = Number(event.currentTarget.value)}
-          aria-label="Выбрать замер динамики видимости" aria-valuetext={selected ? timelineDate(selected.createdAt) : ''}
+          aria-label={daily ? 'Выбрать день динамики видимости' : 'Выбрать замер динамики видимости'} aria-valuetext={selected ? dateLabel(selected.createdAt) : ''}
           class="w-full accent-accent" />
       </label>
     {/if}
     {#if selected}
-      <div role="group" aria-label="Значения видимости выбранного замера" class="rounded-lg border border-line bg-canvas p-3">
-        <p class="text-sm font-medium text-ink">{timelineDate(selected.createdAt)}</p>
-        <p class="mt-1 text-xs text-muted">{selected.complete ? 'Полный замер' : 'Неполный замер'}</p>
+      <div role="group" aria-label={daily ? 'Значения видимости выбранного дня' : 'Значения видимости выбранного замера'} class="rounded-lg border border-line bg-canvas p-3">
+        <p class="text-sm font-medium text-ink">{dateLabel(selected.createdAt)}</p>
+        {#if !daily}<p class="mt-1 text-xs text-muted">{selected.complete ? 'Полный замер' : 'Неполный замер'}</p>{/if}
         <dl class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {#each lines as line (line.key)}
             {@const observation = line.observations[index]}
@@ -95,7 +96,7 @@
                 <span class="min-w-0 break-all">{line.label}</span>
               </dt>
               <dd class="mt-1 font-semibold text-ink tabular-nums">{analyticsPercent(observation?.value ?? null)}</dd>
-              <dd class="text-xs text-muted">{observation ? `${observation.mentions} из ${observation.successful} успешных ответов` : 'Источник отсутствует в замере'}</dd>
+              <dd class="text-xs text-muted">{observation ? `${observation.mentions} из ${observation.successful} успешных ответов` : daily ? 'Нет результатов источника за день' : 'Источник отсутствует в замере'}</dd>
             </div>
           {/each}
         </dl>

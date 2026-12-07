@@ -140,3 +140,44 @@ def test_execution_history_and_project_scope(database_dsn):
         repo.list_page('other', prompt_id, page['cursor'])
     with pytest.raises(RunNotFound):
         repo.list_page('other', prompt_id)
+
+
+def test_project_execution_history_pagination_and_scope(database_dsn):
+    import pytest
+    from app.core.errors import RunNotFound, ValidationError
+
+    repo, first = _enqueue(database_dsn)
+    prompt_id = str(repo.get(first)['prompt_id'])
+    with database.connect(database_dsn) as db:
+        revision = db.execute("SELECT revision FROM projects WHERE id='p'").fetchone()[0]
+        snapshot = db.execute('SELECT snapshot FROM prompt_executions WHERE id=CAST(? AS UUID)', (first,)).fetchone()[0]
+    second = repo.enqueue('p', revision, prompt_id, snapshot)
+    page = repo.list_page('p', None, limit=1)
+    assert len(page['items']) == 1 and page['cursor']
+    following = repo.list_page('p', None, page['cursor'], limit=1)
+    assert following['cursor'] is None
+    assert {str(page['items'][0]['id']), str(following['items'][0]['id'])} == {first, second}
+    with pytest.raises(ValidationError):
+        repo.list_page('p', prompt_id, page['cursor'])
+    with pytest.raises(ValidationError):
+        repo.list_page('other', None, page['cursor'])
+    with pytest.raises(RunNotFound):
+        repo.list_page('other', None)
+
+
+def test_execution_costs_distinguish_zero_unknown_and_unrecorded(database_dsn):
+    repo, execution = _enqueue(database_dsn)
+    models = repo.get(execution)['model_results']
+    assert repo.get(execution)['cost'] == {'entries': 0, 'priced_entries': 0, 'known_cost_usd': None}
+    with database.connect(database_dsn) as db:
+        for i, status, value in [(0, 'calculated', 0), (1, 'unknown', None)]:
+            db.execute("""INSERT INTO api_usage(id,project_id,connection_id,operation,provider,model,
+                started_at,finished_at,duration_ms,outcome,usage_status,cost_status,cost_usd,
+                prompt_execution_id,prompt_model_result_id)
+                VALUES (?,'p',?,'model','openai','model',now(),now(),0,'success','reported',?,?,CAST(? AS UUID),CAST(? AS UUID))""",
+                (f'cost-{i}', models[0]['connection_id'], status, value, execution, str(models[0]['id'])))
+        db.commit()
+    report = repo.get(execution)
+    assert report['cost'] == {'entries': 2, 'priced_entries': 1, 'known_cost_usd': '0.000000000000'}
+    assert report['model_results'][0]['cost'] == report['cost']
+    assert report['model_results'][1]['cost'] is None

@@ -33,6 +33,7 @@ it('renders filters, mentions and visibility blocks', async () => {
       seoSettingsError: '',
       loadError: '',
       project,
+      prompt: null,
       mentions: { mentioned: 0, successful: 0, positive: 0, neutral: 0, negative: 0, unknown: 0 },
       visibility: null,
       reportLoaded: true,

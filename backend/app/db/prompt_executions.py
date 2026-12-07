@@ -338,6 +338,36 @@ class PromptExecutionRepository(ProjectStorage):
                 self._cancel_execution(db, str(child['id']), refresh_batch=False)
             return True
 
+    @staticmethod
+    def _costs(db, identity, *, batch=False):
+        # One ledger row is counted once, including historical links. Never
+        # infer a price for unknown calls or add search_cost_usd a second time.
+        scope = 'e.batch_id' if batch else 'e.id'
+        rows = db.execute(f"""WITH scoped AS (
+            SELECT id,project_id FROM prompt_executions e WHERE {scope}=CAST(? AS UUID)
+        ), linked AS (
+            SELECT u.prompt_model_result_id AS model_id,u.prompt_search_result_id AS search_id,u.cost_usd
+            FROM api_usage u JOIN scoped e ON e.id=u.prompt_execution_id AND e.project_id=u.project_id
+            UNION ALL
+            SELECT l.prompt_model_result_id,l.prompt_search_result_id,u.cost_usd
+            FROM legacy_prompt_usage_links l JOIN scoped e ON e.id=l.prompt_execution_id
+            JOIN api_usage u ON u.id=l.usage_id AND u.project_id=e.project_id
+            WHERE u.prompt_execution_id IS NULL
+        ) SELECT GROUPING(model_id,search_id) AS total,model_id,search_id,
+            count(*) AS entries,count(cost_usd) AS priced_entries,sum(cost_usd) AS known_cost_usd
+            FROM linked GROUP BY GROUPING SETS ((),(model_id,search_id))""", (identity,)).fetchall()
+        total = {'entries': 0, 'priced_entries': 0, 'known_cost_usd': None}
+        attempts = {}
+        for row in rows:
+            value = {'entries': row['entries'], 'priced_entries': row['priced_entries'],
+                     'known_cost_usd': format(row['known_cost_usd'], 'f') if row['known_cost_usd'] is not None else None}
+            if row['total']:
+                total = value
+            elif row['model_id'] is not None or row['search_id'] is not None:
+                kind = 'model' if row['model_id'] is not None else 'search'
+                attempts[(kind, str(row['model_id'] or row['search_id']))] = value
+        return total, attempts
+
     def get_batch(self, batch_id):
         with self.connection() as db:
             db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -345,9 +375,11 @@ class PromptExecutionRepository(ProjectStorage):
                 FROM execution_batches WHERE id=CAST(? AS UUID)""", (batch_id,)).fetchone()
             if row is None:
                 raise RunNotFound('Групповой запуск не найден')
-            children = db.execute("""SELECT id,prompt_id,prompt_revision,status,created_at,started_at,finished_at
-                FROM prompt_executions WHERE batch_id=CAST(? AS UUID) ORDER BY created_at,id""", (batch_id,)).fetchall()
-        return dict(row) | {'executions': [dict(c) for c in children]}
+            children = db.execute("""SELECT e.id,e.prompt_id,e.prompt_revision,e.status,e.created_at,e.started_at,e.finished_at,v.text
+                FROM prompt_executions e JOIN prompt_revisions v ON v.prompt_id=e.prompt_id AND v.revision=e.prompt_revision
+                WHERE e.batch_id=CAST(? AS UUID) ORDER BY e.created_at,e.id""", (batch_id,)).fetchall()
+            cost, _ = self._costs(db, batch_id, batch=True)
+        return dict(row) | {'executions': [dict(c) for c in children], 'cost': cost}
 
     def list_batches(self, project_id, cursor=None, limit=20):
         if not 1 <= limit <= 100:
@@ -422,7 +454,12 @@ class PromptExecutionRepository(ProjectStorage):
     def list_page(self, project_id, prompt_id, cursor=None, limit=20):
         if not 1 <= limit <= 100:
             raise ValidationError('Некорректный размер страницы')
-        args = [project_id, prompt_id]
+        args = [project_id]
+        scope = prompt_id or ""
+        prompt_filter = ""
+        if prompt_id is not None:
+            prompt_filter = "AND e.prompt_id=CAST(? AS UUID)"
+            args.append(prompt_id)
         where = ''
         if cursor:
             try:
@@ -430,7 +467,7 @@ class PromptExecutionRepository(ProjectStorage):
                 if not isinstance(value, list) or len(value) != 4 or not all(isinstance(v, str) for v in value):
                     raise ValueError
                 scope_project, scope_prompt, timestamp, identity = value
-                if (scope_project, scope_prompt) != (project_id, prompt_id):
+                if (scope_project, scope_prompt) != (project_id, scope):
                     raise ValueError
                 time = datetime.fromisoformat(timestamp)
                 if time.tzinfo is None:
@@ -440,18 +477,21 @@ class PromptExecutionRepository(ProjectStorage):
                 raise ValidationError('Некорректная страница истории') from exc
             where = 'AND (e.created_at,e.id)<(?,CAST(? AS UUID))'
         with self.connection() as db:
-            if not db.execute('SELECT 1 FROM project_prompts WHERE project_id=? AND id=CAST(? AS UUID)',
-                              (project_id, prompt_id)).fetchone():
+            if prompt_id is None:
+                if not db.execute('SELECT 1 FROM projects WHERE id=?', (project_id,)).fetchone():
+                    raise RunNotFound('Проект не найден')
+            elif not db.execute('SELECT 1 FROM project_prompts WHERE project_id=? AND id=CAST(? AS UUID)',
+                                (project_id, prompt_id)).fetchone():
                 raise RunNotFound('Промпт не найден')
             rows = db.execute(f"""SELECT e.id,e.project_id,e.prompt_id,e.prompt_revision,e.batch_id,
                 e.trigger_type,e.status,e.legacy_imported,e.created_at,e.started_at,e.finished_at,
                 v.text,v.category,v.group_name
                 FROM prompt_executions e JOIN prompt_revisions v
                     ON v.prompt_id=e.prompt_id AND v.revision=e.prompt_revision
-                WHERE e.project_id=? AND e.prompt_id=CAST(? AS UUID) {where}
+                WHERE e.project_id=? {prompt_filter} {where}
                 ORDER BY e.created_at DESC,e.id DESC LIMIT ?""", (*args, limit+1)).fetchall()
         items = [self._summary(row) for row in rows[:limit]]
-        next_cursor = cursor_encode([project_id,prompt_id,items[-1]['created_at'].isoformat(),str(items[-1]['id'])]) if len(rows)>limit else None
+        next_cursor = cursor_encode([project_id,scope,items[-1]['created_at'].isoformat(),str(items[-1]['id'])]) if len(rows)>limit else None
         return {'items': items, 'cursor': next_cursor}
 
     def get(self, execution_id):
@@ -472,5 +512,7 @@ class PromptExecutionRepository(ProjectStorage):
             searches = db.execute("""SELECT id,search_key,provider,attempt,status,documents,error,
                 legacy_imported,created_at,started_at,finished_at FROM prompt_search_results
                 WHERE execution_id=CAST(? AS UUID) ORDER BY search_key,attempt,id""", (execution_id,)).fetchall()
-        return self._summary(row) | {'model_results': [dict(r) for r in models],
-                                     'search_results': [dict(r) for r in searches]}
+            cost, attempts = self._costs(db, execution_id)
+        return self._summary(row) | {'cost': cost,
+            'model_results': [dict(r) | {'cost': attempts.get(('model', str(r['id'])))} for r in models],
+            'search_results': [dict(r) | {'cost': attempts.get(('search', str(r['id'])))} for r in searches]}

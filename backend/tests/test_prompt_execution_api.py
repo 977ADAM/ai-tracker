@@ -45,6 +45,7 @@ def test_execution_routes_and_runtime_gate():
         path = f'/api/v1/projects/p/prompts/{identity}/executions'
         detail = f'/api/v1/executions/{identity}'
         assert client.get(path).json() == {'items': [], 'cursor': None}
+        assert client.get('/api/v1/projects/p/executions').json() == {'items': [], 'cursor': None}
         assert client.get(detail).json() == {'id': identity}
         assert client.post(path, json={}).status_code == 409
         assert client.post(detail+'/rerun').status_code == 409

@@ -2,6 +2,7 @@
   import { base, resolve } from '$app/paths';
   import { goto, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
+  import PromptDashboard from '$lib/components/PromptDashboard.svelte';
   import ProjectNavigation from '$lib/layout/ProjectNavigation.svelte';
   import PromptMentions from '$lib/components/PromptMentions.svelte';
   import ProjectVisibilityTimeline from '$lib/components/ProjectVisibilityTimeline.svelte';
@@ -22,6 +23,9 @@
 </script>
 
 <svelte:head><title>{data.project.name} · ИИ-трекинг</title></svelte:head>
+{#if data.prompt}
+  <PromptDashboard project={data.project} {...data.prompt}/>
+{:else}
 <main class="mx-auto max-w-[1920px] px-4 py-5 sm:px-6">
   <nav aria-label="Хлебные крошки" class="mb-3 flex min-w-0 items-center gap-2 text-xs text-muted">
     <a href={`${base}/`} aria-label="Главная" class="hover:text-accent">⌂</a><span
@@ -77,3 +81,5 @@
     <p role="alert" class="mt-4 text-sm text-danger">Не удалось загрузить показатели проекта.</p>
   {/if}
 </main>
+
+{/if}

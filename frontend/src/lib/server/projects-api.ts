@@ -554,7 +554,7 @@ function projection(path: string, value: unknown, method: string): unknown {
     : publicMeasurement(value);
 }
 async function upstream(path: string, init: RequestInit = {}) {
-  const dashboard = analyticsPath.exec(path.split('?')[0])?.[2] === 'dashboard';
+  const dashboard = ['dashboard', 'prompt-dashboard', 'prompt-details'].includes(analyticsPath.exec(path.split('?')[0])?.[2] ?? '');
   const timeout = AbortSignal.timeout(
     dashboard ? 60000 : path.endsWith('/generate') ? 125000 : 10000,
   );
