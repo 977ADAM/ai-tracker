@@ -14,7 +14,8 @@ export function analyticsExportPath(overview: AnalyticsOverview, format: Analyti
     throw new Error('Выберите серию замеров для экспорта');
   const params = new URLSearchParams({ format });
   for (const [key, value] of Object.entries(timelineQuery(overview))) {
-    if (value !== undefined) params.set(key, String(value));
+    if (Array.isArray(value)) for (const item of value) params.append(key, item);
+    else if (value !== undefined) params.set(key, String(value));
   }
   return `/api/v1/projects/${id}/analytics/export?${params}`;
 }
