@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, expect, it } from 'vitest';
 import Page from './+page.svelte';
+import { projectKpis } from '$lib/project-kpis';
+import { dashboardFixture } from '$lib/analytics-test-fixture';
 import type { Project } from '$lib/project-types';
 
 afterEach(cleanup);
@@ -20,7 +22,7 @@ const project: Project = {
   updated_at: '',
 };
 
-it('renders filters, mentions and visibility blocks', () => {
+it('renders filters, mentions and visibility blocks', async () => {
   render(Page, {
     data: {
       version: '0.2.0-alpha.5',
@@ -33,10 +35,14 @@ it('renders filters, mentions and visibility blocks', () => {
       project,
       mentions: { mentioned: 0, successful: 0, positive: 0, neutral: 0, negative: 0, unknown: 0 },
       visibility: null,
+      reportLoaded: true,
+      comparisonError: '',
+      visibilityHistory: { measurements: [], series: [] },
+      kpis: projectKpis({ ...dashboardFixture(), timeline: [], metrics: { ...dashboardFixture().metrics, visibility: null, successful_answers: 0, brand_mentions: 0 } }, null),
       measurementCount: 0,
       filters: {},
       filterError: '',
-      options: { series: [], connections: [], groups: [], categories: [] },
+      options: { series: [], models: [], prompts: [], error: '' },
     },
   });
   expect(screen.getByRole('heading', { level: 1, name: 'Pizza' })).toBeTruthy();
@@ -50,5 +56,13 @@ it('renders filters, mentions and visibility blocks', () => {
   expect(screen.getByRole('form', { name: 'Фильтры главного экрана' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Упоминаний по промптам' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Видимость бренда' })).toBeTruthy();
-  expect(screen.getAllByText('Завершённых замеров пока нет.')).toHaveLength(2);
+  expect(screen.getByRole('heading', { name: 'Упоминания бренда' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Цитирование сайта' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Средняя позиция упоминания' })).toBeTruthy();
+  expect(screen.getByText('За выбранный период нет подходящих замеров.')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Динамика видимости' })).toBeTruthy();
+  await fireEvent.click(screen.getByRole('button', { name: 'Скрыть график' }));
+  expect(screen.queryByRole('heading', { name: 'Динамика видимости' })).toBeNull();
+  await fireEvent.click(screen.getByRole('button', { name: 'Показать график' }));
+  expect(screen.getByRole('heading', { name: 'Динамика видимости' })).toBeTruthy();
 });
