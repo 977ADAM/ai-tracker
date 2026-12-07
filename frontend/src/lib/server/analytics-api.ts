@@ -204,6 +204,8 @@ function metadata(r: Record<string, unknown>) {
       group: nullable(f.group, str),
       category: nullable(f.category, str),
       include_sources: bool(f.include_sources),
+      ...(f.model_keys === undefined ? {} : { model_keys: arr(f.model_keys, str) }),
+      ...(f.groups === undefined ? {} : { groups: arr(f.groups, str) }),
     },
     measurements: {
       total: num(m.total),
@@ -227,6 +229,8 @@ const filterKeys = [
   'model_key',
   'group',
   'category',
+  'model_keys',
+  'groups',
 ];
 
 export function validateAnalyticsPath(url: URL, method: string) {
@@ -236,14 +240,19 @@ export function validateAnalyticsPath(url: URL, method: string) {
   if (
     keys.some(
       (k) =>
-        match[2] === 'series' || !filterKeys.includes(k) || url.searchParams.getAll(k).length !== 1,
+        match[2] === 'series' || !filterKeys.includes(k) || (!['model_keys','groups'].includes(k) && url.searchParams.getAll(k).length !== 1),
     )
   )
     throw new Error('Некорректный фильтр аналитики');
+  for (const [key, single] of [['model_keys','model_key'], ['groups','group']]) {
+    const values = url.searchParams.getAll(key);
+    if (values.length > 50 || new Set(values).size !== values.length || (values.length && url.searchParams.has(single))) throw new Error('Некорректный фильтр аналитики');
+  }
   for (const [key, value] of url.searchParams) {
     if (
       !value.trim() ||
       value.length > 512 ||
+      (key === 'model_keys' && !/^[0-9a-f]{64}$/.test(value)) ||
       (key === 'complete_only' && !['true', 'false'].includes(value))
     )
       throw new Error('Некорректный фильтр аналитики');
@@ -274,6 +283,10 @@ export function publicAnalytics(pathname: string, value: unknown) {
         option_models: arr(r.option_models, model),
         option_prompts: arr(r.option_prompts, prompt),
         option_error: nullable(r.option_error, str),
+        sample_signature: r.sample_signature === undefined ? null : nullable(r.sample_signature, str),
+        average_mention_paragraph: r.average_mention_paragraph === undefined ? null : nullable(r.average_mention_paragraph, num),
+        mention_paragraph_count: r.mention_paragraph_count === undefined ? 0 : num(r.mention_paragraph_count),
+        mention_paragraph_timeline: r.mention_paragraph_timeline === undefined ? [] : arr(r.mention_paragraph_timeline, (v) => nullable(v, num)),
       };
     case 'overview':
       return { ...base, metrics: metrics(r.metrics), cost: nullable(r.cost, cost) };
