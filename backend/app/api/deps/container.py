@@ -25,6 +25,7 @@ from app.db.measurements import MeasurementRepository
 from app.db.pricing import PricingRepository
 from app.db.projects import ProjectRepository
 from app.db.prompt_executions import PromptExecutionRepository
+from app.db.prompt_analytics import PromptAnalyticsRepository
 from app.db.provider_catalog import CatalogRepository
 from app.db.schedules import ScheduleRepository
 from app.db.search_settings import SearchSettingsRepository
@@ -78,6 +79,7 @@ class Container:
     usage_reports: UsageReportRepository
     budgets: BudgetRepository
     analytics: AnalyticsService
+    prompt_analytics: PromptAnalyticsRepository
     prompt_executions: PromptExecutionService
     prompt_runtime: PromptRuntime
 
@@ -181,12 +183,14 @@ def build_container(
         project_generation=ProjectGenerationService(project_repository, seo_settings_service, usage),
         measurements=measurements,
         scheduler=Scheduler(schedule_repository, measurements,
-                            enabled=settings.scheduler_enabled and not settings.prompt_execution_enabled),
+                            enabled=settings.scheduler_enabled,
+                            prompt_runtime=prompt_runtime if settings.prompt_execution_enabled else None),
         pricing=PricingRepository(settings.database_url),
         usage_reports=UsageReportRepository(settings.database_url),
         budgets=BudgetRepository(settings.database_url),
         analytics=AnalyticsService(AnalyticsRepository(settings.database_url)),
+        prompt_analytics=PromptAnalyticsRepository(settings.database_url),
         prompt_executions=prompt_service,
         prompt_runtime=prompt_runtime,
-        schedules=ScheduleSettingsService(schedule_repository, enabled=settings.scheduler_enabled and not settings.prompt_execution_enabled),
+        schedules=ScheduleSettingsService(schedule_repository, enabled=settings.scheduler_enabled),
     )

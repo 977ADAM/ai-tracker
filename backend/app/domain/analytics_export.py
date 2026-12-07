@@ -233,7 +233,7 @@ def _width(column: str) -> int:
 
 def _metric_style(column: str) -> int:
     return 2 if column in ('visibility', 'coverage', 'positive_sentiment', 'citation_rate',
-                           'share_of_voice', 'frequency') or column.endswith('.share') else 0
+                           'share_of_voice', 'frequency', 'raw_visibility', 'sentiment.positive_sentiment') or column.endswith('.share') else 0
 
 
 def xlsx_bytes(tables: list[Table]) -> bytes:

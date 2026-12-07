@@ -1,4 +1,4 @@
-"""Atomic occurrence decisions and admission into the existing measurement queue."""
+"""Atomic occurrence decisions and admission into either execution queue."""
 
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -11,6 +11,7 @@ from app.core.errors import (
 )
 from app.db.budgets import require_budget
 from app.db.measurements import MeasurementRepository
+from app.db.prompt_executions import PromptExecutionRepository
 from app.db.project_storage import ProjectStorage, cursor_decode, cursor_encode
 from app.domain.schedule_calendar import next_occurrence
 from app.domain.schedule_policy import missed
@@ -81,7 +82,7 @@ class ScheduleRepository(ProjectStorage):
         with self.connection() as db:
             self._require_project(db, project_id)
             rows = db.execute(
-                f"SELECT scheduled_for,schedule_revision,decided_at,outcome,measurement_id "
+                f"SELECT scheduled_for,schedule_revision,decided_at,outcome,measurement_id,batch_id::text AS batch_id "
                 f"FROM schedule_runs WHERE {where} ORDER BY scheduled_for DESC LIMIT ?",
                 (*args, limit + 1),
             ).fetchall()
@@ -97,7 +98,7 @@ class ScheduleRepository(ProjectStorage):
             ).fetchall()
 
     def decide(self, candidate, started_at: datetime, project_revision: int | None,
-               prepared, *, clock=lambda: datetime.now(UTC)) -> str | None:
+               prepared, *, clock=lambda: datetime.now(UTC), prompt_mode=False) -> str | None:
         """Commit queue rows, occurrence and cursor together; stale candidates do nothing.
 
         prepared is (snapshot, estimate), or None for a configuration failure.
@@ -107,6 +108,9 @@ class ScheduleRepository(ProjectStorage):
         project_id = candidate["project_id"]
         scheduled_for = candidate["next_run_at"]
         with self.connection(True) as db:
+            # Prompt admission/retry always takes the queue lock before the project lock.
+            if prompt_mode:
+                PromptExecutionRepository._lock(db)
             # Same lock order as manual admission and project deletion.
             project = db.execute("SELECT revision FROM projects WHERE id=? FOR UPDATE",
                                  (project_id,)).fetchone()
@@ -133,6 +137,11 @@ class ScheduleRepository(ProjectStorage):
                 (project_id,),
             ).fetchone():
                 outcome = "skipped_active"
+            elif prompt_mode and db.execute(
+                "SELECT 1 FROM prompt_executions WHERE project_id=? AND status IN ('queued','running')",
+                (project_id,),
+            ).fetchone():
+                outcome = "skipped_active"
             elif prepared is None:
                 outcome = "failed"
             else:
@@ -150,17 +159,24 @@ class ScheduleRepository(ProjectStorage):
             if existing:
                 outcome = None
             else:
-                measurement_id = None
+                measurement_id = batch_id = None
                 if outcome == "enqueued":
-                    measurement_id = str(uuid4())
                     snapshot, estimate = prepared
-                    MeasurementRepository.insert_rows(db, measurement_id, project_id,
-                                                      snapshot, estimate, "queued")
+                    if prompt_mode:
+                        batch_id = PromptExecutionRepository.insert_batch_rows(
+                            db, project_id, snapshot, trigger_type="scheduled")
+                    else:
+                        measurement_id = str(uuid4())
+                        MeasurementRepository.insert_rows(db, measurement_id, project_id,
+                                                          snapshot, estimate, "queued")
                 db.execute(
-                    "INSERT INTO schedule_runs(project_id,scheduled_for,schedule_revision,outcome,measurement_id) "
-                    "VALUES(?,?,?,?,?)",
-                    (project_id, scheduled_for, current["revision"], outcome, measurement_id),
+                    "INSERT INTO schedule_runs(project_id,scheduled_for,schedule_revision,outcome,measurement_id,batch_id) "
+                    "VALUES(?,?,?,?,?,CAST(? AS UUID))",
+                    (project_id, scheduled_for, current["revision"], outcome, measurement_id, batch_id),
                 )
             db.execute("UPDATE project_schedules SET next_run_at=?,updated_at=? WHERE project_id=?",
                        (next_run, now, project_id))
             return outcome
+
+    def decide_prompt(self, candidate, started_at, project_revision, prepared, *, clock=lambda: datetime.now(UTC)):
+        return self.decide(candidate, started_at, project_revision, prepared, clock=clock, prompt_mode=True)

@@ -125,3 +125,38 @@ def test_startup_and_shutdown_loop():
         await asyncio.sleep(.03)
         assert repo.reads == reads and scheduler._task is None
     asyncio.run(scenario())
+
+
+def test_prompt_scheduler_uses_batch_decision_and_waits_for_runtime():
+    from app.core.errors import RunConflict
+
+    class Runtime:
+        ready = False
+
+        def require_running(self):
+            if not self.ready:
+                raise RunConflict('not running')
+
+    async def scenario():
+        repo, measurements, runtime = Repo([candidate('ok')]), Measurements(), Runtime()
+        prompt_decisions = []
+
+        def decide_prompt(candidate, started, revision, prepared):
+            prompt_decisions.append((candidate['project_id'], revision, prepared))
+            return 'enqueued'
+
+        repo.decide_prompt = decide_prompt
+        scheduler = Scheduler(repo, measurements, enabled=True, clock=lambda: NOW, prompt_runtime=runtime)
+        scheduler.started_at = NOW
+        await scheduler.tick()
+        assert repo.reads == 0
+        runtime.ready = True
+        await scheduler.tick()
+        assert len(prompt_decisions) == 1
+        assert prompt_decisions[0][:2] == ('ok', 2)
+        assert not repo.decisions and measurements.wakes == 0
+        runtime.ready = False
+        await scheduler.tick()
+        assert len(prompt_decisions) == 1
+
+    asyncio.run(scenario())

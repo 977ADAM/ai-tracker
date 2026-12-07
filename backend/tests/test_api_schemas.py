@@ -111,6 +111,12 @@ def test_openapi_documents_every_operation(client):
         "/api/v1/projects/{id}/analytics/competitors", "/api/v1/projects/{id}/analytics/prompts",
         "/api/v1/projects/{id}/analytics/sources", "/api/v1/projects/{id}/analytics/search",
         "/api/v1/projects/{id}/analytics/export", "/api/v1/projects/{id}/analytics/dashboard",
+        "/api/v1/projects/{id}/analytics/prompt-dashboard",
+        "/api/v1/projects/{id}/analytics/prompt-details", "/api/v1/projects/{id}/analytics/prompt-export",
+        "/api/v1/projects/{project_id}/prompts/{prompt_id}/executions",
+        "/api/v1/executions/{execution_id}", "/api/v1/executions/{execution_id}/cancel", "/api/v1/executions/{execution_id}/rerun",
+        "/api/v1/executions/{execution_id}/attempts/{kind}/{attempt_id}/retry",
+        "/api/v1/projects/{project_id}/batches", "/api/v1/batches/{batch_id}", "/api/v1/batches/{batch_id}/cancel",
         "/api/v1/settings/providers", "/api/v1/settings/providers/{provider_id}",
         "/api/v1/settings/providers/{provider_id}/models", "/api/v1/settings/providers/{provider_id}/test",
         "/api/v1/settings/search", "/api/v1/settings/search/credentials",
@@ -122,7 +128,7 @@ def test_openapi_documents_every_operation(client):
             # 202 for a job that keeps running in the background.
             success = [status for status in ("200", "201", "202", "204") if status in operation["responses"]]
             assert len(success) == 1, (method, path)
-            if path.endswith("/analytics/export"):
+            if path.endswith(("/analytics/export", "/analytics/prompt-export")):
                 content = operation["responses"]["200"]["content"]
                 assert set(content) == {"text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
                 assert all(item["schema"] == {"type": "string", "format": "binary"} for item in content.values())

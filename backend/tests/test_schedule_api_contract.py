@@ -95,3 +95,13 @@ def test_required_revision_and_preview_default():
     with pytest.raises(SchemaError):
         ScheduleUpdate.model_validate({"schedule": RULE})
     assert SchedulePreview.model_validate({"schedule": RULE}).count == 5
+
+
+def test_schedule_run_exposes_batch_id_without_removing_legacy_link():
+    from app.api.schemas.schedules import ScheduleRun
+
+    row = dict(scheduled_for=NOW, schedule_revision=1, decided_at=NOW, outcome='enqueued', measurement_id=None)
+    assert ScheduleRun.model_validate(row).batch_id is None
+    batch_id = 'fd4bde0e-cbd7-41e6-b1e7-212ec32a2773'
+    assert ScheduleRun.model_validate(row | {'batch_id': batch_id}).model_dump()['batch_id'] == batch_id
+    assert ScheduleRun.model_validate(row | {'measurement_id': 'old'}).measurement_id == 'old'

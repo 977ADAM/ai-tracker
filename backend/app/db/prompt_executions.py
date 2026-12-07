@@ -41,7 +41,7 @@ class PromptExecutionRepository(ProjectStorage):
         require_budget(db, project_id)
 
     @staticmethod
-    def _insert_execution(db, project_id, prompt_id, snapshot, batch_id=None):
+    def _insert_execution(db, project_id, prompt_id, snapshot, batch_id=None, *, trigger_type="manual"):
         queries = snapshot["project"]["queries"]
         connections = snapshot["connections"]
         if (len(queries) != 1 or queries[0].get("id") != prompt_id
@@ -58,8 +58,8 @@ class PromptExecutionRepository(ProjectStorage):
             raise ProjectRevisionConflict("Промпт изменился")
         execution_id = db.execute("""INSERT INTO prompt_executions
             (project_id,prompt_id,prompt_revision,trigger_type,snapshot,batch_id)
-            VALUES (?,CAST(? AS UUID),?,'manual',?::jsonb,CAST(? AS UUID)) RETURNING id::text""",
-            (project_id, prompt_id, prompt["revision"], encode(snapshot), batch_id)).fetchone()[0]
+            VALUES (?,CAST(? AS UUID),?,?,?::jsonb,CAST(? AS UUID)) RETURNING id::text""",
+            (project_id, prompt_id, prompt["revision"], trigger_type, encode(snapshot), batch_id)).fetchone()[0]
         for c in connections:
             db.execute("""INSERT INTO prompt_model_results(execution_id,connection_id,provider,model)
                 VALUES (CAST(? AS UUID),?,?,?)""", (execution_id, c["connection_id"], c.get("provider_id") or c["kind"], c["model"]))
@@ -75,21 +75,26 @@ class PromptExecutionRepository(ProjectStorage):
             self._admit(db, project_id, project_revision)
             return self._insert_execution(db, project_id, prompt_id, snapshot)
 
-    def enqueue_batch(self, project_id, project_revision, snapshot):
-        """One transaction: either all selected prompts are queued or none."""
+    @classmethod
+    def insert_batch_rows(cls, db, project_id, snapshot, *, trigger_type="manual"):
+        """Caller holds the queue/project locks and has checked admission."""
         queries = snapshot['project']['queries']
         identities = [q.get('id') for q in queries]
         if not identities or not all(identities) or len(set(identities)) != len(identities):
             raise ValidationError('Некорректный список промптов')
+        batch_id = db.execute("""INSERT INTO execution_batches(project_id,trigger_type,snapshot)
+            VALUES (?,?,?::jsonb) RETURNING id::text""", (project_id, trigger_type, encode(snapshot))).fetchone()[0]
+        for query in queries:
+            child = dict(snapshot, project=dict(snapshot['project'], queries=[query]))
+            cls._insert_execution(db, project_id, query['id'], child, batch_id, trigger_type=trigger_type)
+        return batch_id
+
+    def enqueue_batch(self, project_id, project_revision, snapshot):
+        """One transaction: either all selected prompts are queued or none."""
         with self.connection(True) as db:
             self._lock(db)
             self._admit(db, project_id, project_revision)
-            batch_id = db.execute("""INSERT INTO execution_batches(project_id,trigger_type,snapshot)
-                VALUES (?,'manual',?::jsonb) RETURNING id::text""", (project_id, encode(snapshot))).fetchone()[0]
-            for query in queries:
-                child = dict(snapshot, project=dict(snapshot['project'], queries=[query]))
-                self._insert_execution(db, project_id, query['id'], child, batch_id)
-            return batch_id
+            return self.insert_batch_rows(db, project_id, snapshot)
 
     @staticmethod
     def _refresh_batch(db, batch_id):

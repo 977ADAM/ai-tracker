@@ -54,6 +54,7 @@ class ScheduleRun(BaseModel):
     decided_at: datetime
     outcome: Outcome
     measurement_id: str | None
+    batch_id: str | None = None
 
 
 class ScheduleRunsResponse(BaseModel):

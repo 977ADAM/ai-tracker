@@ -143,7 +143,7 @@ def test_prompt_mode_does_not_start_legacy_workers():
 
     async def run():
         async with lifespan(application):
-            assert calls == ['prompt:start']
+            assert calls == ['prompt:start', 'scheduler:start']
 
     asyncio.run(run())
-    assert calls == ['prompt:start', 'prompt:close', 'search:close']
+    assert calls == ['prompt:start', 'scheduler:start', 'scheduler:close', 'prompt:close', 'search:close']
