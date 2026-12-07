@@ -52,6 +52,10 @@ ENV_KEY_VARIABLES = (
 # Every table the application owns, in an order that satisfies foreign keys.
 # `alembic_version` is deliberately absent: the schema must stay at head.
 APPLICATION_TABLES = (
+    "prompt_search_results",
+    "prompt_model_results",
+    "prompt_executions",
+    "execution_batches",
     "project_budgets",
     "api_usage",
     "model_pricing",
@@ -61,6 +65,7 @@ APPLICATION_TABLES = (
     "project_search_rows",
     "project_model_rows",
     "project_measurements",
+    "prompt_revisions",
     "project_prompts",
     "projects",
 )
