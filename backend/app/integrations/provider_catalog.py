@@ -318,7 +318,11 @@ def build_catalog_answer_provider(
     if spec.protocol == "gensearch":
         return JsonAnswerClient(
             spec.endpoint, headers, model, True,
-            lambda prompt: {"folderId": folder_id, "messages": [{"role": "ROLE_USER", "content": prompt}]},
+            lambda prompt: {
+                "folderId": folder_id,
+                "messages": [{"role": "ROLE_USER", "content": prompt}],
+                "enableRichStructuredAnswer": True,
+            },
             gensearch_answer, transport, allow_single_array_result=True,
         )
     if spec.protocol == "google-ai-overviews":

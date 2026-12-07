@@ -31,6 +31,7 @@ class Application:
     def url(self, path: str) -> str:
         return f"{self.base_url}{path}"
 
+
 def configured_application() -> Application:
     return Application(
         base_url=os.getenv(BASE_URL_VARIABLE, DEFAULT_BASE_URL).rstrip("/"),

@@ -269,12 +269,10 @@ SEO-анализ сайта и конкурентов, чат и агентны�
 | Метод и путь | Назначение |
 | --- | --- |
 | `GET /api/v1/config` | Все сохранённые настройки одним документом, без ключей |
-| `GET /api/v1/providers` | Список подключений |
-| `POST /api/v1/providers` | Создать подключение или задать ключ встроенному |
-| `PUT /api/v1/providers/{id}` | Изменить подключение; пустой ключ сохраняет прежний |
-| `DELETE /api/v1/providers/{id}` | Удалить подключение или сбросить ключ |
-| `GET`, `POST /api/v1/settings/providers` | Группы подключений: провайдер с несколькими моделями |
-| `PUT`, `DELETE /api/v1/settings/providers/{group_id}` | Изменить или удалить группу |
+| `GET /api/v1/settings/providers` | Каталог провайдеров и настроенные подключения |
+| `PUT`, `DELETE /api/v1/settings/providers/{provider_id}` | Сохранить настройки провайдера или отключить его |
+| `POST /api/v1/settings/providers/{provider_id}/models` | Получить доступные модели |
+| `POST /api/v1/settings/providers/{provider_id}/test` | Проверить подключение |
 | `GET`, `PUT /api/v1/settings/search` | Настройки поисковой системы |
 | `DELETE /api/v1/settings/search/credentials` | Сбросить учётные данные Яндекса |
 | `GET`, `PUT /api/v1/settings/seo` | Настройки служебной LLM |

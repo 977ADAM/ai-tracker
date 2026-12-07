@@ -113,6 +113,7 @@ def test_alice_in_search_uses_gensearch_and_keeps_cited_sources():
         assert json.loads(request.content) == {
             "folderId": FOLDER,
             "messages": [{"role": "ROLE_USER", "content": "Prompt"}],
+            "enableRichStructuredAnswer": True,
         }
         return httpx.Response(200, json=[{
             "message": {"role": "ROLE_ASSISTANT", "content": "Ответ со ссылками"},
