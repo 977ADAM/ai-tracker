@@ -19,6 +19,7 @@ const models: AnalyticsModel[] = [
     answer_mode: 'plain',
   },
 ];
+models.push({ ...models[0], model_key: 'b'.repeat(64), connection_id: 'c2', name: 'OpenAI', kind: 'openai' }, { ...models[0], model_key: 'c'.repeat(64), connection_id: 'c3', name: 'Gemini', kind: 'google' });
 const prompts: AnalyticsPrompt[] = [
   { ...metrics, text: 'a', group: 'A', category: 'sales' },
   { ...metrics, text: 'b', group: 'B', category: 'info' },
@@ -50,6 +51,7 @@ afterEach(cleanup);
 
 it('applies the selected preset with concrete UTC dates', async () => {
   const onApply = mount();
+  await fireEvent.click(screen.getByRole('button', { name: 'Выбрать период' }));
   await fireEvent.click(screen.getByRole('button', { name: '90 дней' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
   expect(onApply).toHaveBeenCalledWith(expect.objectContaining(presetDates(90)));
@@ -57,21 +59,25 @@ it('applies the selected preset with concrete UTC dates', async () => {
 
 it('combines stable model keys and valid prompt groups and categories', async () => {
   const onApply = mount();
-  await fireEvent.change(screen.getByLabelText('Модель'), { target: { value: modelKey } });
-  await fireEvent.change(screen.getByLabelText('Группа промптов'), { target: { value: 'A' } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Модель' }));
+  await fireEvent.click(screen.getByRole('checkbox', { name: /Gemini/ }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Группа промптов' }));
+  await fireEvent.click(screen.getByRole('checkbox', { name: 'B' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Дополнительные фильтры' }));
   const category = screen.getByLabelText('Категория промптов');
   expect(within(category).queryByRole('option', { name: 'info' })).toBeNull();
   await fireEvent.change(category, { target: { value: 'sales' } });
   await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
   expect(onApply).toHaveBeenCalledWith(
-    expect.objectContaining({ model_key: modelKey, group: 'A', category: 'sales' }),
+    expect.objectContaining({ model_keys: [modelKey, 'b'.repeat(64)], groups: ['A'], category: 'sales' }),
   );
 });
 
 it('clears incompatible sample selection when changing series', async () => {
   const onApply = mount({ model_key: modelKey, group: 'A', category: 'sales' });
+  await fireEvent.click(screen.getByRole('button', { name: 'Дополнительные фильтры' }));
   await fireEvent.change(screen.getByLabelText('Серия замеров'), { target: { value: 's1' } });
-  expect((screen.getByLabelText('Модель') as HTMLSelectElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: 'Модель' }) as HTMLButtonElement).disabled).toBe(true);
   await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
   expect(onApply).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -85,6 +91,7 @@ it('clears incompatible sample selection when changing series', async () => {
 
 it('validates a reversed custom period and allows reset', async () => {
   const onApply = mount({ start_date: '2026-11-01', end_date: '2026-11-30' });
+  await fireEvent.click(screen.getByRole('button', { name: 'Выбрать период' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Свой период' }));
   await fireEvent.change(screen.getByLabelText('Начало периода'), {
     target: { value: '2026-12-01' },
@@ -92,6 +99,7 @@ it('validates a reversed custom period and allows reset', async () => {
   await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
   expect(screen.getByRole('alert').textContent).toContain('корректный период');
   expect(onApply).not.toHaveBeenCalled();
+  await fireEvent.click(screen.getByRole('button', { name: 'Дополнительные фильтры' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
   expect(onApply).toHaveBeenCalledWith({});
 });
@@ -99,9 +107,10 @@ it('validates a reversed custom period and allows reset', async () => {
 it('indicates an unapplied draft without applying it automatically', async () => {
   const onApply = mount();
   expect(screen.queryByText('Есть неприменённые изменения')).toBeNull();
-  await fireEvent.change(screen.getByLabelText('Модель'), { target: { value: modelKey } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Модель' }));
+  await fireEvent.click(screen.getByRole('checkbox', { name: /Gemini/ }));
   expect(screen.getByText('Есть неприменённые изменения')).toBeTruthy();
   expect(onApply).not.toHaveBeenCalled();
-  await fireEvent.change(screen.getByLabelText('Модель'), { target: { value: '' } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Выбрать все' }));
   expect(screen.queryByText('Есть неприменённые изменения')).toBeNull();
 });
