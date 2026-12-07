@@ -9,7 +9,7 @@ describe('project public boundary', () => {
       brand: 'Dodo',
       site_url: 'https://example.ru',
       competitors: [],
-      queries: [{ text: 'Pizza?', category: null }],
+      queries: [{ text: 'Pizza?', category: null, id: 'prompt-id', revision: 2 }],
       connections: [{ connection_id: 'm1', name: 'Model' }],
       search_engines: [],
       revision: 1,
@@ -18,6 +18,7 @@ describe('project public boundary', () => {
       api_key: 'secret',
     });
     expect(p.name).toBe('Pizza');
+    expect(p.queries[0]).toMatchObject({ id: 'prompt-id', revision: 2 });
     expect(JSON.stringify(p)).not.toContain('secret');
   });
   it('rejects an injected path and malformed project', () => {
