@@ -5,6 +5,8 @@ import type {
   AnalyticsTimeline,
 } from '$lib/analytics-types';
 
+import { sameSelection } from '$lib/analytics-filters';
+
 export const timelineMetrics = [
   { key: 'visibility', label: 'Видимость бренда' },
   { key: 'share_of_voice', label: 'Доля присутствия (Share of Voice)' },
@@ -74,6 +76,8 @@ export function timelineQuery(overview: AnalyticsMetadata): AnalyticsQuery {
     model_key: overview.filters.model_key ?? undefined,
     group: overview.filters.group ?? undefined,
     category: overview.filters.category ?? undefined,
+    ...(overview.filters.model_keys?.length ? { model_keys: overview.filters.model_keys } : {}),
+    ...(overview.filters.groups?.length ? { groups: overview.filters.groups } : {}),
   };
 }
 
@@ -92,6 +96,8 @@ export function sameTimelineScope(overview: AnalyticsMetadata, report: Analytics
     overview.filters.model_key === report.filters.model_key &&
     overview.filters.group === report.filters.group &&
     overview.filters.category === report.filters.category &&
+    sameSelection(overview.filters.model_keys, report.filters.model_keys) &&
+    sameSelection(overview.filters.groups, report.filters.groups) &&
     overview.measurements.total === report.measurements.total &&
     overview.measurements.included === report.measurements.included &&
     overview.measurements.excluded === report.measurements.excluded &&
