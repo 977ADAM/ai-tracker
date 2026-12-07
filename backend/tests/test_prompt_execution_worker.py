@@ -24,7 +24,7 @@ ANSWER = SeoAnswer('Example is good', 'text', 'not_requested', (), (), 'model', 
 
 
 def row(**extra):
-    return dict(id='attempt', project_id='p', connection_id='m', model='model', status='sent',
+    return dict(id='attempt', execution_id='execution', project_id='p', connection_id='m', model='model', status='sent',
                 started_at=datetime.now(UTC), snapshot={
                     'project': {'brand': 'Example', 'queries': [{'text': 'Prompt'}]},
                     'connections': [SAVED], 'classifier': {'endpoint': SAVED['endpoint'], 'model': 'classifier',
@@ -260,4 +260,23 @@ def test_classifier_error_is_not_a_model_error():
         assert q.saved[1][0:2] == ('sentiment', None)
         assert 'error' in q.saved[1][2]
         assert ('finish', 'sentiment', 'error') in events
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize('kind,operation,ids', [
+    ('model', 'model', ('execution', 'attempt', None)),
+    ('sentiment', 'sentiment', ('execution', 'attempt', None)),
+    ('search', 'search_submit', ('execution', None, 'attempt')),
+])
+def test_ledger_receives_attempt_identity(kind, operation, ids):
+    async def scenario():
+        w, _, _, stop, _, _ = setup({})
+        w._lock = SimpleNamespace(execute=lambda _: SimpleNamespace(fetchone=lambda: (1,)))
+        calls = []
+        w.usage.repository.begin = lambda *args: calls.append(args)
+        await w._begin(kind, row(), stop, operation, 'example.com', 'model')
+        assert len(calls) == 1
+        assert calls[0][1] == operation
+        assert calls[0][5:7] == (None, None)
+        assert calls[0][-3:] == ids
     asyncio.run(scenario())

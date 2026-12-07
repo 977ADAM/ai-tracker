@@ -64,10 +64,13 @@ class UsageTracker:
         self.repository = repository
 
     async def begin(self, operation, provider, model=None, *, project_id=None,
-                    measurement_id=None, query_index=None, connection_id=None):
+                    measurement_id=None, query_index=None, connection_id=None,
+                    prompt_execution_id=None, prompt_model_result_id=None, prompt_search_result_id=None):
         id = str(uuid4())
         if self.repository is not None:
             # A failed reservation prevents an untracked paid request.
-            await run_db(self.repository.begin, id, operation, provider, model, project_id,
-                         measurement_id, query_index, connection_id)
+            args = (id, operation, provider, model, project_id, measurement_id, query_index, connection_id)
+            if any(value is not None for value in (prompt_execution_id, prompt_model_result_id, prompt_search_result_id)):
+                args += (prompt_execution_id, prompt_model_result_id, prompt_search_result_id)
+            await run_db(self.repository.begin, *args)
         return UsageAttempt(self.repository, id, operation)

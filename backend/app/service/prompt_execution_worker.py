@@ -146,7 +146,10 @@ class PromptExecutionWorker:
             return None
         attempt = await self.usage.begin(operation, provider, model,
                                          project_id=row['project_id'],
-                                         connection_id=row.get('connection_id'))
+                                         connection_id=row.get('connection_id'),
+                                         prompt_execution_id=str(row['execution_id']),
+                                         prompt_model_result_id=row['id'] if kind in ('model','sentiment') else None,
+                                         prompt_search_result_id=row['id'] if kind == 'search' else None)
         # Ledger creation precedes dispatch; a concurrent cancel can leave an
         # unknown ledger row, never a request without a ledger reservation.
         return attempt if await self._active(kind, row, stop) else None
