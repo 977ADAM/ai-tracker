@@ -17,7 +17,7 @@ from app.api.schemas.projects import (
     ProjectResponse,
     ProjectUpdateRequest,
 )
-from app.core.errors import ValidationError
+from app.core.errors import RunConflict, ValidationError
 from app.domain.project_types import Page, ProjectSummary
 from app.domain.prompt_import import parse_prompt_file
 
@@ -93,6 +93,8 @@ def measurement_history(
 
 @router.post("/{id}/measurements", status_code=202)
 async def start_measurement(id: str, container: ContainerDep) -> dict:
+    if container.settings.prompt_execution_enabled:
+        raise RunConflict("Запуск старых замеров отключён в режиме промптов")
     return await container.measurements.start(id)
 
 

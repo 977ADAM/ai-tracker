@@ -147,6 +147,7 @@ class Settings:
     measurement_sentiment_timeout: int = 120
     measurement_search_timeout: int = 120
     measurement_rates: MeasurementRateConfig = field(default_factory=MeasurementRateConfig)
+    prompt_execution_enabled: bool = False
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -189,6 +190,7 @@ class Settings:
                 source.get("AI_TRACKER_MEASUREMENT_SEARCH_TIMEOUT_SECONDS")
             ),
             measurement_rates=MeasurementRateConfig.from_env(source),
+            prompt_execution_enabled=source.get("AI_TRACKER_PROMPT_EXECUTION_ENABLED", "").strip().lower() in ("1", "true"),
         )
 
     @property

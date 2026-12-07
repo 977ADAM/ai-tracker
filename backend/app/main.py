@@ -47,18 +47,26 @@ async def lifespan(application: FastAPI):
     settings: Settings = application.state.settings
     container = application.state.container
     try:
-        await container.measurements.startup()
-        await container.scheduler.startup()
+        if settings.prompt_execution_enabled:
+            await container.prompt_runtime.startup()
+        else:
+            await container.measurements.startup()
+            await container.scheduler.startup()
         log.info("ИИ-трекинг API запущен: настройки подключений в %s", settings.config_dir)
         yield
     finally:
-        await container.scheduler.close()
-        await container.measurements.close()
-        await container.search.close()
-        if container.search_client is not None:
-            await container.search_client.aclose()
-        # Workers drain database operations before the pool is closed.
-        database.close_pools()
+        try:
+            if settings.prompt_execution_enabled:
+                await container.prompt_runtime.close()
+            else:
+                await container.scheduler.close()
+                await container.measurements.close()
+        finally:
+            await container.search.close()
+            if container.search_client is not None:
+                await container.search_client.aclose()
+            # Workers drain database operations before the pool is closed.
+            database.close_pools()
         log.info("ИИ-трекинг API остановлен")
 
 

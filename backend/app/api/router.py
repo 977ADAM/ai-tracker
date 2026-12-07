@@ -12,6 +12,7 @@ from app.api.routers import (
     measurements,
     pricing,
     projects,
+    prompt_executions,
     provider_settings,
     schedules,
     search_settings,
@@ -28,6 +29,7 @@ api_router.include_router(seo_settings.router)
 api_router.include_router(pricing.router)
 api_router.include_router(usage.router)
 api_router.include_router(projects.router)
+api_router.include_router(prompt_executions.router)
 api_router.include_router(budgets.router)
 api_router.include_router(schedules.router)
 api_router.include_router(measurements.router)

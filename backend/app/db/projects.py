@@ -217,5 +217,10 @@ class ProjectRepository(ProjectStorage):
                 (id,),
             ).fetchone():
                 raise RunConflict("Сначала завершите или отмените замер")
+            if db.execute(
+                "SELECT 1 FROM prompt_executions WHERE project_id=? AND status IN ('queued','running')",
+                (id,),
+            ).fetchone():
+                raise RunConflict("Сначала завершите или отмените выполнение промптов")
             if not db.execute("DELETE FROM projects WHERE id=?", (id,)).rowcount:
                 raise RunNotFound("Проект не найден")

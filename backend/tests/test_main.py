@@ -27,7 +27,7 @@ def test_the_lifespan_closes_every_background_worker():
     measurements, search, scheduler = Closer(), Closer(), Closer()
     application = SimpleNamespace(
         state=SimpleNamespace(
-            settings=SimpleNamespace(config_dir="/tmp/ai-tracker-test"),
+            settings=SimpleNamespace(config_dir="/tmp/ai-tracker-test", prompt_execution_enabled=False),
             container=SimpleNamespace(
                 measurements=measurements, search=search, scheduler=scheduler, search_client=None,
             ),
@@ -123,3 +123,27 @@ def test_an_unexpected_error_stays_json_shaped_and_silent(make_client):
     assert response.json() == {"detail": "Внутренняя ошибка сервиса"}
     assert "private traceback" not in response.text
     assert len(response.headers["X-Request-ID"]) == 32
+
+
+def test_prompt_mode_does_not_start_legacy_workers():
+    calls = []
+
+    def closer(name):
+        async def startup():
+            calls.append(name + ':start')
+        async def close():
+            calls.append(name + ':close')
+        return SimpleNamespace(startup=startup, close=close)
+
+    application = SimpleNamespace(state=SimpleNamespace(
+        settings=SimpleNamespace(config_dir='/tmp/ai-tracker-test', prompt_execution_enabled=True),
+        container=SimpleNamespace(measurements=closer('legacy'), scheduler=closer('scheduler'),
+                                  prompt_runtime=closer('prompt'), search=closer('search'), search_client=None),
+    ))
+
+    async def run():
+        async with lifespan(application):
+            assert calls == ['prompt:start']
+
+    asyncio.run(run())
+    assert calls == ['prompt:start', 'prompt:close', 'search:close']

@@ -24,6 +24,7 @@ from app.db.connections import ConnectionRepository
 from app.db.measurements import MeasurementRepository
 from app.db.pricing import PricingRepository
 from app.db.projects import ProjectRepository
+from app.db.prompt_executions import PromptExecutionRepository
 from app.db.provider_catalog import CatalogRepository
 from app.db.schedules import ScheduleRepository
 from app.db.search_settings import SearchSettingsRepository
@@ -41,6 +42,9 @@ from app.service.measurement_limits import MeasurementLimits
 from app.service.measurements import MeasurementService
 from app.service.project_generation import ProjectGenerationService
 from app.service.projects import ProjectService
+from app.service.prompt_executions import PromptExecutionService
+from app.service.prompt_execution_worker import PromptExecutionWorker
+from app.service.prompt_runtime import PromptRuntime
 from app.service.provider_settings import ProviderSettingsService
 from app.service.schedule_settings import ScheduleSettingsService
 from app.service.scheduler import Scheduler
@@ -74,6 +78,8 @@ class Container:
     usage_reports: UsageReportRepository
     budgets: BudgetRepository
     analytics: AnalyticsService
+    prompt_executions: PromptExecutionService
+    prompt_runtime: PromptRuntime
 
 
 def build_container(
@@ -157,6 +163,10 @@ def build_container(
     )
     projects = ProjectService(project_repository, measurement_repository, connections, search_settings)
     schedule_repository = ScheduleRepository(settings.database_url)
+    prompt_repository = PromptExecutionRepository(settings.database_url)
+    prompt_service = PromptExecutionService(prompt_repository, project_repository, measurements.prepare_start)
+    prompt_runtime = PromptRuntime(PromptExecutionWorker.from_measurements(prompt_repository, measurements),
+                                   enabled=settings.prompt_execution_enabled)
     return Container(
         settings=settings,
         repository=repository,
@@ -171,10 +181,12 @@ def build_container(
         project_generation=ProjectGenerationService(project_repository, seo_settings_service, usage),
         measurements=measurements,
         scheduler=Scheduler(schedule_repository, measurements,
-                            enabled=settings.scheduler_enabled),
+                            enabled=settings.scheduler_enabled and not settings.prompt_execution_enabled),
         pricing=PricingRepository(settings.database_url),
         usage_reports=UsageReportRepository(settings.database_url),
         budgets=BudgetRepository(settings.database_url),
         analytics=AnalyticsService(AnalyticsRepository(settings.database_url)),
-        schedules=ScheduleSettingsService(schedule_repository, enabled=settings.scheduler_enabled),
+        prompt_executions=prompt_service,
+        prompt_runtime=prompt_runtime,
+        schedules=ScheduleSettingsService(schedule_repository, enabled=settings.scheduler_enabled and not settings.prompt_execution_enabled),
     )
