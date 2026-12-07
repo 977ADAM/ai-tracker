@@ -12,6 +12,7 @@ from app.domain.analytics import (
     SampleFilter,
     exact_sources,
     filtered_report,
+    mention_paragraph_totals,
     percentage_gap,
     sample_signature,
 )
@@ -73,6 +74,8 @@ class AnalyticsService:
         warnings = set()
         total = excluded_incomplete = excluded_sample = included = 0
         signature = None
+        paragraph_sum = paragraph_count = 0
+        paragraph_timeline = []
         cursor = None
         if key is not None:
             # Read terminal history to count exclusions accurately. Repository
@@ -112,7 +115,7 @@ class AnalyticsService:
                     # model_key includes the saved connection ID. Resolve it from
                     # the selected snapshots, then push the exact predicate to SQL.
                     connection_id = sample.connection_id
-                    if connection_id is None and sample.model_key and len(selected_connections) == 1:
+                    if connection_id is None and sample.model_filtered and len(selected_connections) == 1:
                         connection_id = next(iter(selected_connections))
                     evidence = self.repository.read_evidence(
                         project_id, ids, connection_id=connection_id,
@@ -136,6 +139,12 @@ class AnalyticsService:
                         # spelling. Exact filters can produce unequal samples.
                         raise ValidationError('Фильтр объединяет несопоставимые наборы; уточните модель или период')
                     sources = exact_sources(snapshot, model_rows) if include_sources else []
+                    if include_options:
+                        total_paragraphs, located = mention_paragraph_totals(snapshot, model_rows)
+                        paragraph_sum += total_paragraphs
+                        paragraph_count += located
+                        paragraph_timeline.append((report['created_at'], id,
+                                                   total_paragraphs / located if located else None))
                     rollup.add(snapshot, aggregates, sources)
                     point = Rollup()
                     point.add(snapshot, aggregates, details=False)
@@ -182,7 +191,8 @@ class AnalyticsService:
                            'end_date': filters.end_date.isoformat(), 'timezone': 'UTC'},
                 'filters': {'complete_only': filters.complete_only, 'connection_id': sample.connection_id,
                             'model_key': sample.model_key, 'group': sample.group, 'category': sample.category,
-                            'include_sources': include_sources},
+                            'include_sources': include_sources, 'model_keys': list(sample.model_keys),
+                            'groups': list(sample.groups)},
                 'measurements': {'total': total, 'included': included,
                                  'excluded': excluded_incomplete + excluded_sample,
                                  'excluded_incomplete': excluded_incomplete, 'excluded_sample': excluded_sample},
@@ -193,6 +203,10 @@ class AnalyticsService:
             result['option_models'] = choices['models'] if options_error is None else []
             result['option_prompts'] = choices['prompts'] if options_error is None else []
             result['option_error'] = options_error
+            result['sample_signature'] = signature
+            result['average_mention_paragraph'] = paragraph_sum / paragraph_count if paragraph_count else None
+            result['mention_paragraph_count'] = paragraph_count
+            result['mention_paragraph_timeline'] = [value for _, _, value in sorted(paragraph_timeline)]
         return result
 
     @staticmethod
