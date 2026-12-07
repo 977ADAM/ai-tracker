@@ -2,40 +2,33 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import ProjectFilters from './ProjectFilters.svelte';
+import { overviewFixture } from '$lib/analytics-test-fixture';
+import type { AnalyticsModel, AnalyticsPrompt } from '$lib/analytics-types';
 
+const metrics = overviewFixture().metrics;
+const keys = ['a', 'b', 'c'].map((letter) => letter.repeat(64));
+const models: AnalyticsModel[] = keys.map((model_key, i) => ({...metrics, model_key, connection_id: `c${i}`, name: `Model ${i}`, kind: 'openai', model: 'gpt', answer_mode: 'plain'}));
+const prompts: AnalyticsPrompt[] = ['A','B','C'].map((group) => ({...metrics, text: group, group, category: 'sales'}));
+const props = {applied: {}, series: [], models, prompts, optionsLoading: false, optionsError: '', onRetry: vi.fn()};
 afterEach(cleanup);
 
-const options = {
-  series: [{ value: 's1', label: '2026-12-05 · 2/2 завершено · s1' }],
-  connections: [{ value: 'c1', label: 'OpenAI · gpt · text' }],
-  groups: ['Пицца'],
-  categories: ['commercial'],
-};
-
-it('applies the selected period', async () => {
+it('uses the same multiple selection on the project home', async () => {
   const onApply = vi.fn();
-  render(ProjectFilters, { applied: {}, options, onApply });
-  await fireEvent.click(screen.getByRole('button', { name: '7 дней' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
-  const [query] = onApply.mock.calls[0];
-  expect(query.start_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  expect(query.end_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  render(ProjectFilters, {...props, onApply});
+  expect(screen.getByRole('form', {name:'Фильтры главного экрана'})).toBeTruthy();
+  expect(screen.getByText('3 источника')).toBeTruthy();
+  await fireEvent.click(screen.getByRole('button', {name:'Модель'}));
+  await fireEvent.click(screen.getByRole('checkbox', {name:/Model 2/}));
+  await fireEvent.click(screen.getByRole('button', {name:'Группа промптов'}));
+  await fireEvent.click(screen.getByRole('checkbox', {name:'C'}));
+  expect(onApply).not.toHaveBeenCalled();
+  await fireEvent.click(screen.getByRole('button', {name:'Применить фильтры'}));
+  expect(onApply).toHaveBeenCalledWith(expect.objectContaining({model_keys:keys.slice(0,2),groups:['A','B']}));
 });
 
-it('passes the selected model', async () => {
-  const onApply = vi.fn();
-  render(ProjectFilters, { applied: {}, options, onApply });
-  await fireEvent.change(screen.getByLabelText('Модель'), { target: { value: 'c1' } });
-  await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
-  expect(onApply.mock.calls[0][0].connection_id).toBe('c1');
-});
-
-it('resets prompt filters when a model is selected', async () => {
-  const onApply = vi.fn();
-  render(ProjectFilters, { applied: { group: 'Пицца' }, options, onApply });
-  await fireEvent.change(screen.getByLabelText('Модель'), { target: { value: 'c1' } });
-  await fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }));
-  const [query] = onApply.mock.calls[0];
-  expect(query.connection_id).toBe('c1');
-  expect(query.group).toBeUndefined();
+it('restores selected values from the URL', async () => {
+  render(ProjectFilters, {...props, applied:{model_keys:keys.slice(0,2), groups:['B']}, onApply:vi.fn()});
+  expect(screen.getByText('2 источника')).toBeTruthy();
+  await fireEvent.click(screen.getByRole('button', {name:'Модель'}));
+  expect((screen.getByRole('checkbox', {name:/Model 2/}) as HTMLInputElement).checked).toBe(false);
 });
