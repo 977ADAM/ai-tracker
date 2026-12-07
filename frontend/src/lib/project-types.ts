@@ -1,4 +1,10 @@
-export type ProjectQuery = { text: string; category: string | null; group?: string | null };
+export type ProjectQuery = {
+  id?: string;
+  revision?: number;
+  text: string;
+  category: string | null;
+  group?: string | null;
+};
 export type Competitor = { brand: string; site_url: string };
 export type ProjectSearchEngine = { provider: 'yandex'; region: number; depth: number };
 type ProjectSettings = {
