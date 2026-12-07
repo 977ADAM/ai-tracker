@@ -158,3 +158,13 @@ def test_sources_are_not_truncated_to_top_twenty():
     assert len([row for row in rows if row['section'] == 'Sources']) == 35
     with ZipFile(io.BytesIO(writer.xlsx_bytes(writer.export_tables(report)))) as book:
         assert len(_sheet_rows(book, 6)) == 36
+
+
+def test_export_preserves_multiple_filter_values():
+    import json
+    report = export_report()
+    report['filters']['model_keys'] = ['a' * 64, 'b' * 64]
+    report['filters']['groups'] = ['A, B', 'Без группы']
+    meta = parse_csv(writer.csv_bytes(writer.export_tables(report)))[0]
+    assert json.loads(meta['filters.model_keys']) == report['filters']['model_keys']
+    assert json.loads(meta['filters.groups']) == report['filters']['groups']
