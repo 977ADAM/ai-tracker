@@ -70,6 +70,12 @@ class ProjectGenerationService:
             for k, v in p.items()
             if k not in ("id", "created_at", "updated_at", "revision")
         }
+        # A generated proposal is content, never an authoritative prompt identity.
+        if kind == "queries" and isinstance(result["queries"], list) and any(
+            isinstance(q, dict) and ("id" in q or "revision" in q)
+            for q in result["queries"]
+        ):
+            raise ValidationError("Модель вернула некорректное предложение")
         normalized = normalize_project({**base, **result})
         if kind == "description" and not normalized["brand_description"]:
             raise ValidationError("Модель не вернула описание бренда")
