@@ -30,11 +30,13 @@
   let {
     overview,
     showCompetitors = false,
+    chartHidden = false,
     initial,
     onReload,
   }: {
     overview: AnalyticsOverview;
     showCompetitors?: boolean;
+    chartHidden?: boolean;
     initial?: AnalyticsDashboardReport;
     onReload?: () => void;
   } = $props();
@@ -106,6 +108,7 @@
 </script>
 
 <section
+  hidden={chartHidden}
   id="analytics-timeline"
   aria-label="Историческая динамика"
   aria-busy={loading}
