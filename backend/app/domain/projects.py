@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from app.core.errors import ValidationError
 from app.domain.matching import mentions_host, normalize_text
 from app.domain.project_types import Competitor, ProjectQuery, ProjectSettings
+from app.domain.prompt_identity import prompt_id
 from app.domain.search import (
     ALLOWED_SCHEMES,
     KNOWN_REGION_IDS,
@@ -112,8 +113,9 @@ def normalize_project(payload: object) -> ProjectSettings:
         raise ValidationError("Добавьте не более 20 запросов")
     normalized: list[ProjectQuery] = []
     seen = set()
+    prompt_ids: set[str] = set()
     for q in queries:
-        if not isinstance(q, dict) or set(q) - {"text", "category", "group"}:
+        if not isinstance(q, dict) or set(q) - {"text", "category", "group", "id", "revision"}:
             raise ValidationError("Некорректный запрос")
         text = _text(q.get("text"), "Запрос", 400)
         category = q.get("category")
@@ -131,7 +133,15 @@ def normalize_project(payload: object) -> ProjectSettings:
                 )
             group = group.strip() or None
         seen.add(normalize_text(text))
-        normalized.append({"text": text, "category": category, "group": group})
+        item: ProjectQuery = {"text": text, "category": category, "group": group}
+        if q.get("id") is not None:
+            id = prompt_id(q["id"])
+            if id in prompt_ids:
+                raise ValidationError("ID промпта повторяется")
+            prompt_ids.add(id)
+            item["id"] = id
+        # Revision is read-only metadata; the project revision guards writes.
+        normalized.append(item)
     ids = payload.get("connection_ids", [])
     if (
         not isinstance(ids, list)
