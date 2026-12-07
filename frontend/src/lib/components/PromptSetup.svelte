@@ -58,6 +58,10 @@
       uploading = false;
     }
   }
+  function listMetadata() {
+    // The latest server-issued IDs take priority over metadata captured on tab entry.
+    return [...queries, ...metadata.filter((q) => !queries.some((current) => current.text === q.text))];
+  }
   function switchTab(value: 'generation' | 'list') {
     error = '';
     if (value === 'list') {
@@ -65,7 +69,7 @@
       metadata = queries.map((q) => ({ ...q }));
     } else if (tab === 'list') {
       try {
-        queries = parseQueryList(text, metadata);
+        queries = parseQueryList(text, listMetadata());
       } catch (e) {
         error = e instanceof Error ? e.message : 'Некорректный список';
         return;
@@ -75,7 +79,7 @@
   }
   function editList() {
     try {
-      queries = parseQueryList(text, metadata);
+      queries = parseQueryList(text, listMetadata());
       valid = true;
       error = '';
     } catch (e) {
