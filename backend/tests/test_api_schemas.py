@@ -103,6 +103,7 @@ def test_openapi_documents_every_operation(client):
     assert set(spec["paths"]) == {
         "/api/v1/projects", "/api/v1/projects/{id}", "/api/v1/projects/{id}/generate", "/api/v1/projects/import-prompts",
         "/api/v1/config", "/api/v1/health", "/api/v1/version", "/api/v1/pricing", "/api/v1/usage/report",
+        "/api/v1/database/tables", "/api/v1/database/tables/{schema}/{table}",
         "/api/v1/projects/{id}/budget", "/api/v1/projects/{id}/schedule", "/api/v1/projects/{id}/schedule/preview", "/api/v1/projects/{id}/schedule/runs",
         "/api/v1/projects/{id}/analytics/prompt-dashboard",
         "/api/v1/projects/{id}/analytics/prompt-details", "/api/v1/projects/{id}/analytics/prompt-export",

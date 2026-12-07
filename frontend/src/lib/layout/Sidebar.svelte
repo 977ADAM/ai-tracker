@@ -7,6 +7,7 @@
   let collapsed = $state(false);
   let projectsActive = $derived(routeId === '/' || Boolean(routeId?.startsWith('/projects/')));
   let usageActive = $derived(routeId === '/usage');
+  let databaseActive = $derived(routeId === '/database');
 
   onMount(() => {
     try {
@@ -87,6 +88,25 @@
         <path d="M3 9h18M7 15h4" stroke-linecap="round" />
       </svg>
       <span class="nav-label">Расходы</span>
+    </a>
+    <a
+      href={`${base}/database`}
+      class:active={databaseActive}
+      aria-current={databaseActive ? 'page' : undefined}
+      title="База данных"
+      aria-label="База данных"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        aria-hidden="true"
+      >
+        <ellipse cx="12" cy="5.5" rx="8" ry="3" />
+        <path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
+      </svg>
+      <span class="nav-label">База данных</span>
     </a>
   </nav>
 </aside>
