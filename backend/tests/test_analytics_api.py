@@ -224,3 +224,25 @@ def test_dashboard_matches_legacy_projections_with_single_page_scan(api):
             assert data[field] == legacy[field]
     assert client.get(PATH + '/dashboard?group=x&group=y').status_code == 400
     assert client.post(PATH + '/dashboard').status_code == 405
+
+
+def test_multiple_query_filters_and_response_metadata(api):
+    client, spy, repo = api
+    keys = [connection_key(c) for c in snapshot()['connections']]
+    repo.evidence = {'m': ([row(i, c, 'Brand') for i in range(2) for c in ('a', 'b')], [])}
+    response = client.get(PATH + '/overview', params=[
+        ('start_date', '2026-11-01'), ('end_date', '2026-11-30'),
+        ('model_keys', keys[0]), ('model_keys', keys[1]), ('groups', 'sales'), ('groups', 'Без группы')])
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result['filters']['model_keys'] == keys
+    assert result['filters']['groups'] == ['sales', 'Без группы']
+    assert result['metrics']['planned_answers'] == 4
+    assert spy.report.call_args.kwargs['sample'] == SampleFilter(model_keys=tuple(keys), groups=('sales', 'Без группы'))
+
+
+@pytest.mark.parametrize('query', ['?groups=x&groups=x', '?group=x&groups=y', '?model_keys=invalid', '?groups=%20'])
+def test_invalid_multiple_filters(api, query):
+    client, spy, _ = api
+    assert client.get(PATH + '/overview' + query).status_code == 400
+    spy.report.assert_not_called()
