@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   analyticsSearch,
   includeSelected,
+  hasAnalyticsDraftChanges,
   modelOptions,
   optionsScope,
   parseAnalyticsQuery,
@@ -75,6 +76,18 @@ describe('analytics URL filters', () => {
       complete_only: false,
     });
   });
+});
+
+it('round-trips multiple filters without losing escaped group names', () => {
+  const query = {model_keys: [key, 'b'.repeat(64)], groups: ['A, B', 'Без группы', 'C & D']};
+  const search = analyticsSearch('?tab=x', query);
+  expect(parseAnalyticsQuery(search)).toEqual(query);
+  expect(new URLSearchParams(search).getAll('groups')).toEqual(query.groups);
+  expect(hasAnalyticsDraftChanges(query, {...query, groups: [...query.groups].reverse()})).toBe(false);
+  expect(optionsScope(query)).not.toHaveProperty('groups');
+  expect(() => parseAnalyticsQuery('?groups=A&groups=A')).toThrow();
+  expect(() => parseAnalyticsQuery('?group=A&groups=B')).toThrow();
+  expect(() => parseAnalyticsQuery('?model_keys=bad')).toThrow();
 });
 
 describe('historical filter choices', () => {
