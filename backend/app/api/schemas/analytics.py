@@ -28,6 +28,8 @@ class AnalyticsQuery(BaseModel):
     model_key: Key | None = None
     group: FilterText | None = None
     category: FilterText | None = None
+    model_keys: list[Key] = Field(default_factory=list, max_length=50)
+    groups: list[FilterText] = Field(default_factory=list, max_length=50)
 
     @field_validator("complete_only", mode="before")
     @classmethod
@@ -47,6 +49,9 @@ class AnalyticsQuery(BaseModel):
 
     @model_validator(mode="after")
     def validate_period(self):
+        for singular, values in ((self.model_key, self.model_keys), (self.group, self.groups)):
+            if (singular is not None and values) or len(set(values)) != len(values) or any(not v.strip() for v in values):
+                raise ValueError("Invalid multiple filter")
         if (self.start_date is None) != (self.end_date is None):
             raise ValueError("Specify both dates")
         start, end = self.dates()
@@ -88,6 +93,8 @@ class AnalyticsFilters(BaseModel):
     group: str | None
     category: str | None
     include_sources: bool
+    model_keys: list[str] = Field(default_factory=list)
+    groups: list[str] = Field(default_factory=list)
 
 
 class AnalyticsMeasurements(BaseModel):
@@ -276,3 +283,7 @@ class AnalyticsDashboardReport(AnalyticsExportReport):
     option_models: list[AnalyticsModel]
     option_prompts: list[AnalyticsPrompt]
     option_error: str | None
+    sample_signature: str | None = None
+    average_mention_paragraph: float | None = None
+    mention_paragraph_count: int = 0
+    mention_paragraph_timeline: list[float | None] = Field(default_factory=list)
