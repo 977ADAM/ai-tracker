@@ -42,6 +42,7 @@
   let report = $state<AnalyticsOverview | null>(null);
   let bundle = $state<AnalyticsDashboardReport | undefined>(undefined);
   let loading = $state(true);
+  let chartHidden = $state(false);
   let error = $state('');
   let series = $state<AnalyticsSeriesItem[]>([]);
   let models = $state<AnalyticsModel[]>([]);
@@ -92,7 +93,7 @@
             item.filters.model_key !== null ||
             item.filters.connection_id !== null ||
             item.filters.group !== null ||
-            item.filters.category !== null,
+            item.filters.category !== null || !!item.filters.model_keys?.length || !!item.filters.groups?.length,
         )
       )
         throw new Error('Серия изменилась. Обновите варианты фильтров.');
@@ -192,7 +193,7 @@
   <nav aria-label="Хлебные крошки" class="mb-3 flex min-w-0 items-center gap-2 text-xs text-muted">
     <a href={`${base}/`} class="shrink-0 hover:text-accent">Трекер ИИ</a>
     <span aria-hidden="true">›</span>
-    <a href={`${base}/projects/${project.id}`} class="truncate hover:text-accent">{project.name}</a>
+    <a href={`${base}/projects/${project.id}${currentSearch}`} class="truncate hover:text-accent">{project.name}</a>
     <span aria-hidden="true">›</span>
     <span aria-current="page" class="shrink-0 text-muted">Аналитика</span>
   </nav>
@@ -205,7 +206,7 @@
       </div>
       <Button variant="primary" {loading} onclick={load}>Обновить отчёт</Button>
     </div>
-    <ProjectNavigation projectId={project.id} current="analytics" />
+    <ProjectNavigation projectId={project.id} current="analytics" filterSearch={currentSearch} />
   </header>
 
   {#key `${currentSearch}:${formRevision}`}
@@ -218,7 +219,19 @@
       {optionsError}
       onApply={apply}
       onRetry={load}
-    />
+    >
+      {#snippet actions()}
+        <button type="button" disabled={!report || !report.measurements.included} aria-pressed={chartHidden} onclick={() => chartHidden = !chartHidden} class="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-accent hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="size-5"><path d="M3 3v18h18M7 16v-5M12 16V6M17 16v-8"/></svg>
+          {chartHidden ? 'Показать график' : 'Скрыть график'}
+        </button>
+        {#if report}
+          <a href="#analytics-export" aria-label="Перейти к экспорту" title="Перейти к экспорту" class="grid size-11 shrink-0 place-items-center rounded-lg border border-line bg-panel text-muted hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="size-5"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+          </a>
+        {/if}
+      {/snippet}
+    </AnalyticsFilters>
   {/key}
 
   <section aria-label="Отчёт аналитики" aria-busy={loading} class="space-y-4">
@@ -256,11 +269,11 @@
           class="flex flex-wrap gap-1 rounded-lg border border-line bg-panel p-2"
         >
           {#each [['analytics-kpis', 'Показатели'], ['analytics-timeline', 'Динамика'], ['analytics-competitors', 'Конкуренты'], ['analytics-prompts', 'Промпты'], ['analytics-sources', 'Источники'], ['analytics-search', 'Яндекс'], ['analytics-export', 'Экспорт']] as [id, label] (id)}
-            <a
+            {#if id !== 'analytics-timeline' || !chartHidden}<a
               href={`#${id}`}
               class="rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
               >{label}</a
-            >
+            >{/if}
           {/each}
         </nav>
       {/if}
@@ -321,7 +334,7 @@
           провайдера. Доля присутствия относится только к отслеживаемым брендам.
         </p>
         {#key report}
-          <AnalyticsTimeline overview={report} showCompetitors initial={bundle} onReload={load} />
+          <AnalyticsTimeline overview={report} showCompetitors {chartHidden} initial={bundle} onReload={load} />
           <AnalyticsPrompts overview={report} initial={bundle} onReload={load} />
           <AnalyticsSourcesSearch overview={report} initial={bundle} onReload={load} />
         {/key}
