@@ -8,6 +8,8 @@ from typing import Literal, NotRequired, TypedDict
 
 
 class ProjectQuery(TypedDict):
+    id: NotRequired[str]
+    revision: NotRequired[int]
     text: str
     category: NotRequired[str | None]
     group: NotRequired[str | None]
