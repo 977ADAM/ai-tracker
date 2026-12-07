@@ -48,7 +48,7 @@
   let visible = $derived(ranked.slice((currentPage - 1) * pageSize, currentPage * pageSize));
   let sites = $derived(sortSearchSites(search?.search ?? [], searchSort, searchAscending));
   let modelFiltered = $derived(
-    overview.filters.model_key !== null || overview.filters.connection_id !== null,
+    overview.filters.model_key !== null || overview.filters.connection_id !== null || !!overview.filters.model_keys?.length,
   );
 
   const sourceColumns = [
