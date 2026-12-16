@@ -10,7 +10,9 @@ from app.core.errors import RunNotFound
 from app.db.analytics import AnalyticsFilter
 from app.domain.analytics import SampleFilter
 from app.service.analytics import AnalyticsService
-from tests.test_analytics_repository import history as history_fixture  # noqa: F401 (named fixture)
+from tests.test_analytics_repository import (
+    history as history_fixture,  # noqa: F401 (named fixture)
+)
 
 DAY = date(2026, 11, 30)
 
