@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, codex/deploy-alpha5-isolated]
+    branches: [main]
   workflow_call:
     inputs:
       commit:

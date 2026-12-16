@@ -1,7 +1,5 @@
 name: Deploy
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -13,13 +11,14 @@ concurrency:
 
 jobs:
   resolve:
+    if: github.ref == 'refs/heads/codex/deploy-alpha5-isolated'
     runs-on: ubuntu-latest
     outputs:
       commit: ${{ steps.revision.outputs.commit }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.ref_type == 'tag' && github.sha || 'refs/heads/main' }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - id: revision
         run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -44,20 +43,79 @@ jobs:
           key: ${{ secrets.KEY }}
           port: ${{ secrets.PORT }}
           command_timeout: 15m
-          envs: GITHUB_REF_NAME,GITHUB_REF_TYPE,RELEASE_COMMIT
+          envs: GITHUB_RUN_ID
           script: |
             set -euo pipefail
             cd /opt/ai-tracker
-            git fetch --tags --force --prune origin
-            git cat-file -e "${RELEASE_COMMIT}^{commit}"
-            if [ "$GITHUB_REF_TYPE" = tag ]; then
-              test "$(git rev-parse "refs/tags/${GITHUB_REF_NAME}^{commit}")" = "$RELEASE_COMMIT"
-            else
-              git merge-base --is-ancestor "$RELEASE_COMMIT" origin/main
-            fi
-            test -z "$(git status --porcelain --untracked-files=no)" || {
-              echo 'Tracked local changes; deployment stopped.' >&2
-              exit 1
+            exec 9>.deploy.lock
+            flock -n 9
+            sha=f35083c2d9342dced49bc585ca62af4e8086ef64
+            test "$(git rev-parse 'refs/tags/v0.2.0-alpha.5^{commit}')" = "$sha"
+            git rev-parse HEAD
+            old() { (cd /opt/ai-tracker && docker compose "$@"); }
+            query() { "$1" exec -T postgres psql -X -U ai_tracker -d ai-tracker -v ON_ERROR_STOP=1 -Atc "$2"; }
+            idle() { test "$(query old "SELECT count(*) FROM public.prompt_executions WHERE status IN ('queued','running')")" = 0; }
+            previous=$(query old 'SELECT version_num FROM alembic_version')
+            echo "Previous schema $previous"
+            idle
+            curl -fsS http://127.0.0.1:3001/tracker/api/v1/version >/dev/null
+            project=ai-tracker-alpha5-$GITHUB_RUN_ID
+            dir=/opt/ai-tracker/.releases/$project
+            mkdir -p .releases
+            mkdir "$dir"
+            git archive "$sha" | tar -xf - -C "$dir"
+            cd "$dir"
+            sed -i -e "1s/ai-tracker/$project/" -e "s/:local/:alpha5-$GITHUB_RUN_ID/g" -e '/^    ports:$/N; /5433:5432/d' docker-compose.yml
+            sed -i '/context: .\/frontend/a\      args: {AI_TRACKER_BASE_PATH: /tracker}' docker-compose.yml
+            printf 'AI_TRACKER_ORIGIN=https://dev.coresmart.tech\n' > .env
+            new() { docker compose -p "$project" "$@"; }
+            new config --quiet
+            for vol in ai-tracker-data ai-tracker-postgres; do
+              if docker volume inspect "${project}_$vol" >/dev/null 2>&1; then exit 1; fi
+            done
+            expected_version=0.2.0-alpha.5
+            new build backend frontend
+            new up -d --wait postgres
+            new exec -T postgres pg_isready -h 127.0.0.1 -U ai_tracker -d ai-tracker
+            test "$(query new "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 0
+            new run --rm --no-deps -T migrate </dev/null
+            test "$(query new 'SELECT version_num FROM alembic_version')" = 0008_project_budgets
+            test "$(query new 'SELECT count(*) FROM projects')" = 0
+            echo "Empty database ready"
+            idle
+            rollback() {
+              rc=$?
+              new stop frontend backend || true
+              old start backend frontend
+              exit "$rc"
             }
-            git reset --hard "$RELEASE_COMMIT"
-            bash deploy/deploy.sh
+            trap rollback EXIT
+            trap 'exit 1' TERM HUP INT
+            old stop frontend
+            idle
+            old stop backend
+            idle
+            new up -d --no-deps backend frontend
+            version_matches() {
+              curl --fail --silent --show-error --max-time 10 "$1" \
+                | new exec -T backend python -c \
+                  'import json, sys; sys.exit(json.load(sys.stdin) != {"version": sys.argv[1]})' "$expected_version"
+            }
+
+            healthy=false
+            for _ in $(seq 1 24); do
+              if curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8000/api/projects >/dev/null \
+                && curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3001/tracker/ >/dev/null \
+                && test "$(new exec -T frontend node -p 'require("./package.json").version')" = "$expected_version" \
+                && version_matches http://127.0.0.1:8000/api/version \
+                && version_matches http://127.0.0.1:3001/tracker/api/version; then
+                healthy=true
+                break
+              fi
+              sleep 5
+            done
+            test "$healthy" = true || { echo 'Проверка после деплоя не прошла.' >&2; exit 1; }
+            test "$(query old 'SELECT version_num FROM alembic_version')" = "$previous"
+            test "$(query new 'SELECT count(*) FROM projects')" = 0
+            trap - EXIT TERM HUP INT
+            echo "Verified $sha in $dir, projects=0, previous schema=$previous"
