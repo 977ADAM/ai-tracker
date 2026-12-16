@@ -54,11 +54,16 @@ jobs:
             git rev-parse HEAD
             old() { (cd /opt/ai-tracker && docker compose "$@"); }
             query() { "$1" exec -T postgres psql -X -U ai_tracker -d ai-tracker -v ON_ERROR_STOP=1 -Atc "$2"; }
-            idle() { test "$(query old "SELECT count(*) FROM public.prompt_executions WHERE status IN ('queued','running')")" = 0; }
+            idle() { test "$(query old "SELECT count(*) FROM queue.task_queue WHERE status IN ('pending','running','retrying')")" = 0; }
             previous=$(query old 'SELECT version_num FROM alembic_version')
             echo "Previous schema $previous"
             idle
-            curl -fsS http://127.0.0.1:3001/tracker/api/v1/version >/dev/null
+            old ps --format "{{.Service}} {{.Ports}}"
+            grep -hE 'location .*/tracker|proxy_pass http://(127.0.0.1|localhost):300[01]' /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf 2>/dev/null | grep -oE '/[^ ]*tracker|localhost:300[01]|127.0.0.1:300[01]' || true
+            test "$previous" = 0003_retire_empty_legacy
+            front=$(old ps --services --filter status=running | grep -x frontend || true)
+            docker ps --filter publish=3001 --format "{{.Names}} {{.Ports}}"
+            test -z "$(docker ps -q --filter publish=3001 | grep -vx "$(old ps -q frontend | cut -c1-12)" || true)"
             project=ai-tracker-alpha5-$GITHUB_RUN_ID
             dir=/opt/ai-tracker/.releases/$project
             mkdir -p .releases
@@ -86,12 +91,12 @@ jobs:
             rollback() {
               rc=$?
               new stop frontend backend || true
-              old start backend frontend
+              old start backend $front
               exit "$rc"
             }
             trap rollback EXIT
             trap 'exit 1' TERM HUP INT
-            old stop frontend
+            if [ -n "$front" ]; then old stop frontend; fi
             idle
             old stop backend
             idle
